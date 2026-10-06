@@ -93,8 +93,11 @@ python manage.py test turma
 
 ## Team
 
-<!-- Add each team member's name and role -->
 - Alec Newman
+- Jack Whalen
+- Devan Lary
+- Dylan D'Rozario
+- Sushant Shrestha
 
 ## License
 
