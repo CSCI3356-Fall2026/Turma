@@ -1,0 +1,21 @@
+{% extends "turma/base.html" %}
+{% load turma_tags %}
+{% block title %}{% if object %}Edit event{% else %}New event{% endif %}{% endblock %}
+
+{% block content %}
+<div class="dbody one">
+    <div class="formpage">
+        <form class="modal" method="post">
+            {% csrf_token %}
+            <div class="between row">
+                <div class="h2">{% if object %}Edit event{% else %}New event{% endif %}</div>
+                <a class="iconbtn plain" href="{% if object %}{{ object.get_absolute_url }}{% else %}{% url 'events' %}{% endif %}" aria-label="Close">{% icon "x" %}</a>
+            </div>
+            {% include "turma/partials/form_fields.html" %}
+            <div class="xs muted row">{% icon "lock" %}Required: title, date and time, location, description. Officers can post as their club with “Host”.</div>
+            <button type="submit" class="btn block">{% if object %}Save event{% else %}Publish event{% endif %}</button>
+            {% if object %}<a class="btn danger block" href="{% url 'event-delete' object.pk %}">Delete event</a>{% endif %}
+        </form>
+    </div>
+</div>
+{% endblock %}

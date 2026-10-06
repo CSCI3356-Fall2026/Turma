@@ -1,0 +1,67 @@
+{% extends "turma/base.html" %}
+{% load turma_tags %}
+{% block title %}{% if thread %}{{ thread_title }}{% else %}Messages{% endif %}{% endblock %}
+
+{% block content %}
+<div class="dbody two flush">
+    <div class="inbox{% if thread %} hide-m{% endif %}">
+        <div class="pad row between"><b class="h2">Messaging</b><a class="iconbtn" href="{% url 'chat-create' %}" aria-label="New chat">{% icon "plus" %}</a></div>
+        <div class="seg" style="margin:0 14px 10px"><a class="on" href="{% url 'messages' %}">Messages</a><a href="{% url 'connections' %}">Connections{% if pending_requests %} · {{ pending_requests }}{% endif %}</a></div>
+        <div class="seg" style="margin:0 14px 8px">
+            <a class="{% if filter == 'all' %}on{% endif %}" href="{% url 'messages' %}?filter=all">All</a>
+            <a class="{% if filter == 'market' %}on{% endif %}" href="{% url 'messages' %}?filter=market">Market</a>
+            <a class="{% if filter == 'club' %}on{% endif %}" href="{% url 'messages' %}?filter=club">Clubs</a>
+        </div>
+        <div class="list">
+            {% if pending_requests %}
+            <a class="item" href="{% url 'connections' %}" style="background:var(--gold-soft)"><span class="av c4">{% icon "users" %}</span><div class="grow"><b>Requests · {{ pending_requests }}</b><span class="xs muted">People waiting for you</span></div>{% icon "arrow" %}</a>
+            {% endif %}
+            {% for t, title, avatar, last in threads %}
+            <a class="item{% if t == thread %} on{% endif %}" href="{{ t.get_absolute_url }}{% if filter != 'all' %}?filter={{ filter }}{% endif %}">
+                <span class="av {{ avatar.1 }}">{{ avatar.0 }}</span>
+                <div class="grow"><b>{{ title }}</b><span class="xs muted">{% if t.listing %}{{ t.listing.title }} {{ t.listing.price_label }} · {% endif %}{{ last.body|truncatechars:40 }}</span></div>
+                {% if t.unread %}<span class="unread"></span>{% endif %}
+            </a>
+            {% empty %}<div class="empty sm">No conversations here yet.</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    {% if thread %}
+    <div class="thread-pane">
+        <div class="row between">
+            <div class="row">
+                <a class="iconbtn plain show-m" href="{% url 'messages' %}?filter=all" aria-label="Back">{% icon "back" %}</a>
+                <div>
+                    <b class="h2">{% if other and not thread.club and not thread.name %}<a href="{{ other.get_absolute_url }}">{{ thread_title }}</a> {% if other.verified %}<span class="vt">{% icon "verified" %}</span>{% endif %}{% else %}{{ thread_title }}{% endif %}</b>
+                    <div class="xs muted">{% if thread.club %}Club chat · {{ thread.participants.count }} here{% elif thread.name %}Group · {{ thread.participants.count }} people{% elif connected_since %}Connected since {{ connected_since.created_at|date:"M j" }}{% endif %}</div>
+                </div>
+            </div>
+            {% if thread.listing and thread.listing.seller == me %}
+            <form method="post" action="{% url 'listing-sold' thread.listing.pk %}">{% csrf_token %}<button class="btn gold sm" type="submit">{% icon "check" %}{% if thread.listing.sold %}Sold{% else %}Mark as sold{% endif %}</button></form>
+            {% endif %}
+        </div>
+        {% if thread.listing %}
+        <a class="item card pad" href="{{ thread.listing.get_absolute_url }}">
+            <div class="art {{ thread.listing.gradient }}" style="width:64px;height:64px;border-radius:10px">{% icon thread.listing.icon %}</div>
+            <div class="grow"><b>{{ thread.listing.price_label }} · {{ thread.listing.title }}</b><span class="xs muted">{% if thread.listing.sold %}Sold{% else %}Available{% endif %} · meet at {{ thread.listing.meetup }}</span></div>
+        </a>
+        {% endif %}
+        <div class="bubbles">
+            {% for m in chat %}
+            <div class="bubble {% if m.sender == me %}me{% else %}them{% endif %}">{% if thread.kind != 'dm' and thread.kind != 'market' and m.sender != me %}<b class="xs">{{ m.sender.first_name }}</b><br>{% endif %}{{ m.body }}</div>
+            {% empty %}<div class="empty sm">Say hi</div>
+            {% endfor %}
+        </div>
+        <div class="sp"></div>
+        <form method="post" class="row">
+            {% csrf_token %}
+            {{ form.body }}
+            <button class="btn" type="submit">{% icon "send" %}Send</button>
+        </form>
+    </div>
+    {% else %}
+    <div class="thread-pane"><div class="empty">Pick a conversation, or <a class="link" href="{% url 'chat-create' %}">start a new chat</a>.</div></div>
+    {% endif %}
+</div>
+{% endblock %}

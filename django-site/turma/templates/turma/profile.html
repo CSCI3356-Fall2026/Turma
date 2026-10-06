@@ -1,0 +1,110 @@
+{% extends "turma/base.html" %}
+{% load turma_tags %}
+{% block title %}Your profile{% endblock %}
+
+{% block content %}
+<div class="dbody" style="grid-template-columns:minmax(0,1fr) 300px">
+    <div class="col">
+        <div class="card">
+            <div class="art g1 banner tall" style="height:150px"></div>
+            <div class="stack" style="padding:0 24px 20px;margin-top:-44px">
+                <span class="av xl {{ me.color }}">{{ me.initials }}</span>
+                <div class="row between wrap">
+                    <div>
+                        <div class="h1">{{ me.name }} {{ me.year_short }} {% if me.verified %}<span class="vt">{% icon "verified" %}</span>{% endif %}</div>
+                        <div class="sm muted">{{ me.major }}{% if me.second_major %} · {{ me.second_major }}{% endif %}{% if me.minor %} · {{ me.minor }} minor{% endif %} · Class of {{ me.class_year }} · {{ me.events_attended }} events attended</div>
+                        {% if me.bio %}<p class="sm" style="margin:8px 0 0">{{ me.bio }}</p>{% endif %}
+                        <div class="chips wrap" style="margin-top:8px">{% for i in me.interests.all %}<span class="chip">{% if i.icon %}{% icon i.icon %}{% endif %}{{ i }}</span>{% endfor %}</div>
+                    </div>
+                    <a class="btn sec" href="{% url 'profile-update' %}">Edit profile</a>
+                </div>
+            </div>
+            <div class="tabs">
+                <a class="{% if tab == 'upcoming' %}on{% endif %}" href="?tab=upcoming">Upcoming</a>
+                <a class="{% if tab == 'clubs' %}on{% endif %}" href="?tab=clubs">Clubs · {{ memberships|length }}</a>
+                <a class="{% if tab == 'listings' %}on{% endif %}" href="?tab=listings">Marketplace</a>
+                <a class="{% if tab == 'following' %}on{% endif %}" href="?tab=following">Following</a>
+            </div>
+        </div>
+
+        {% if tab == 'clubs' %}
+        <div class="card pad stack">
+            <div class="h2">Clubs · {{ memberships|length }}</div>
+            {% for m in memberships %}
+            <div class="item">
+                <span class="av sq {{ m.club.color }}">{{ m.club.initials }}</span>
+                <a class="grow" href="{{ m.club.get_absolute_url }}"><b>{{ m.club.name }}</b><span class="xs muted">{{ m.get_role_display }} · {{ m.club.member_count }} members</span></a>
+                <form method="post" action="{% url 'club-follow' m.club.pk %}" class="inline">{% csrf_token %}<button class="btn sm ghost" type="submit">Leave</button></form>
+            </div>
+            {% empty %}<div class="sm muted">No clubs yet. <a class="link" href="{% url 'clubs' %}">Find some</a>.</div>
+            {% endfor %}
+        </div>
+        {% elif tab == 'listings' %}
+        <div class="card pad stack">
+            <div class="row between"><div class="h2">Marketplace · {{ active_count }} active, {{ sold_count }} sold</div><a class="btn sm" href="{% url 'listing-create' %}">{% icon "plus" %}New</a></div>
+            {% for l in listings %}
+            <div class="item">
+                <div class="art {{ l.gradient }}" style="width:48px;height:48px;border-radius:10px">{% icon l.icon %}</div>
+                <a class="grow" href="{{ l.get_absolute_url }}"><b class="sm">{{ l.title }} · {{ l.price_label }}</b><span class="xs muted">{% if l.sold %}Sold{% else %}{{ l.inquiries }} inquir{{ l.inquiries|pluralize:"y,ies" }}{% endif %}</span></a>
+                <form method="post" action="{% url 'listing-sold' l.pk %}" class="inline">{% csrf_token %}<button class="btn sm {% if l.sold %}ghost{% else %}sec{% endif %}" type="submit">{% if l.sold %}Relist{% else %}Mark sold{% endif %}</button></form>
+            </div>
+            {% empty %}<div class="sm muted">You haven’t listed anything.</div>
+            {% endfor %}
+        </div>
+        {% elif tab == 'following' %}
+        <div class="card pad stack">
+            <div class="h2">People · {{ people|length }}</div>
+            {% for s in people %}
+            <div class="item">
+                <span class="av {{ s.color }}">{{ s.initials }}</span>
+                <a class="grow" href="{{ s.get_absolute_url }}"><b class="sm">{{ s.name }} {{ s.year_short }}</b></a>
+                <a class="iconbtn" href="{% url 'chat-create' %}" aria-label="Message">{% icon "chat" %}</a>
+                <form method="post" action="{% url 'connection-remove' s.pk %}" class="inline">{% csrf_token %}<button class="btn sm ghost" type="submit">Remove</button></form>
+            </div>
+            {% empty %}<div class="sm muted">No connections yet.</div>
+            {% endfor %}
+        </div>
+        <div class="card pad stack">
+            <div class="h2">Clubs &amp; groups · {{ memberships|length }}</div>
+            {% for m in memberships %}
+            <div class="item">
+                <span class="av sq {{ m.club.color }}">{{ m.club.initials }}</span>
+                <a class="grow" href="{{ m.club.get_absolute_url }}"><b class="sm">{{ m.club.name }}</b></a>
+                <form method="post" action="{% url 'club-follow' m.club.pk %}" class="inline">{% csrf_token %}<button class="btn sm ghost" type="submit">Unfollow</button></form>
+            </div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="card pad stack">
+            <div class="h2">Upcoming</div>
+            {% for e in upcoming_events %}
+            <div class="item">
+                <div class="date" style="background:var(--chip)"><small>{{ e.starts_at|date:"D"|upper }}</small><b>{{ e.starts_at|date:"j" }}</b></div>
+                <a class="grow" href="{{ e.get_absolute_url }}"><b>{{ e.title }}</b><span class="xs muted">{{ e.starts_at|date:"gA"|lower }} · {{ e.location }}</span></a>
+                <span class="badge ok">Going</span>
+            </div>
+            {% empty %}<div class="sm muted">No RSVPs yet.</div>
+            {% endfor %}
+            <a class="link sm" href="{% url 'calendar' %}">Open full calendar →</a>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="rail">
+        <div class="card pad stack">
+            <div class="h2">Notifications</div>
+            <div class="row between sm"><span>Messages</span><b>{% if settings.messages %}Instant{% else %}Off{% endif %}</b></div>
+            <div class="row between sm"><span>Event reminders</span><b>{% if settings.events %}Instant{% else %}Off{% endif %}</b></div>
+            <div class="row between sm"><span>Email</span><b>{% if settings.email %}On{% else %}Off{% endif %}</b></div>
+            <a class="link sm" href="{% url 'settings' %}">All settings →</a>
+        </div>
+        <div class="card pad stack">
+            <div class="h2">Privacy</div>
+            <div class="row between sm"><span>Bio &amp; interests</span><b>Connections</b></div>
+            <div class="row between sm"><span>Major &amp; minor</span><b>Everyone</b></div>
+            <div class="row between sm"><span>Direct messages</span><b>Connections</b></div>
+        </div>
+        <a class="btn ghost block" href="{% url 'onboarding-start' %}">Replay welcome tour</a>
+    </div>
+</div>
+{% endblock %}

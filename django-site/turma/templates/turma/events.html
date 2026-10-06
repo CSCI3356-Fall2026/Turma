@@ -1,0 +1,49 @@
+{% extends "turma/base.html" %}
+{% load turma_tags %}
+{% block title %}Events{% endblock %}
+
+{% block content %}
+<div class="dbody two">
+    <div class="rail">
+        {% include "turma/partials/cal.html" %}
+        <div class="card pad stack">
+            <div class="h2">Your events</div>
+            {% for e in my_events %}{% include "turma/partials/event_row.html" %}{% empty %}<div class="sm muted">Nothing yet. RSVP to something below.</div>{% endfor %}
+            <a class="btn block sm" href="{% url 'calendar' %}">{% icon "cal" %}Open my calendar</a>
+            <a class="btn block sm sec" href="{% url 'event-create' %}">{% icon "plus" %}Post an event</a>
+        </div>
+    </div>
+
+    <div class="col">
+        <div class="row between wrap">
+            <div class="h2">{% if when == 'weekend' %}This weekend{% elif when == 'free' %}Free events{% else %}Happening this week{% endif %}</div>
+            <div class="chips">
+                <a class="chip{% if when == 'week' %} on{% endif %}" href="?when=week">This week</a>
+                <a class="chip{% if when == 'weekend' %} on{% endif %}" href="?when=weekend">Weekend</a>
+                <a class="chip free{% if when == 'free' %} on{% endif %}" href="?when=free">Free</a>
+            </div>
+        </div>
+        <div class="grid3">
+            {% for e in week %}{% include "turma/partials/flyer.html" %}{% empty %}<div class="card empty" style="grid-column:1/-1">No events in this window.</div>{% endfor %}
+        </div>
+        <a class="btn sec" href="{% url 'events-all' %}" style="align-self:center;margin:6px 0">View more events{% icon "arrow" %}</a>
+
+        {% if featured %}
+        {% with e=featured %}
+        <div class="card pad row wrap" style="gap:16px">
+            <a class="art {{ e.gradient }}" href="{{ e.get_absolute_url }}" style="width:120px;height:120px;border-radius:14px">{% icon e.icon %}</a>
+            <div class="sp stack" style="min-width:200px">
+                <a class="h2" href="{{ e.get_absolute_url }}">{{ e.title }}</a>
+                <div class="sm muted">{{ e.starts_at|date:"D M j · gA" }} · {{ e.location }} · Hosted by {{ e.host_name }}</div>
+                <div class="going">{{ e.going_count }} going</div>
+            </div>
+            <div class="stack">
+                {% include "turma/partials/rsvp_button.html" %}
+                <a class="btn ghost sm" href="{% url 'event-ics' e.pk %}">Add to calendar</a>
+            </div>
+        </div>
+        {% endwith %}
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

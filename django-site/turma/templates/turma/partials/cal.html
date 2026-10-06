@@ -1,0 +1,8 @@
+{# Month card. Expects: cal_weeks, cal_title #}
+<div class="card pad">
+    <div class="h3" style="margin-bottom:8px">{{ cal_title }}</div>
+    <div class="cal">
+        <b>M</b><b>T</b><b>W</b><b>T</b><b>F</b><b>S</b><b>S</b>
+        {% for week in cal_weeks %}{% for d, cls in week %}<span class="{{ cls }}">{{ d.day }}</span>{% endfor %}{% endfor %}
+    </div>
+</div>

@@ -1,0 +1,57 @@
+{% extends "turma/base.html" %}
+{% load turma_tags %}
+{% block title %}{{ student.name }}{% endblock %}
+
+{% block content %}
+<div class="dbody one">
+    <div class="col narrow" style="margin:0 auto">
+        <div class="card pad row wrap" style="gap:14px">
+            <span class="av lg {{ student.color }}">{{ student.initials }}</span>
+            <div class="sp">
+                <div class="h2">{{ student.name }} {{ student.year_short }} {% if student.verified %}<span class="vt">{% icon "verified" %}</span>{% endif %}</div>
+                <div class="sm muted">{{ student.major }} major · Class of {{ student.class_year }}</div>
+                {% if connected %}<span class="badge ok">Connected</span>{% elif pending %}<span class="badge gold">Request pending</span>{% else %}<span class="badge">Not connected</span>{% endif %}
+                {% if student.sales %}<div class="sm"><b>{{ student.rating }}</b> · {{ student.sales }} sales</div>{% endif %}
+            </div>
+        </div>
+
+        {% if connected %}
+            <a class="btn" href="{% url 'chat-create' %}">{% icon "chat" %}Message</a>
+            {% if student.bio %}<div class="card pad"><div class="h3">Bio</div><p class="sm" style="margin:6px 0 0">{{ student.bio }}</p></div>{% endif %}
+            <div class="card pad stack">
+                <div class="h3">Interests</div>
+                <div class="chips wrap">{% for i in student.interests.all %}<span class="chip">{{ i }}</span>{% empty %}<span class="sm muted">None listed</span>{% endfor %}</div>
+                <div class="h3">Clubs</div>
+                {% for m in memberships %}<a class="item" href="{{ m.club.get_absolute_url }}"><span class="av sq {{ m.club.color }}">{{ m.club.initials }}</span><div class="grow"><b class="sm">{{ m.club.name }}</b><span class="xs muted">{{ m.get_role_display }}</span></div></a>{% empty %}<span class="sm muted">No clubs</span>{% endfor %}
+            </div>
+            <div class="xs muted row">{% icon "check" %}Connected since {{ connection.created_at|date:"M j" }}. You can see their bio and clubs.</div>
+        {% else %}
+            <div class="card pad stack" style="text-align:center;align-items:center">
+                <span class="lk" style="width:44px;height:44px;border-radius:50%;background:var(--gold);color:var(--deep);display:grid;place-items:center;font-size:20px">{% icon "lock" %}</span>
+                <div class="h2">Connect to see more</div>
+                <div class="sm muted">{{ student.first_name }}’s bio, interests, clubs and RSVPs are only visible to connections.</div>
+            </div>
+            {% if pending %}
+                {% if pending.to_student_id == me.id %}
+                <form method="post" action="{% url 'connection-respond' pending.pk 'accept' %}">{% csrf_token %}<button class="btn block" type="submit">{% icon "users" %}Accept request</button></form>
+                {% else %}
+                <form method="post" action="{% url 'connection-respond' pending.pk 'cancel' %}">{% csrf_token %}<button class="btn ghost block" type="submit">Cancel request</button></form>
+                {% endif %}
+            {% else %}
+                <form method="post" action="{% url 'connection-request' student.pk %}">{% csrf_token %}<button class="btn block" type="submit">{% icon "users" %}Connect</button></form>
+            {% endif %}
+            <button class="btn ghost block" disabled style="opacity:.6">{% icon "chat" %}Message unlocks after {{ student.first_name }} accepts</button>
+        {% endif %}
+
+        {% if listings %}
+        <div class="h2">Listings</div>
+        <div class="tiles d3">{% for l in listings %}{% include "turma/partials/tile.html" %}{% endfor %}</div>
+        {% endif %}
+
+        <div class="row"><span class="sp"></span>
+            <form method="post" action="{% url 'report' %}">{% csrf_token %}<button class="link sm" style="color:var(--muted)" type="submit">Report</button></form>
+            <form method="post" action="{% url 'report' %}">{% csrf_token %}<button class="link sm" style="color:var(--muted)" type="submit">Block</button></form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "turma/onboarding_base.html" %}
+{% load turma_tags %}
+{% block title %}Suggested people{% endblock %}
+{% block content %}
+<div><div class="h1">You’re in, {{ me.first_name }}.</div><p class="muted sm">People at BC who match you. Connect to fill your feed with friends, not just strangers.</p></div>
+<div class="chips">
+    <a class="chip{% if by == 'year' %} on{% endif %}" href="?by=year">By year</a>
+    <a class="chip{% if by == 'interest' %} on{% endif %}" href="?by=interest">By interest</a>
+    <a class="chip{% if by == 'club' %} on{% endif %}" href="?by=club">By club</a>
+</div>
+{% for s in people %}
+<div class="card pad row"><span class="av {{ s.color }}">{{ s.initials }}</span><div class="sp"><b>{{ s.name }} {{ s.year_short }}</b><div class="xs muted">{{ s.major }}</div></div>
+    {% if s.id in pending_ids %}<span class="badge">Requested</span>
+    {% else %}<form method="post" action="{% url 'connection-request' s.pk %}">{% csrf_token %}<button class="btn sm sec" type="submit">+ Connect</button></form>{% endif %}
+</div>
+{% empty %}<div class="sm muted">No matches here yet. Try another filter.</div>
+{% endfor %}
+<a class="btn gold block" href="{% url 'home' %}">Go to Home</a>
+<a class="link" href="{% url 'home' %}" style="text-align:center">Skip, I’ll connect with people later</a>
+{% endblock %}

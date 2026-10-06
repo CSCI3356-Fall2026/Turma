@@ -1,0 +1,13 @@
+{% load turma_tags %}
+{# Event flyer tile. Expects: e (Event). Optional: wide, tall #}
+<a class="flyer{% if wide %} wide{% endif %}" href="{{ e.get_absolute_url }}">
+    <div class="art {{ e.gradient }}">{% icon e.icon %}</div>
+    <div class="top">
+        <div class="date">{% if e.is_tonight %}<small>TONIGHT</small><b>{{ e.starts_at|date:"gA" }}</b>{% else %}<small>{{ e.starts_at|date:"M"|upper }}</small><b>{{ e.starts_at|date:"j" }}</b>{% endif %}</div>
+        <span class="price{% if not e.price %} free{% endif %}">{{ e.price|money }}</span>
+    </div>
+    <div class="bot">
+        <div class="t"{% if not wide %} style="font-size:18px"{% endif %}>{{ e.title }}</div>
+        <div class="xs">{{ e.host_name }} · {{ e.going_count }} going</div>
+    </div>
+</a>

@@ -1,0 +1,19 @@
+{% extends "turma/base.html" %}
+{% load turma_tags %}
+{% block title %}Delete{% endblock %}
+
+{% block content %}
+<div class="dbody one">
+    <div class="formpage">
+        <form class="modal" method="post">
+            {% csrf_token %}
+            <div class="h2">Delete “{{ object|truncatechars:60 }}”?</div>
+            <p class="sm muted" style="margin:0">This can’t be undone.</p>
+            <div class="row">
+                <a class="btn ghost sp" href="{{ request.META.HTTP_REFERER|default:'/' }}">Cancel</a>
+                <button type="submit" class="btn danger sp">Yes, delete</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

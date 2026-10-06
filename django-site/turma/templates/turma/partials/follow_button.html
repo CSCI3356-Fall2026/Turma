@@ -1,0 +1,8 @@
+{% load turma_tags %}
+<form method="post" action="{% url 'club-follow' club.pk %}" class="inline{% if block %}" style="display:flex{% endif %}">{% csrf_token %}
+    {% if club.id in my_ids %}
+    <button class="btn sm ghost{% if block %} block{% endif %}" type="submit">{% icon "check" %}Following</button>
+    {% else %}
+    <button class="btn sm{% if not primary %} sec{% endif %}{% if block %} block{% endif %}" type="submit">{% icon "plus" %}Follow</button>
+    {% endif %}
+</form>

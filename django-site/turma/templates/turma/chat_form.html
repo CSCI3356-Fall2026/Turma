@@ -1,0 +1,26 @@
+{% extends "turma/base.html" %}
+{% load turma_tags %}
+{% block title %}New chat{% endblock %}
+
+{% block content %}
+<div class="dbody one">
+    <div class="formpage">
+        <form class="modal" method="post">
+            {% csrf_token %}
+            <div class="between row">
+                <div class="h2">New chat</div>
+                <a class="iconbtn plain" href="{% url 'messages' %}" aria-label="Close">{% icon "x" %}</a>
+            </div>
+            <p class="sm muted" style="margin:0">Pick one person for a direct message, or several (and a name) for a group chat.</p>
+            {% if form.fields.people.queryset %}
+                {% include "turma/partials/form_fields.html" %}
+                <div class="xs muted row">{% icon "shield" %}You can only message accepted connections.</div>
+                <button type="submit" class="btn block">Start chat</button>
+            {% else %}
+                <div class="state info">{% icon "users" %}You don’t have any connections yet.</div>
+                <a class="btn block" href="{% url 'connections' %}?tab=sent">Find people</a>
+            {% endif %}
+        </form>
+    </div>
+</div>
+{% endblock %}

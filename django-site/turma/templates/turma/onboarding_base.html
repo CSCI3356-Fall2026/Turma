@@ -1,0 +1,34 @@
+{% load static turma_tags %}<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>{% block title %}Welcome{% endblock %} · Turma</title>
+    <link rel="stylesheet" href="{% static 'turma/turma.css' %}">
+</head>
+<body>
+<div class="ob">
+    <div class="art g1">
+        <div style="position:relative;z-index:2;color:#fff">
+            <span class="glass">Boston College students only</span>
+            <div style="font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1.05;margin:16px 0">Your campus,<br>all in one place.</div>
+            <div class="col" style="color:rgba(255,255,255,.9)">
+                <span class="row">{% icon "shield" %}Every member is a verified BC student</span>
+                <span class="row">{% icon "ticket" %}Real RSVPs, real events</span>
+                <span class="row">{% icon "bag" %}Buy and sell with people you can trust</span>
+            </div>
+        </div>
+    </div>
+    <div class="ob-right">
+        {% if step > 1 %}
+        <div class="row">
+            <a class="iconbtn plain" href="{% if step == 2 %}{% url 'onboarding-start' %}{% else %}{% url 'onboarding' step|add:'-1' %}{% endif %}" aria-label="Back">{% icon "back" %}</a>
+            <div class="progress sp">{% for s in steps %}<i{% if s <= step %} class="on"{% endif %}></i>{% endfor %}</div>
+        </div>
+        {% endif %}
+        {% block content %}{% endblock %}
+    </div>
+</div>
+{% if messages %}<div class="toasts" role="status">{% for m in messages %}<div class="gtoast">{% icon "check" %}<span>{{ m }}</span></div>{% endfor %}</div>{% endif %}
+</body>
+</html>

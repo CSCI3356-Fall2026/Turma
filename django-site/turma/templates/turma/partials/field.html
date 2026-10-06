@@ -1,0 +1,8 @@
+{# Renders one form field the way the Turma design expects. #}
+{% if field.widget_type == "checkbox" %}
+<div class="card pad row" style="align-items:center"><label class="sp sm b" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}</div>
+{% elif field.widget_type == "checkboxselectmultiple" or field.widget_type == "radioselect" %}
+<div class="stack"><div class="h3">{{ field.label }}</div>{{ field }}{% if field.errors %}<p class="err">{{ field.errors|join:" " }}</p>{% endif %}</div>
+{% else %}
+<label class="f">{{ field.label }}{{ field }}{% if field.errors %}<span class="err">{{ field.errors|join:" " }}</span>{% endif %}</label>
+{% endif %}

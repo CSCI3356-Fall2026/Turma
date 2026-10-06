@@ -1,0 +1,41 @@
+{% extends "turma/base.html" %}
+{% load turma_tags %}
+{% block title %}Officer dashboard{% endblock %}
+
+{% block content %}
+<div class="dbody one">
+    <div class="col narrow" style="margin:0 auto">
+        <div class="row"><a class="iconbtn plain" href="{{ club.get_absolute_url }}" aria-label="Back">{% icon "back" %}</a><div class="h1">Officer dashboard</div></div>
+        {% if officer_clubs|length > 1 %}
+        <div class="chips">{% for c in officer_clubs %}<a class="chip{% if c == club %} on{% endif %}" href="{% url 'club-officer' c.pk %}">{{ c.name }}</a>{% endfor %}</div>
+        {% endif %}
+        <div class="row"><span class="av {{ club.color }}">{{ club.initials }}</span><div><b>{{ club.name }}</b><div class="xs muted">You’re an officer · {{ club.member_count }} members</div></div></div>
+
+        <div class="card pad stack">
+            {% if next_event %}
+            <div class="h3">{{ next_event.title }} · {{ next_event.starts_at|date:"D M j" }}</div>
+            <div class="h1">{{ next_event.going_count }} <span class="muted" style="font-size:15px;font-weight:600">going of {{ club.member_count }} members</span></div>
+            <div class="progress">{% for i in steps %}<i{% if i < filled %} class="on"{% endif %}></i>{% endfor %}</div>
+            <a class="btn ghost sm" href="{{ next_event.get_absolute_url }}" style="align-self:flex-start">See event</a>
+            {% else %}
+            <div class="h3">No upcoming events</div><div class="sm muted">Post one so members can RSVP.</div>
+            {% endif %}
+        </div>
+
+        <form class="card pad stack" method="post">
+            {% csrf_token %}
+            <div class="h2">Announce to members</div>
+            {{ form.body }}
+            <button class="btn block sm" type="submit">Send announcement</button>
+            <div class="xs muted row">{% icon "shield" %}Posts as a pinned club update and in the group chat. 1 per week keeps the feed quiet.</div>
+        </form>
+
+        <a class="btn block gold" href="{% url 'event-create' %}">{% icon "plus" %}Post event in 60s</a>
+        <a class="btn block ghost" href="{% url 'club-update' club.pk %}">{% icon "gear" %}Edit club details</a>
+        <a class="card pad stack" href="{% url 'club-create' %}" style="background:var(--chip)">
+            <div class="h3">Start another club or group</div>
+            <div class="sm muted">Officers can start additional clubs the same way any student does.</div>
+        </a>
+    </div>
+</div>
+{% endblock %}

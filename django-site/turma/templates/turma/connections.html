@@ -1,0 +1,84 @@
+{% extends "turma/base.html" %}
+{% load turma_tags %}
+{% block title %}Connections{% endblock %}
+
+{% block content %}
+<div class="dbody two flush">
+    <div class="inbox hide-m">
+        <div class="pad row between"><b class="h2">Messaging</b></div>
+        <div class="seg" style="margin:0 14px 10px"><a href="{% url 'messages' %}">Messages</a><a class="on" href="{% url 'connections' %}">Connections{% if received %} · {{ received|length }}{% endif %}</a></div>
+        <div class="list">
+            <a class="item{% if tab == 'req' %} on{% endif %}" href="?tab=req"><div class="grow"><b>Requests</b><span class="xs muted">{{ received|length }} waiting for you</span></div>{% if received %}<span class="badge gold">{{ received|length }}</span>{% endif %}</a>
+            <a class="item{% if tab == 'sent' %} on{% endif %}" href="?tab=sent"><div class="grow"><b>Sent</b><span class="xs muted">{{ sent|length }} pending</span></div></a>
+            <a class="item{% if tab == 'conn' %} on{% endif %}" href="?tab=conn"><div class="grow"><b>Connected</b><span class="xs muted">{{ connected|length }} people</span></div></a>
+        </div>
+    </div>
+
+    <div class="thread-pane" style="gap:14px">
+        <div class="row between wrap">
+            <b class="h2">Connections</b>
+            <form method="get" class="row" style="background:var(--chip);border:1px solid var(--line);border-radius:999px;padding:0 14px;min-height:44px;width:280px;max-width:100%">
+                <input type="hidden" name="tab" value="sent">
+                {% icon "search" %}<input name="q" value="{{ q }}" aria-label="Find people at BC" placeholder="Find people at BC" style="border:0;background:none;min-height:0;padding:0">
+            </form>
+        </div>
+        <div class="tabs card">
+            <a class="{% if tab == 'req' %}on{% endif %}" href="?tab=req">Requests · {{ received|length }}</a>
+            <a class="{% if tab == 'sent' %}on{% endif %}" href="?tab=sent">Sent · {{ sent|length }}</a>
+            <a class="{% if tab == 'conn' %}on{% endif %}" href="?tab=conn">Connected · {{ connected|length }}</a>
+        </div>
+
+        {% if tab == 'req' %}
+        <div class="card pad stack">
+            <div class="h3">Requests received · {{ received|length }}</div>
+            {% for c in received %}
+            <div class="item card pad">
+                <span class="av {{ c.from_student.color }}">{{ c.from_student.initials }}</span>
+                <a class="grow" href="{{ c.from_student.get_absolute_url }}"><b>{{ c.from_student.name }} {{ c.from_student.year_short }} {% if c.from_student.verified %}<span class="vt">{% icon "verified" %}</span>{% endif %}</b><span class="xs muted">{{ c.from_student.major }}</span></a>
+                <form method="post" action="{% url 'connection-respond' c.pk 'accept' %}" class="inline">{% csrf_token %}<button class="btn sm" type="submit">Accept</button></form>
+                <form method="post" action="{% url 'connection-respond' c.pk 'decline' %}" class="inline">{% csrf_token %}<button class="btn sm ghost" type="submit">Decline</button></form>
+            </div>
+            {% empty %}<div class="sm muted">No requests right now.</div>
+            {% endfor %}
+        </div>
+        {% elif tab == 'sent' %}
+        <div class="card pad stack">
+            <div class="h3">Sent · {{ sent|length }}</div>
+            {% for c in sent %}
+            <div class="item card pad">
+                <span class="av {{ c.to_student.color }}">{{ c.to_student.initials }}</span>
+                <a class="grow" href="{{ c.to_student.get_absolute_url }}"><b>{{ c.to_student.name }} {{ c.to_student.year_short }}</b><span class="xs muted">Pending · sent {{ c.created_at|timesince }} ago</span></a>
+                <form method="post" action="{% url 'connection-respond' c.pk 'cancel' %}" class="inline">{% csrf_token %}<button class="btn sm ghost" type="submit">Cancel</button></form>
+            </div>
+            {% empty %}<div class="sm muted">No pending requests.</div>
+            {% endfor %}
+        </div>
+        <div class="card pad stack">
+            <div class="h3">{% if q %}People matching “{{ q }}”{% else %}People you may know{% endif %}</div>
+            {% for s in suggestions %}
+            <div class="item card pad">
+                <span class="av {{ s.color }}">{{ s.initials }}</span>
+                <a class="grow" href="{{ s.get_absolute_url }}"><b>{{ s.name }} {{ s.year_short }} {% if s.verified %}<span class="vt">{% icon "verified" %}</span>{% endif %}</b><span class="xs muted">{{ s.major }}</span></a>
+                <form method="post" action="{% url 'connection-request' s.pk %}" class="inline">{% csrf_token %}<button class="btn sm sec" type="submit">{% icon "plus" %}Connect</button></form>
+            </div>
+            {% empty %}<div class="sm muted">No one new to suggest.</div>
+            {% endfor %}
+        </div>
+        {% else %}
+        <div class="card pad stack">
+            <div class="h3">Connected · {{ connected|length }}</div>
+            {% for s in connected %}
+            <div class="item card pad">
+                <span class="av {{ s.color }}">{{ s.initials }}</span>
+                <a class="grow" href="{{ s.get_absolute_url }}"><b>{{ s.name }} {{ s.year_short }} {% if s.verified %}<span class="vt">{% icon "verified" %}</span>{% endif %}</b><span class="xs muted">{{ s.major }}</span></a>
+                <a class="btn sm sec" href="{% url 'chat-create' %}">Message</a>
+                <form method="post" action="{% url 'connection-remove' s.pk %}" class="inline">{% csrf_token %}<button class="iconbtn" type="submit" aria-label="Remove {{ s.first_name }}">{% icon "x" %}</button></form>
+            </div>
+            {% empty %}<div class="sm muted">No connections yet.</div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        <div class="xs muted row">{% icon "shield" %}Only accepted connections can message each other or see connection-only profile details.</div>
+    </div>
+</div>
+{% endblock %}

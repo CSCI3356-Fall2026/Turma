@@ -1,0 +1,7 @@
+{% load turma_tags %}
+{# Compact dated row. Expects: e. Optional: going_ids, badge #}
+<div class="item">
+    <div class="date" style="background:var(--chip)"><small>{{ e.starts_at|date:"D"|upper }}</small><b>{{ e.starts_at|date:"j" }}</b></div>
+    <a class="grow" href="{{ e.get_absolute_url }}"><b class="sm">{{ e.title }}</b><span class="xs muted">{{ e.starts_at|date:"gA"|lower }} · {{ e.location }}{% if e.club %} · {{ e.club.name }}{% endif %}</span></a>
+    {% if e.id in going_ids %}<span class="badge ok">Going</span>{% elif e.club %}<span class="badge gold">Club</span>{% endif %}
+</div>

@@ -1,0 +1,15 @@
+{% load turma_tags %}
+{# Marketplace tile. Expects: l (Listing), saved_ids #}
+<div class="tile">
+    <div class="art {{ l.gradient }}" style="position:relative">
+        <a href="{{ l.get_absolute_url }}" style="position:absolute;inset:0;z-index:1" aria-label="{{ l.title }}"></a>
+        {% if show_save %}
+        <form method="post" action="{% url 'listing-save' l.pk %}">{% csrf_token %}
+            <button class="save{% if l.id in saved_ids %} on{% endif %}" type="submit" aria-label="Save">{% if l.id in saved_ids %}{% icon "heartfill" %}{% else %}{% icon "heart" %}{% endif %}</button>
+        </form>
+        {% endif %}
+        {% icon l.icon %}
+        {% if l.sold %}<span class="badge">Sold</span>{% endif %}
+    </div>
+    <a href="{{ l.get_absolute_url }}"><div class="pr">{{ l.price_label }}</div><div class="tt">{{ l.title }}</div><div class="lo">{{ l.place }}</div></a>
+</div>

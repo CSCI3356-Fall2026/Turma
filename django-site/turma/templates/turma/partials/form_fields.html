@@ -1,0 +1,2 @@
+{% if form.non_field_errors %}<div class="state err">{{ form.non_field_errors|join:" " }}</div>{% endif %}
+{% for field in form %}{% include "turma/partials/field.html" %}{% endfor %}

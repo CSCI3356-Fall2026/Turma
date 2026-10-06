@@ -1,0 +1,109 @@
+{% load static turma_tags %}<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>{% block title %}Turma{% endblock %} · Turma</title>
+    <link rel="stylesheet" href="{% static 'turma/turma.css' %}">
+</head>
+<body>
+<div class="shell" {% block theme %}{% endblock %}>
+
+    {# ---------- sidebar (desktop) ---------- #}
+    <aside class="snav">
+        <a class="logo" href="{% url 'home' %}"><i>t</i><span>turma</span></a>
+        <a class="side-link{% if section == 'home' %} on{% endif %}" href="{% url 'home' %}">{% icon "home" %}<span>Home</span></a>
+        <a class="side-link{% if section == 'calendar' %} on{% endif %}" href="{% url 'calendar' %}">{% icon "cal" %}<span>Calendar</span></a>
+        <a class="side-link{% if section == 'events' %} on{% endif %}" href="{% url 'events' %}">{% icon "ticket" %}<span>Events</span></a>
+        <a class="side-link{% if section == 'market' %} on{% endif %}" href="{% url 'market' %}">{% icon "bag" %}<span>Market</span></a>
+        <a class="side-link{% if section == 'clubs' %} on{% endif %}" href="{% url 'clubs' %}">{% icon "users" %}<span>Clubs</span></a>
+        <a class="side-link{% if section == 'messages' %} on{% endif %}" href="{% url 'messages' %}">{% icon "chat" %}<span>Messages</span>{% if dock_unread %}<span class="badge">{{ dock_unread }}</span>{% endif %}</a>
+        <a class="side-link{% if section == 'profile' %} on{% endif %}" href="{% url 'profile' %}">{% icon "user" %}<span>Profile</span></a>
+        <details class="drop" style="margin-top:12px">
+            <summary class="btn">{% icon "plus" %}<span>Create</span></summary>
+            <div class="ndrop menu">
+                <div class="h3" style="padding:12px 14px 2px">Create</div>
+                <div class="stack" style="padding:6px 8px 10px">{% include "turma/partials/create_links.html" %}</div>
+            </div>
+        </details>
+    </aside>
+
+    {# ---------- top bar ---------- #}
+    <header class="dnav">
+        <a class="logo mobile-only" href="{% url 'home' %}"><i>t</i></a>
+        <form class="search" action="{% url 'search' %}" method="get" role="search">
+            {% icon "search" %}<input name="q" value="{{ request.GET.q|default:'' }}" placeholder="Search events, clubs, listings" aria-label="Search">
+        </form>
+        <span class="sp"></span>
+        <a class="iconbtn mobile-only" href="{% url 'messages' %}" aria-label="Messages">{% icon "chat" %}</a>
+        <details class="drop">
+            <summary class="iconbtn" aria-label="Notifications">{% icon "bell" %}{% if unread_notifications %}<span class="dot"></span>{% endif %}</summary>
+            <div class="ndrop">
+                <div class="row" style="padding:12px 14px 4px"><b class="h2">Notifications</b></div>
+                <div class="list">
+                    {% for n in notifications %}
+                    <a class="item" href="{{ n.url }}">
+                        <span class="av {{ n.color }}">{% if n.icon %}{% icon n.icon %}{% else %}{{ n.avatar_text }}{% endif %}</span>
+                        <div class="grow"><b class="sm">{{ n.text }}</b><span class="xs muted">{{ n.meta }}</span></div>
+                        {% if n.unread %}<span class="unread"></span>{% endif %}
+                    </a>
+                    {% empty %}<div class="empty sm">You’re all caught up.</div>
+                    {% endfor %}
+                </div>
+                <div class="foot">
+                    <a class="link sm" href="{% url 'settings' %}">Notification settings</a>
+                    {% if unread_notifications %}
+                    <form method="post" action="{% url 'notifications-read' %}">{% csrf_token %}<button class="link sm" type="submit">Mark all read</button></form>
+                    {% endif %}
+                </div>
+            </div>
+        </details>
+        <a class="iconbtn hide-m" href="{% url 'settings' %}" aria-label="Settings">{% icon "gear" %}</a>
+        {% if me %}<a class="av {{ me.color }}" href="{% url 'profile' %}" aria-label="Your profile">{{ me.initials }}</a>{% endif %}
+    </header>
+
+    <main class="main">
+        {% block content %}
+        {% endblock %}
+    </main>
+
+    {# ---------- messages dock (desktop, every page except Messages) ---------- #}
+    {% if section != 'messages' and me %}
+    <details class="dock">
+        <summary>{% icon "chat" %}Messages{% if dock_unread %}<span class="badge gold">{{ dock_unread }}</span>{% endif %}</summary>
+        <div class="dock-panel">
+            <div class="dh"><b class="sp h2">Messages</b></div>
+            <div class="list">
+                {% if pending_requests %}
+                <a class="item" href="{% url 'connections' %}" style="background:var(--gold-soft)"><span class="av c4">{% icon "users" %}</span><div class="grow"><b>Connection requests · {{ pending_requests }}</b><span class="xs muted">Waiting for you</span></div>{% icon "arrow" %}</a>
+                {% endif %}
+                {% for t, title, avatar in dock_threads %}
+                <a class="item" href="{{ t.get_absolute_url }}"><span class="av {{ avatar.1 }}">{{ avatar.0 }}</span><div class="grow"><b>{{ title }}</b><span class="xs muted">{{ t.last_message.body|truncatechars:38 }}</span></div>{% if t.unread %}<span class="unread"></span>{% endif %}</a>
+                {% endfor %}
+            </div>
+            <a class="link sm" href="{% url 'messages' %}" style="display:block;text-align:center;padding:10px">Open Messages</a>
+        </div>
+    </details>
+    {% endif %}
+
+    {# ---------- bottom tab bar (phones) ---------- #}
+    <nav class="tabbar">
+        <a href="{% url 'home' %}" class="{% if section == 'home' %}on{% endif %}">{% icon "home" %}Home</a>
+        <a href="{% url 'events' %}" class="{% if section == 'events' or section == 'calendar' %}on{% endif %}">{% icon "ticket" %}Events</a>
+        <details>
+            <summary class="plus" aria-label="Create"><span>{% icon "plus" %}</span></summary>
+            <div class="sheet"><div class="h2">Create</div>{% include "turma/partials/create_links.html" with cards=True %}</div>
+        </details>
+        <a href="{% url 'market' %}" class="{% if section == 'market' %}on{% endif %}">{% icon "bag" %}Market</a>
+        <a href="{% url 'clubs' %}" class="{% if section == 'clubs' %}on{% endif %}">{% icon "users" %}Clubs</a>
+    </nav>
+</div>
+
+{# Django messages become toasts that fade out with a CSS animation #}
+{% if messages %}
+<div class="toasts" role="status" aria-live="polite">
+    {% for m in messages %}<div class="gtoast {{ m.tags }}">{% if m.level_tag == 'error' %}{% icon "x" %}{% else %}{% icon "check" %}{% endif %}<span>{{ m }}</span></div>{% endfor %}
+</div>
+{% endif %}
+</body>
+</html>

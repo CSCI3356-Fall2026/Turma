@@ -1,0 +1,38 @@
+{% load turma_tags %}
+{# One post component, used on Home and club pages. Expects: post, liked_ids, my_club_ids (optional), me #}
+<article class="card club-post">
+    {% if post.club %}<a class="av {{ post.club.color }}" href="{{ post.club.get_absolute_url }}">{{ post.club.initials }}</a>
+    {% else %}<a class="av {{ post.author.color }}" href="{{ post.author.get_absolute_url }}">{{ post.author.initials }}</a>{% endif %}
+    <div class="cp">
+        <div class="row">
+            {% if post.club %}
+                <a class="b sm" href="{{ post.club.get_absolute_url }}">{{ post.club.name }}</a>{% if post.club.verified %}<span class="vt">{% icon "verified" %}</span>{% endif %}
+            {% else %}
+                <a class="b sm" href="{{ post.author.get_absolute_url }}">{{ post.author.name }}</a>{% if post.author.verified %}<span class="vt">{% icon "verified" %}</span>{% endif %}
+            {% endif %}
+            <span class="xs muted sp">{{ post.created_at|ago }}</span>
+            {% if post.pinned and show_pin %}<span class="badge gold">{% icon "pin" %}Pinned</span>{% endif %}
+            {% if show_follow and post.club and post.club.id not in my_club_ids %}
+            <form method="post" action="{% url 'club-follow' post.club.pk %}" class="inline">{% csrf_token %}<button class="btn sm sec" type="submit">+ Follow</button></form>
+            {% endif %}
+        </div>
+        <div class="xs muted cp-meta">
+            {% if post.club %}Club · {{ post.club.member_count }} members{% if post.author %} · posted by {{ post.author.first_name }}{% endif %}{% else %}{{ post.author.major }} {{ post.author.year_short }}{% endif %}
+        </div>
+        <p>{{ post.content|linebreaksbr }}</p>
+        {% if post.link %}<a class="link sm" href="{{ post.link }}" rel="noopener" target="_blank">{{ post.link|truncatechars:60 }}</a>{% endif %}
+        {% if post.gradient %}<div class="cp-media art {{ post.gradient }}">{% icon post.icon|default:"spark" %}</div>{% endif %}
+        {% if post.event %}<a class="btn sm sec" href="{{ post.event.get_absolute_url }}" style="align-self:flex-start">View event</a>{% endif %}
+        <div class="cp-react">
+            <form method="post" action="{% url 'post-like' post.pk %}" class="inline">{% csrf_token %}
+                <button class="chip react{% if post.id in liked_ids %} liked{% endif %}" type="submit" aria-label="Like">{% if post.id in liked_ids %}{% icon "heartfill" %}{% else %}{% icon "heart" %}{% endif %}<b>{{ post.like_count }}</b></button>
+            </form>
+            <span class="chip react">{% icon "chat" %}{{ post.comment_count }}</span>
+            <span class="sp"></span>
+            {% if post.author == me %}
+            <a class="btn sm ghost" href="{% url 'post-update' post.pk %}">Edit</a>
+            <a class="btn sm danger" href="{% url 'post-delete' post.pk %}">Delete</a>
+            {% endif %}
+        </div>
+    </div>
+</article>

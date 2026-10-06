@@ -1,0 +1,60 @@
+{% extends "turma/base.html" %}
+{% load turma_tags %}
+{% block title %}{% if saved %}Saved{% else %}Marketplace{% endif %}{% endblock %}
+{% block theme %}data-theme="mkt"{% endblock %}
+
+{% block content %}
+<div class="dbody two">
+    <form class="rail" method="get" action="{% if saved %}{% url 'market-saved' %}{% else %}{% url 'market' %}{% endif %}">
+        <div class="side-h">Marketplace</div>
+        <div class="stack" style="gap:2px">
+            <a class="side-link{% if not saved %} on{% endif %}" href="{% url 'market' %}">{% icon "bag" %}Browse all</a>
+            <a class="side-link{% if saved %} on{% endif %}" href="{% url 'market-saved' %}">{% icon "heart" %}Saved · {{ saved_count }}</a>
+            <a class="side-link" href="{% url 'messages' %}?filter=market">{% icon "chat" %}Inbox</a>
+            <a class="side-link" href="{% url 'profile' %}?tab=listings">{% icon "user" %}Your listings</a>
+        </div>
+        <a class="btn block" href="{% url 'listing-create' %}">{% icon "plus" %}Create listing</a>
+        <div class="divider"></div>
+        <div class="h2">Filters</div>
+        <label class="f">Search<input name="q" value="{{ sel.q }}" placeholder="Fridge, textbook…"></label>
+        <div class="h3">Location</div>
+        {% for value, label in areas %}<label class="chk"><input type="checkbox" name="area" value="{{ value }}" {% if value in sel.area %}checked{% endif %}>{{ label }}</label>{% endfor %}
+        <div class="h3">Max price</div>
+        <label class="f"><input type="number" min="0" name="max" value="{{ sel.max }}" placeholder="Any price"></label>
+        <div class="h3">Category</div>
+        {% for value, label in categories %}<label class="chk"><input type="checkbox" name="category" value="{{ value }}" {% if value in sel.category %}checked{% endif %}>{{ label }}</label>{% endfor %}
+        <div class="row">{% icon "moon" %}<label class="sp sm b" for="free-only">Free stuff only (move-out mode)</label><input id="free-only" class="switch" type="checkbox" name="free" value="1" {% if sel.free %}checked{% endif %}></div>
+        <div class="row"><a class="btn ghost sm" href="?">Clear</a><button class="btn sm sp" type="submit">Apply</button></div>
+    </form>
+
+    <div class="col">
+        <div class="row between wrap">
+            <div class="h2">{% if saved %}Saved · {{ saved_count }}{% else %}Today’s picks{% endif %}</div>
+            {% if not saved %}
+            <div class="chips">
+                <a class="chip{% if sel.max == '50' %} on{% endif %}" href="?max=50">Under $50</a>
+                <a class="chip{% if 'Textbooks' in sel.category %} on{% endif %}" href="?category=Textbooks">Textbooks</a>
+                <a class="chip{% if sel.free %} on{% endif %}" href="?free=1">Free</a>
+            </div>
+            {% endif %}
+        </div>
+        <div class="tiles d4">
+            {% for l in listings %}{% include "turma/partials/tile.html" with show_save=True %}{% empty %}<div class="empty" style="grid-column:1/-1">{% if saved %}Tap the heart on a listing to save it.{% else %}Nothing matches. Try clearing filters.{% endif %}</div>{% endfor %}
+        </div>
+
+        {% if featured and not saved %}
+        {% with l=featured %}
+        <div class="card pad row wrap" style="gap:20px">
+            <a class="art {{ l.gradient }}" href="{{ l.get_absolute_url }}" style="width:180px;height:180px;border-radius:12px">{% icon l.icon %}</a>
+            <div class="sp stack" style="min-width:220px">
+                <a class="h1" href="{{ l.get_absolute_url }}">{{ l.price_label }} · {{ l.title }}</a>
+                <div class="item"><span class="av {{ l.seller.color }}">{{ l.seller.initials }}</span><div class="grow"><b>{{ l.seller.name }} {{ l.seller.year_short }} {% if l.seller.verified %}<span class="vt">{% icon "verified" %}</span>{% endif %}</b><span class="xs muted">{{ l.seller.sales }} sales{% if l.seller.rating %} · {{ l.seller.rating }}{% endif %}</span></div></div>
+                <div class="safe">{% icon "shield" %}Meet at {{ l.meetup }}. No phone number shared.</div>
+                <a class="btn" href="{{ l.get_absolute_url }}">{% icon "chat" %}View listing</a>
+            </div>
+        </div>
+        {% endwith %}
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

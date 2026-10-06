@@ -1,0 +1,12 @@
+{% extends "turma/onboarding_base.html" %}
+{% load turma_tags %}
+{% block title %}Interests{% endblock %}
+{% block content %}
+<div><div class="h1">Pick a few interests</div><p class="muted sm">Optional. We’ll tune Home, clubs and events to you.</p></div>
+<form method="post" class="stack" style="gap:16px">
+    {% csrf_token %}
+    {{ form.interests }}
+    <button class="btn block" type="submit">Continue</button>
+    <a class="link" href="{% url 'onboarding' 4 %}" style="text-align:center">Skip for now</a>
+</form>
+{% endblock %}

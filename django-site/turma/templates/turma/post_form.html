@@ -1,0 +1,22 @@
+{% extends "turma/base.html" %}
+{% load turma_tags %}
+{% block title %}{% if object %}Edit post{% else %}New post{% endif %}{% endblock %}
+
+{% block content %}
+<div class="dbody one">
+    <div class="formpage">
+        <form class="modal" method="post">
+            {% csrf_token %}
+            <div class="between row">
+                <div class="h2">{% if object %}Edit post{% else %}New post{% endif %}</div>
+                <a class="iconbtn plain" href="{% url 'home' %}" aria-label="Close">{% icon "x" %}</a>
+            </div>
+            {% include "turma/partials/form_fields.html" %}
+            <div class="row">
+                <a class="btn ghost" href="{% url 'home' %}">Cancel</a>
+                <button type="submit" class="btn sp">{% if object %}Save post{% else %}Post{% endif %}</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

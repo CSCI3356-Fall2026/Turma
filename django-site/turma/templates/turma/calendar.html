@@ -1,0 +1,31 @@
+{% extends "turma/base.html" %}
+{% load turma_tags %}
+{% block title %}My calendar{% endblock %}
+
+{% block content %}
+<div class="dbody two">
+    <div class="rail">
+        {% include "turma/partials/cal.html" %}
+        <a class="btn block" href="{% url 'calendar-ics' %}">{% icon "cal" %}Sync to Google or Apple</a>
+        <div class="card pad stack">
+            <div class="h3">Filter</div>
+            <div class="chips wrap">
+                <a class="chip{% if show == 'all' %} on{% endif %}" href="?show=all">All</a>
+                <a class="chip{% if show == 'going' %} on{% endif %}" href="?show=going">Going</a>
+                <a class="chip{% if show == 'club' %} on{% endif %}" href="?show=club">Club meetings</a>
+            </div>
+        </div>
+        <a class="btn ghost block" href="{% url 'event-create' %}">{% icon "plus" %}Post an event</a>
+    </div>
+    <div class="col">
+        {% for label, items in groups %}
+            <div class="h2">{{ label }}</div>
+            <div class="card pad stack">
+                {% for e in items %}{% include "turma/partials/event_row.html" %}{% endfor %}
+            </div>
+        {% empty %}
+            <div class="card empty">Nothing on your calendar. <a class="link" href="{% url 'events' %}">Find something to do</a>.</div>
+        {% endfor %}
+    </div>
+</div>
+{% endblock %}

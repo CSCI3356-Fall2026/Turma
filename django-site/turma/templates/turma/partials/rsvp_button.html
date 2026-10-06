@@ -1,0 +1,8 @@
+{% load turma_tags %}
+<form method="post" action="{% url 'event-rsvp' e.pk %}" class="inline">{% csrf_token %}
+    {% if e.id in going_ids %}
+    <button class="btn{% if small %} sm{% endif %} sec" type="submit">{% icon "check" %}Going</button>
+    {% else %}
+    <button class="btn{% if small %} sm{% endif %}{% if gold %} gold{% endif %}" type="submit">{% icon "ticket" %}{% if label %}{{ label }}{% else %}I’m going{% endif %}</button>
+    {% endif %}
+</form>

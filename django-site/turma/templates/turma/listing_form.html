@@ -1,0 +1,20 @@
+{% extends "turma/base.html" %}
+{% load turma_tags %}
+{% block title %}{% if object %}Edit listing{% else %}New listing{% endif %}{% endblock %}
+{% block theme %}data-theme="mkt"{% endblock %}
+
+{% block content %}
+<div class="dbody two">
+    <div class="rail">
+        <a class="link row" href="{% url 'market' %}">{% icon "back" %}Back to browse</a>
+        <div class="safe">{% icon "shield" %}Campus meetup spots are required for every listing.</div>
+    </div>
+    <form class="col narrow" method="post" style="max-width:520px">
+        {% csrf_token %}
+        <div class="h2">{% if object %}Edit listing{% else %}New listing{% endif %}</div>
+        {% include "turma/partials/form_fields.html" %}
+        <button type="submit" class="btn block">{% if object %}Save listing{% else %}Post listing{% endif %}</button>
+        {% if object %}<a class="btn danger block" href="{% url 'listing-delete' object.pk %}">Delete listing</a>{% endif %}
+    </form>
+</div>
+{% endblock %}

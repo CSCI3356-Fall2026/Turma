@@ -1,0 +1,20 @@
+{% extends "turma/base.html" %}
+{% load turma_tags %}
+{% block title %}{% if object %}Edit {{ object.name }}{% else %}Create a club or group{% endif %}{% endblock %}
+
+{% block content %}
+<div class="dbody one">
+    <div class="formpage">
+        <form class="modal" method="post">
+            {% csrf_token %}
+            <div class="between row">
+                <div class="h2">{% if object %}Edit {{ object.name }}{% else %}Create a club or group{% endif %}</div>
+                <a class="iconbtn plain" href="{% url 'clubs' %}" aria-label="Close">{% icon "x" %}</a>
+            </div>
+            <p class="xs muted" style="margin:0">Clubs are public and listed in Browse. Groups are smaller and can be kept invite-only.</p>
+            {% include "turma/partials/form_fields.html" %}
+            <button type="submit" class="btn block">{% if object %}Save changes{% else %}Create{% endif %}</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

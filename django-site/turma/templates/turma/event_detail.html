@@ -1,0 +1,56 @@
+{% extends "turma/base.html" %}
+{% load turma_tags %}
+{% block title %}{{ event.title }}{% endblock %}
+
+{% block content %}
+<div class="dbody two">
+    <div class="rail">
+        <a class="link row" href="{% url 'events' %}">{% icon "back" %}Back to overview</a>
+        <div class="card"><div class="art {{ event.gradient }}" style="height:220px">{% icon event.icon %}</div></div>
+        <div class="card pad stack">
+            <div class="h3">Hosted by</div>
+            {% if event.club %}
+            <a class="row" href="{{ event.club.get_absolute_url }}"><span class="av {{ event.club.color }} s" style="width:30px;height:30px">{{ event.club.initials }}</span><span class="sm b">{{ event.club.name }} {% if event.club.verified %}<span class="vt">{% icon "verified" %}</span>{% endif %}</span></a>
+            {% elif event.host %}
+            <a class="row" href="{{ event.host.get_absolute_url }}"><span class="av {{ event.host.color }} s" style="width:30px;height:30px">{{ event.host.initials }}</span><span class="sm b">{{ event.host.name }}</span></a>
+            {% endif %}
+            {% if can_edit %}<a class="btn sm ghost" href="{% url 'event-update' event.pk %}" style="align-self:flex-start">Edit event</a>{% endif %}
+        </div>
+        <div class="card pad stack">
+            <div class="h3">Comments</div>
+            {% for c in event.comments.all %}
+            <div class="sm"><b>{{ c.who }}</b> <span class="muted">{{ c.body }}</span></div>
+            {% empty %}<div class="sm muted">No questions yet.</div>
+            {% endfor %}
+            <form method="post" action="{% url 'event-comment' event.pk %}" class="row">
+                {% csrf_token %}{{ comment_form.body }}<button class="btn sm" type="submit" aria-label="Send">{% icon "send" %}</button>
+            </form>
+        </div>
+    </div>
+
+    <div class="col" style="max-width:720px">
+        <div class="h1">{{ event.title }}</div>
+        <div class="kv">
+            <span>{% icon "cal" %}When</span><b>{{ event.starts_at|date:"D M j · gA" }}{% if event.ends_at %}–{{ event.ends_at|date:"gA" }}{% endif %}</b>
+            <span>{% icon "pin" %}Where</span><b>{{ event.location }}, {{ event.area }}</b>
+            <span>{% icon "ticket" %}Price</span><b>{{ event.price|money }} · BC ID required</b>
+            {% if event.capacity %}<span>{% icon "users" %}Capacity</span><b>{{ event.going_count }} of {{ event.capacity }}</b>{% endif %}
+        </div>
+        <div class="going">
+            <span class="faces">{% for s in friends_going|slice:":3" %}<span class="av s {{ s.color }}">{{ s.initials }}</span>{% endfor %}</span>
+            {{ event.going_count }} going{% if friends_going %} · {{ friends_going|length }} friend{{ friends_going|length|pluralize }}{% endif %}
+        </div>
+        <div class="divider"></div>
+        <div class="h2">About</div>
+        <p class="sm muted" style="margin:0">{{ event.description|linebreaksbr }}</p>
+        <div class="row wrap" style="margin-top:8px">
+            <form method="post" action="{% url 'event-rsvp' event.pk %}" class="inline">{% csrf_token %}
+                {% if going %}<button class="btn sec" type="submit">{% icon "check" %}Going · cancel RSVP</button>
+                {% else %}<button class="btn" type="submit">{% icon "ticket" %}I’m going</button>{% endif %}
+            </form>
+            <a class="btn ghost" href="{% url 'event-ics' event.pk %}">Add to calendar</a>
+            <form method="post" action="{% url 'report' %}" class="inline">{% csrf_token %}<button class="link sm" style="color:var(--muted)" type="submit">Report event</button></form>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends "turma/onboarding_base.html" %}
+{% load turma_tags %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="h1" style="font-size:34px">Find your BC<br>in a minute.</div>
+<a class="btn google block" href="{% url 'onboarding' 2 %}">{% icon "google" %}Continue with your BC Google account</a>
+<div class="xs muted row">{% icon "shield" %}Restricted to @bc.edu addresses. Signing in verifies you instantly — no code, no password, ever.</div>
+<div class="xs muted" style="text-align:center">By continuing you agree to the Community Guidelines</div>
+<div class="xs muted" style="text-align:center">Class demo: Google sign-in isn’t wired up, so this continues as {{ me.name }}. <a class="link" href="{% url 'onboarding-blocked' %}">See the non-BC error</a> · <a class="link" href="{% url 'home' %}">Skip to Home</a></div>
+{% endblock %}

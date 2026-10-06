@@ -1,0 +1,115 @@
+{% extends "turma/base.html" %}
+{% load turma_tags %}
+{% block title %}Home{% endblock %}
+
+{% block content %}
+<div class="dbody">
+    {# ---------- left rail: you ---------- #}
+    <div class="rail hide-m">
+        <div class="card profcard">
+            <div class="art g1"></div>
+            <div class="in">
+                <a class="av lg {{ me.color }}" style="margin:0 auto" href="{% url 'profile' %}">{{ me.initials }}</a>
+                <div class="b" style="margin-top:6px">{{ me.name }} {{ me.year_short }} {% if me.verified %}<span class="vt">{% icon "verified" %}</span>{% endif %}</div>
+                <div class="xs muted">{{ me.major }} · {% for i in me.interests.all|slice:":3" %}{{ i }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+            </div>
+            <div class="pad">
+                <div class="stat">Events attended<b>{{ me.events_attended }}</b></div>
+                <div class="stat">Clubs<b>{{ my_club_count }}</b></div>
+            </div>
+        </div>
+    </div>
+
+    {# ---------- feed ---------- #}
+    <div class="col">
+        <div>
+            <div class="h2">Good {% now "A" as ampm %}{% if ampm == "AM" %}morning{% else %}evening{% endif %}, {{ me.first_name }}</div>
+            <div class="xs muted">{{ me.major }} {{ me.year_short }}</div>
+        </div>
+
+        <a class="card composer" href="{% url 'post-create' %}">
+            <span class="av {{ me.color }}">{{ me.initials }}</span>
+            <div class="fake">Share something with BC…</div>
+            <span class="btn sm gold">Post</span>
+        </a>
+
+        <div class="tabs card">
+            <a class="{% if tab == 'all' %}on{% endif %}" href="?tab=all">All</a>
+            <a class="{% if tab == 'friends' %}on{% endif %}" href="?tab=friends">Friends &amp; following</a>
+            <a class="{% if tab == 'suggested' %}on{% endif %}" href="?tab=suggested">Suggested</a>
+        </div>
+
+        <div class="row" style="gap:10px;align-items:center;flex-wrap:wrap">
+            <details class="drop">
+                <summary class="btn sm ghost">{% icon "filter" %}Filters</summary>
+                <form class="ndrop left" method="get" style="width:300px">
+                    <input type="hidden" name="tab" value="{{ tab }}">
+                    <div class="stack" style="padding:14px">
+                        <div class="h2">Filters</div>
+                        <div class="h3">When</div>
+                        <div class="chipset">
+                            <label><input type="radio" name="when" value="" {% if not when %}checked{% endif %}>Any time</label>
+                            <label><input type="radio" name="when" value="tonight" {% if when == 'tonight' %}checked{% endif %}>Tonight</label>
+                            <label><input type="radio" name="when" value="weekend" {% if when == 'weekend' %}checked{% endif %}>Weekend</label>
+                        </div>
+                        <div class="h3">Price</div>
+                        <div class="chipset"><label><input type="checkbox" name="free" value="1" {% if free %}checked{% endif %}>Free only</label></div>
+                        <div class="h3">Interests</div>
+                        <div class="chipset">
+                            {% for i in all_interests %}
+                            <label><input type="checkbox" name="interest" value="{{ i.id }}" {% if i.id in interest_ids %}checked{% endif %}>{% if i.icon %}{% icon i.icon %}{% endif %}{{ i.name }}</label>
+                            {% endfor %}
+                        </div>
+                        <div class="row" style="margin-top:4px">
+                            <a class="btn ghost sm" href="?tab={{ tab }}">Clear</a>
+                            <button class="btn sm sp" type="submit">Apply</button>
+                        </div>
+                    </div>
+                </form>
+            </details>
+            <span class="xs muted">
+                {% if when or free or interest_ids %}{% if when %}{{ when|capfirst }}{% endif %}{% if free %} · Free{% endif %}{% if interest_ids %} · {{ interest_ids|length }} interest{{ interest_ids|length|pluralize }}{% endif %}{% else %}Everything at BC{% endif %}
+            </span>
+        </div>
+
+        {% if tab == 'friends' %}
+            <div class="state info">{% icon "users" %}Only people and clubs you follow show up here.</div>
+        {% elif tab == 'suggested' %}
+            <div class="state ok">{% icon "spark" %}Clubs and events you don’t follow yet, matched on your interests.</div>
+        {% endif %}
+
+        {% if tonight %}
+        <div class="h2">{% if when == 'weekend' %}This weekend{% else %}Happening soon{% endif %}</div>
+        <div class="grid2">
+            {% for e in tonight %}{% include "turma/partials/flyer.html" with wide=True %}{% endfor %}
+        </div>
+        {% endif %}
+
+        {% for post in posts %}
+            {% include "turma/partials/post.html" with show_follow=True %}
+        {% empty %}
+            <div class="card empty">Nothing here yet. <a class="link" href="{% url 'clubs' %}">Follow a few clubs</a> to fill your feed.</div>
+        {% endfor %}
+    </div>
+
+    {# ---------- right rail ---------- #}
+    <div class="rail">
+        <div class="card pad stack">
+            <div class="h2">Trending at BC</div>
+            {% for e in trending %}
+            <a class="sm" href="{{ e.get_absolute_url }}">{{ e.title }}<div class="xs muted">{{ e.going_count }} going</div></a>
+            {% endfor %}
+        </div>
+        <div class="card pad stack">
+            <div class="row between"><div class="h2">Market near you</div><a class="link sm" href="{% url 'market' %}">See all</a></div>
+            <div class="tiles">
+                {% for l in market_near %}{% include "turma/partials/tile.html" %}{% endfor %}
+            </div>
+        </div>
+        <div class="card pad" style="background:linear-gradient(135deg,var(--maroon),var(--maroon-d));color:#fff;border:0">
+            <div class="h3" style="color:var(--gold)">Welcome Week</div>
+            <div class="sm">Involvement fair Saturday · Newton shuttle info · roommate mixers</div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,36 @@
+{% extends "turma/base.html" %}
+{% load turma_tags %}
+{% block title %}All events{% endblock %}
+
+{% block content %}
+<div class="dbody two">
+    <form class="rail" method="get">
+        <div class="card pad stack">
+            <div class="between row"><div class="h2">Filters</div><a class="link sm" href="{% url 'events-all' %}">Clear all</a></div>
+            {% for title, name, options in filters %}
+                <div class="h3">{{ title }}</div>
+                {% for value, label in options %}
+                <label class="chk"><input type="checkbox" name="{{ name }}" value="{{ value }}" {% for k, vals in sel.items %}{% if k == name and value in vals %}checked{% endif %}{% endfor %}>{{ label }}</label>
+                {% endfor %}
+            {% endfor %}
+            <button class="btn sm" type="submit">Apply filters</button>
+        </div>
+    </form>
+
+    <div class="col narrow" style="margin:0 auto">
+        <div class="row between">
+            <a class="link row" href="{% url 'events' %}">{% icon "back" %}Back to overview</a>
+            <span class="sm muted">{{ total }} event{{ total|pluralize }} match</span>
+        </div>
+        {% for e in events %}
+            {% include "turma/partials/evcard.html" %}
+        {% empty %}
+            <div class="card empty">No events match those filters.</div>
+        {% endfor %}
+        <div class="pager">
+            {% if more %}<a class="btn sec" href="{% query limit=more %}">Show more events</a>
+            {% elif total %}<span class="xs muted">You’re all caught up.</span>{% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

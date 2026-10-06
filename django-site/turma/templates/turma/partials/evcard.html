@@ -1,0 +1,16 @@
+{% load turma_tags %}
+{# Event card for lists. Expects: e, going_ids #}
+<article class="card evcard">
+    <a class="flyer" href="{{ e.get_absolute_url }}">
+        <div class="art {{ e.gradient }}">{% icon e.icon %}</div>
+        <div class="top"><div class="date"><small>{{ e.starts_at|date:"M"|upper }}</small><b>{{ e.starts_at|date:"j" }}</b></div><span class="price{% if not e.price %} free{% endif %}">{{ e.price|money }}</span></div>
+    </a>
+    <div class="pad row">
+        <div class="sp">
+            <a class="b" href="{{ e.get_absolute_url }}">{{ e.title }}</a>
+            <div class="xs muted">{{ e.host_name }} · {{ e.starts_at|date:"D gA" }} · {{ e.location }}</div>
+            <div class="going" style="margin-top:6px">{{ e.going_count }} going</div>
+        </div>
+        {% include "turma/partials/rsvp_button.html" with small=True %}
+    </div>
+</article>

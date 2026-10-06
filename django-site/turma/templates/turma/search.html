@@ -1,0 +1,22 @@
+{% extends "turma/base.html" %}
+{% load turma_tags %}
+{% block title %}Search{% endblock %}
+
+{% block content %}
+<div class="dbody one">
+    <div class="col" style="max-width:900px">
+        <form method="get" class="row">
+            <input name="q" value="{{ q }}" placeholder="Search events, clubs, listings, people" autofocus>
+            <button class="btn" type="submit">{% icon "search" %}Search</button>
+        </form>
+        {% if q %}
+        <div class="sm muted">{{ count }} result{{ count|pluralize }} for “{{ q }}”</div>
+        {% if results.events %}<div class="h2">Events</div><div class="grid3">{% for e in results.events %}{% include "turma/partials/flyer.html" %}{% endfor %}</div>{% endif %}
+        {% if results.clubs %}<div class="h2">Clubs</div><div class="card list">{% for c in results.clubs %}<a class="item" href="{{ c.get_absolute_url }}"><span class="av {{ c.color }}">{{ c.initials }}</span><div class="grow"><b>{{ c.name }}</b><span class="xs muted">{{ c.category }} · {{ c.member_count }} members</span></div></a>{% endfor %}</div>{% endif %}
+        {% if results.listings %}<div class="h2">Market</div><div class="tiles d4">{% for l in results.listings %}{% include "turma/partials/tile.html" %}{% endfor %}</div>{% endif %}
+        {% if results.people %}<div class="h2">People</div><div class="card list">{% for s in results.people %}<a class="item" href="{{ s.get_absolute_url }}"><span class="av {{ s.color }}">{{ s.initials }}</span><div class="grow"><b>{{ s.name }} {{ s.year_short }}</b><span class="xs muted">{{ s.major }}</span></div></a>{% endfor %}</div>{% endif %}
+        {% if not count %}<div class="card empty">Nothing found. Try “run”, “fridge” or “data”.</div>{% endif %}
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

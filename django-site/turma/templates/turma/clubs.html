@@ -1,0 +1,50 @@
+{% extends "turma/base.html" %}
+{% load turma_tags %}
+{% block title %}Clubs{% endblock %}
+
+{% block content %}
+<div class="dbody two">
+    <div class="rail">
+        <div class="card pad stack">
+            <div class="h2">Clubs</div>
+            <a class="side-link{% if tab == 'foryou' %} on{% endif %}" href="?tab=foryou">{% icon "spark" %}For you</a>
+            <a class="side-link{% if tab == 'browse' %} on{% endif %}" href="?tab=browse">{% icon "users" %}Browse all</a>
+            <a class="side-link{% if tab == 'mine' %} on{% endif %}" href="?tab=mine">{% icon "star" %}My clubs · {{ my_count }}</a>
+            {% if officer_clubs %}<a class="side-link" href="{% url 'club-officer-home' %}">{% icon "gear" %}Officer tools</a>{% endif %}
+        </div>
+        <a class="btn block" href="{% url 'club-create' %}">{% icon "plus" %}Create a club or group</a>
+        <div class="card pad stack">
+            <div class="h3">Categories</div>
+            <div class="chips wrap">
+                <a class="chip{% if not category %} on{% endif %}" href="?tab={{ tab }}">All</a>
+                {% for value, label in categories %}<a class="chip{% if category == value %} on{% endif %}" href="?tab={{ tab }}&category={{ value }}">{{ label }}</a>{% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col">
+        <div class="row between">
+            <div class="h2">{% if tab == 'mine' %}My clubs{% elif tab == 'browse' %}All clubs{% else %}Clubs for you{% endif %}{% if category %} · {{ category }}{% endif %}</div>
+            {% if tab == 'foryou' %}<span class="xs muted">Clubs you don’t follow yet</span>{% endif %}
+        </div>
+        <div class="grid3">
+            {% for club, friends, friend_count in cards %}
+            <div class="card">
+                <a class="art {{ club.gradient }} banner" href="{{ club.get_absolute_url }}">{% icon club.icon %}</a>
+                <div class="pad stack">
+                    <a class="b" href="{{ club.get_absolute_url }}">{{ club.name }} {% if club.verified %}<span class="vt">{% icon "verified" %}</span>{% endif %}</a>
+                    <div class="row xs muted">
+                        {% if friends %}<span class="faces">{% for f in friends %}<span class="av s {{ f.color }}">{{ f.initials }}</span>{% endfor %}</span>{% endif %}
+                        {{ club.member_count }} members{% if friend_count %} · {{ friend_count }} friend{{ friend_count|pluralize }}{% endif %}
+                    </div>
+                    <div class="xs muted">{{ club.category }}{% if club.meets %} · {{ club.meets }}{% endif %}</div>
+                    {% include "turma/partials/follow_button.html" with block=True %}
+                </div>
+            </div>
+            {% empty %}
+            <div class="card empty" style="grid-column:1/-1">{% if tab == 'mine' %}You haven’t followed any clubs yet.{% else %}No clubs here.{% endif %}</div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+{% endblock %}

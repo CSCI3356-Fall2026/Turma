@@ -1,0 +1,50 @@
+{% extends "turma/base.html" %}
+{% load turma_tags %}
+{% block title %}{{ listing.title }}{% endblock %}
+{% block theme %}data-theme="mkt"{% endblock %}
+
+{% block content %}
+<div class="dbody two">
+    <div class="rail">
+        <a class="link row" href="{% url 'market' %}">{% icon "back" %}Back to browse</a>
+        <div class="card"><div class="art {{ listing.gradient }}" style="height:220px">{% icon listing.icon %}</div></div>
+        <div class="card pad stack">
+            <div class="h3">Seller</div>
+            <div class="item"><span class="av {{ listing.seller.color }}">{{ listing.seller.initials }}</span><div class="grow"><b class="sm">{{ listing.seller.name }} {{ listing.seller.year_short }} {% if listing.seller.verified %}<span class="vt">{% icon "verified" %}</span>{% endif %}</b><span class="xs muted">{{ listing.seller.sales }} sales{% if listing.seller.rating %} · {{ listing.seller.rating }}{% endif %}</span></div></div>
+            <a class="btn sm ghost" href="{{ listing.seller.get_absolute_url }}" style="align-self:flex-start">View profile</a>
+        </div>
+    </div>
+
+    <div class="col" style="max-width:640px">
+        <div class="row between wrap"><div class="h1">{{ listing.price_label }} · {{ listing.title }}</div>{% if listing.sold %}<span class="badge">Sold</span>{% else %}<span class="badge ok">Available</span>{% endif %}</div>
+        <div class="xs muted">Listed {{ listing.created_at|timesince }} ago · {{ listing.place }} · {{ listing.category }}</div>
+        <p class="sm" style="margin:4px 0">{{ listing.description|linebreaksbr }}</p>
+        <div class="safe">{% icon "shield" %}<span>Meet at <b>{{ listing.meetup }}</b>, a well-lit campus spot. Your number stays private in chat.</span></div>
+        <div class="mapbox"><i style="left:46%;top:30%">{% icon "pin" %}</i></div>
+
+        {% if is_mine %}
+            <div class="row wrap">
+                <form method="post" action="{% url 'listing-sold' listing.pk %}" class="inline">{% csrf_token %}<button class="btn gold" type="submit">{% icon "check" %}{% if listing.sold %}Mark available{% else %}Mark as sold{% endif %}</button></form>
+                <a class="btn ghost" href="{% url 'listing-update' listing.pk %}">Edit listing</a>
+                <a class="btn danger" href="{% url 'listing-delete' listing.pk %}">Delete</a>
+            </div>
+        {% else %}
+            <div class="row wrap">
+                {% if connected %}
+                    <form method="post" action="{% url 'listing-message' listing.pk %}" class="inline sp">{% csrf_token %}<button class="btn block" type="submit">{% icon "chat" %}Message seller</button></form>
+                {% elif pending %}
+                    <button class="btn ghost sp" disabled style="opacity:.7">{% icon "clock" %}Connection request pending</button>
+                {% else %}
+                    <form method="post" action="{% url 'connection-request' listing.seller.pk %}" class="inline sp">{% csrf_token %}<button class="btn block" type="submit">{% icon "users" %}Connect to message</button></form>
+                {% endif %}
+                <form method="post" action="{% url 'listing-save' listing.pk %}" class="inline">{% csrf_token %}<button class="btn ghost" type="submit">{% if is_saved %}{% icon "heartfill" %}Saved{% else %}{% icon "heart" %}Save{% endif %}</button></form>
+            </div>
+            {% if not connected %}<div class="xs muted row">{% icon "lock" %}Messaging opens once {{ listing.seller.first_name }} accepts your connection request.</div>{% endif %}
+            <div class="xs muted row between">
+                <form method="post" action="{% url 'report' %}">{% csrf_token %}<button class="link" style="color:var(--muted)" type="submit">Report listing</button></form>
+                <span>Safety tip: meet in public, pay on pickup.</span>
+            </div>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,148 @@
+{% extends "turma/base.html" %}
+{% load turma_tags %}
+{% block title %}{{ club.name }}{% endblock %}
+
+{% block content %}
+<div class="dbody">
+    <div class="rail hide-m">
+        <div class="card pad stack">
+            <div class="h2">Clubs</div>
+            <a class="side-link" href="{% url 'clubs' %}?tab=browse">{% icon "users" %}Browse clubs</a>
+            <a class="side-link" href="{% url 'clubs' %}?tab=mine">{% icon "star" %}My clubs</a>
+            {% if is_officer %}<a class="side-link" href="{% url 'club-officer' club.pk %}">{% icon "gear" %}Officer tools</a>{% endif %}
+        </div>
+        <a class="btn block" href="{% url 'club-create' %}">{% icon "plus" %}Create a club or group</a>
+    </div>
+
+    <div class="col club-page">
+        <div class="card">
+            <div class="club-cover {{ club.gradient }} pattern" style="min-height:170px;padding:20px 24px">
+                <span class="wm">{% icon club.icon %}</span>
+                <span class="av lg {{ club.color }}">{{ club.initials }}</span>
+                <div>
+                    <div class="h1">{{ club.name }} {% if club.verified %}<span class="vt">{% icon "verified" %}</span>{% endif %}</div>
+                    <div class="xs" style="opacity:.92">{{ club.category }}{% if club.location %} · {{ club.location }}{% endif %}</div>
+                </div>
+            </div>
+            <div class="row wrap" style="padding:16px 24px;align-items:flex-start;gap:20px">
+                <div class="sp stack" style="gap:12px;min-width:240px">
+                    <div class="row">
+                        <span class="faces">{% for s in faces %}<span class="av s {{ s.color }}">{{ s.initials }}</span>{% endfor %}</span>
+                        <span class="sm"><b>{{ club.member_count }} members</b>{% if friends %} · {{ friends|length }} friend{{ friends|length|pluralize }}{% endif %}</span>
+                    </div>
+                    {# <details> replaces the old JS "View more" toggle #}
+                    <details class="about-teaser">
+                        <summary><p class="bio">{{ club.description }}</p><span class="btn ghost sm"><span class="o">View more</span><span class="c">View less</span></span></summary>
+                        <div class="more">
+                            <div class="kv">
+                                <span>{% icon "code" %}Category</span><b>{{ club.category }}</b>
+                                <span>{% icon "users" %}Privacy</span><b>{{ club.get_privacy_display }} {{ club.get_kind_display|lower }}</b>
+                                {% if club.location %}<span>{% icon "pin" %}Location</span><b>{{ club.location }}</b>{% endif %}
+                                {% if club.meets %}<span>{% icon "cal" %}Meets</span><b>{{ club.meets }}</b>{% endif %}
+                                {% if club.contact %}<span>{% icon "mail" %}Contact</span><b>{{ club.contact }}</b>{% endif %}
+                                <span>{% icon "ticket" %}Dues</span><b>{{ club.dues }}</b>
+                            </div>
+                            <div class="h3">Officers · {{ club.officers|length }}</div>
+                            {% for m in club.officers %}
+                            <div class="item">
+                                <span class="av {{ m.student.color }}">{{ m.student.initials }}</span>
+                                <a class="grow" href="{{ m.student.get_absolute_url }}"><b>{{ m.student.name }} {{ m.student.year_short }}</b><span class="xs muted">{{ m.title|default:"Officer" }}</span></a>
+                            </div>
+                            {% endfor %}
+                        </div>
+                    </details>
+                </div>
+                <div class="row">
+                    <form method="post" action="{% url 'club-follow' club.pk %}" class="inline">{% csrf_token %}
+                        {% if membership %}<button class="btn ghost" type="submit">{% icon "check" %}{% if is_officer %}Officer{% else %}Following{% endif %}</button>
+                        {% else %}<button class="btn" type="submit">{% icon "plus" %}Follow</button>{% endif %}
+                    </form>
+                    <a class="btn sec" href="{% url 'club-message' club.pk %}">{% icon "chat" %}Message</a>
+                    {% if is_officer %}<a class="iconbtn" href="{% url 'club-update' club.pk %}" aria-label="Edit club">{% icon "gear" %}</a>{% endif %}
+                </div>
+            </div>
+            <div class="tabs">
+                <a class="{% if tab != 'events' %}on{% endif %}" href="?tab=posts">Posts</a>
+                <a class="{% if tab == 'events' %}on{% endif %}" href="?tab=events">Events · {{ club_events|length }}</a>
+            </div>
+        </div>
+
+        {% if tab == 'events' %}
+        <div class="col" style="gap:16px">
+            <div class="h2">Upcoming sessions</div>
+            <div class="card pad stack" style="padding:16px;gap:14px">
+                {% for e in club_events %}
+                <div class="item">
+                    <div class="date" style="background:var(--chip)"><small>{{ e.starts_at|date:"M"|upper }}</small><b>{{ e.starts_at|date:"j" }}</b></div>
+                    <a class="grow" href="{{ e.get_absolute_url }}"><b>{{ e.title }}</b><span class="xs muted">{{ e.starts_at|date:"D gA" }} · {{ e.location }} · {{ e.going_count }} going</span></a>
+                    {% include "turma/partials/rsvp_button.html" with small=True label="RSVP" %}
+                </div>
+                {% empty %}<div class="sm muted">No upcoming sessions.</div>
+                {% endfor %}
+            </div>
+            <a class="link" href="?tab=posts">← Back to posts</a>
+        </div>
+        {% else %}
+        <div class="col" style="gap:16px">
+            {% if club_events %}
+            <div class="between row"><div class="h2">Upcoming sessions</div><a class="link sm" href="?tab=events">View all →</a></div>
+            <div class="strip event-strip">
+                {% for e in club_events|slice:":3" %}
+                <div class="card">
+                    <div class="tk-date"><small>{{ e.starts_at|date:"M"|upper }}</small><b>{{ e.starts_at|date:"j" }}</b></div>
+                    <div class="tk-body">
+                        <a class="b" href="{{ e.get_absolute_url }}">{{ e.title }}</a>
+                        <div class="xs muted">{{ e.starts_at|date:"D gA" }} · {{ e.location }}</div>
+                        <div class="between row"><span class="xs muted">{{ e.going_count }} going</span>{% include "turma/partials/rsvp_button.html" with small=True label="RSVP" %}</div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% endif %}
+            <div class="h2">Fresh from the club</div>
+            {% for post in posts %}
+                {% include "turma/partials/post.html" with show_pin=True %}
+            {% empty %}
+                <div class="card empty">No posts yet.</div>
+            {% endfor %}
+            {% if not membership %}
+            <div class="card lock-card">
+                <span class="lk">{% icon "lock" %}</span>
+                <div class="h2">The group chat is members only</div>
+                <div class="sm muted">Follow to chat, post and see who’s coming to each session.</div>
+                <form method="post" action="{% url 'club-follow' club.pk %}">{% csrf_token %}<button class="btn sm" type="submit">{% icon "plus" %}Follow the club</button></form>
+            </div>
+            {% endif %}
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="rail">
+        {% if is_officer %}
+        <div class="card pad stack" style="background:var(--gold-soft);color:var(--gold-ink)">
+            <b>Officer view</b>
+            <div class="xs">Member list · RSVP numbers · announcements (1/week).</div>
+            <a class="btn gold sm" href="{% url 'club-officer' club.pk %}">Open officer dashboard</a>
+            <a class="btn sm sec" href="{% url 'event-create' %}">Post event in 60s</a>
+        </div>
+        {% endif %}
+        {% if similar %}
+        <div class="card pad stack">
+            <div class="h2">Similar clubs</div>
+            {% for c in similar %}
+            <div class="item">
+                <span class="av {{ c.color }}">{{ c.initials }}</span>
+                <a class="grow" href="{{ c.get_absolute_url }}"><b class="sm">{{ c.name }}</b><span class="xs muted">{{ c.member_count }} members</span></a>
+                {% include "turma/partials/follow_button.html" with club=c %}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+        <div class="card pad stack">
+            <div class="h2">Members</div>
+            <span class="faces">{% for s in club.members.all|slice:":6" %}<a class="av {{ s.color }}" href="{{ s.get_absolute_url }}">{{ s.initials }}</a>{% endfor %}</span>
+            <div class="sm muted">{{ club.member_count }} in total</div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends "turma/base.html" %}
+{% load turma_tags %}
+{% block title %}Edit profile{% endblock %}
+
+{% block content %}
+<div class="dbody one">
+    <div class="formpage">
+        <form class="modal" method="post">
+            {% csrf_token %}
+            <div class="between row">
+                <div class="h2">Edit profile</div>
+                <a class="iconbtn plain" href="{% url 'profile' %}" aria-label="Close">{% icon "x" %}</a>
+            </div>
+            <div class="row" style="justify-content:center"><span class="av xl {{ object.color }}">{{ object.initials }}</span></div>
+            {% include "turma/partials/form_fields.html" %}
+            <button type="submit" class="btn block">Save changes</button>
+        </form>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,5 @@
+{% load turma_tags %}
+<a class="{% if cards %}item card pad{% else %}side-link{% endif %}" href="{% url 'post-create' %}"><span class="{% if cards %}av c2{% endif %}">{% icon "chat" %}</span><div class="grow"><b>Post</b>{% if cards %}<div class="xs muted">Share an update with BC</div>{% endif %}</div></a>
+<a class="{% if cards %}item card pad{% else %}side-link{% endif %}" href="{% url 'event-create' %}"><span class="{% if cards %}av c4{% endif %}">{% icon "ticket" %}</span><div class="grow"><b>Event</b>{% if cards %}<div class="xs muted">Publish in under 60s</div>{% endif %}</div></a>
+<a class="{% if cards %}item card pad{% else %}side-link{% endif %}" href="{% url 'listing-create' %}"><span class="{% if cards %}av c5{% endif %}">{% icon "bag" %}</span><div class="grow"><b>Listing</b>{% if cards %}<div class="xs muted">Photo first</div>{% endif %}</div></a>
+<a class="{% if cards %}item card pad{% else %}side-link{% endif %}" href="{% url 'club-create' %}"><span class="{% if cards %}av c3{% endif %}">{% icon "users" %}</span><div class="grow"><b>Club or group</b>{% if cards %}<div class="xs muted">Public club or private group</div>{% endif %}</div></a>

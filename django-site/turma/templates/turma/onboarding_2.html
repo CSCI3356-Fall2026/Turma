@@ -1,0 +1,12 @@
+{% extends "turma/onboarding_base.html" %}
+{% load turma_tags %}
+{% block title %}Set up your profile{% endblock %}
+{% block content %}
+<div><div class="h1">Class year and major</div><p class="muted sm">Google gave us your name and photo, but not your year or major, so we need these two. Home stays locked until they’re saved.</p></div>
+<div class="item card pad"><span class="av {{ me.color }}">{{ me.initials }}</span><div class="grow"><b class="sm">Using your Google photo</b><span class="xs muted">Optional. Change or remove it anytime.</span></div></div>
+<form method="post" class="stack" style="gap:16px">
+    {% csrf_token %}
+    {% include "turma/partials/form_fields.html" %}
+    <button class="btn block" type="submit">Continue</button>
+</form>
+{% endblock %}

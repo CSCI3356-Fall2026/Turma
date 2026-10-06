@@ -1,0 +1,9 @@
+{% extends "turma/onboarding_base.html" %}
+{% load turma_tags %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="h1" style="font-size:34px">Find your BC<br>in a minute.</div>
+<div class="state err">{% icon "x" %}<div>That Google account isn’t a bc.edu address. You signed in as <b>alex.m@gmail.com</b>. Try again with your BC account.</div></div>
+<a class="btn google block" href="{% url 'onboarding-start' %}">{% icon "google" %}Try a different Google account</a>
+<div class="xs muted row">{% icon "shield" %}Turma only opens for @bc.edu accounts. There’s no other way to sign up.</div>
+{% endblock %}

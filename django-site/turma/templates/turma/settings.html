@@ -1,0 +1,36 @@
+{% extends "turma/base.html" %}
+{% load turma_tags %}
+{% block title %}Settings{% endblock %}
+
+{% block content %}
+<div class="dbody two">
+    <div class="rail">
+        <div class="card pad stack">
+            <div class="h2">Settings</div>
+            <a class="side-link on" href="{% url 'settings' %}">{% icon "bell" %}Notifications</a>
+            <a class="side-link" href="{% url 'profile-update' %}">{% icon "user" %}Profile</a>
+            <a class="side-link" href="{% url 'connections' %}?tab=conn">{% icon "lock" %}Connections</a>
+            <a class="side-link" href="/admin/">{% icon "shield" %}Admin</a>
+        </div>
+    </div>
+    <form class="card" method="post">
+        {% csrf_token %}
+        <div class="pad h2">Notification preferences</div>
+        <div class="list">
+            {% for field, ic, color, help in rows %}
+            <div class="item wrap">
+                <span class="av {{ color }}">{% icon ic %}</span>
+                <div class="grow"><b>{{ field.label|capfirst }}</b><span class="xs muted">{{ help }}</span></div>
+                <div style="width:220px">{{ field }}</div>
+            </div>
+            {% endfor %}
+            <div class="item"><span class="av c5">{% icon "shield" %}</span><div class="grow"><b>System</b><span class="xs muted">Safety and verification only</span></div><span class="badge">Always on</span></div>
+        </div>
+        <div class="pad row" style="border-top:1px solid var(--line)">
+            <b class="sm sp">Deliver via</b><span class="badge">In-app · always on</span>
+            <label class="row sm" for="{{ form.email.id_for_label }}"><span>Email</span>{{ form.email }}</label>
+        </div>
+        <div class="pad row"><button class="btn" type="submit">Save</button></div>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "turma/onboarding_base.html" %}
+{% load turma_tags %}
+{% block title %}Suggested clubs{% endblock %}
+{% block content %}
+<div><div class="h1">Clubs picked for you</div><p class="muted sm">Based on your major and interests. Follow to fill your feed.</p></div>
+{% for club in clubs %}
+<div class="card"><div class="art {{ club.gradient }} banner">{% icon club.icon %}</div><div class="pad stack"><b>{{ club.name }}</b><div class="xs muted">{{ club.member_count }} members{% if club.meets %} · {{ club.meets }}{% endif %}</div>
+    <form method="post" action="{% url 'club-follow' club.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'onboarding' 4 %}"><button class="btn sm sec" type="submit">+ Follow</button></form>
+</div></div>
+{% empty %}<div class="state ok">{% icon "check" %}You already follow every club we’d suggest.</div>
+{% endfor %}
+{% if event %}
+<div class="card"><div class="art {{ event.gradient }} banner">{% icon event.icon %}</div><div class="pad stack"><b>{{ event.title }}</b><div class="xs muted">{{ event.starts_at|date:"D gA" }} · {{ event.going_count }} going · {{ event.price|money }}</div>
+    <form method="post" action="{% url 'event-rsvp' event.pk %}">{% csrf_token %}<input type="hidden" name="next" value="{% url 'onboarding' 4 %}"><button class="btn sm sec" type="submit">RSVP</button></form>
+</div></div>
+{% endif %}
+<a class="btn block" href="{% url 'onboarding' 5 %}">Continue</a>
+<a class="link" href="{% url 'onboarding' 5 %}" style="text-align:center">Skip, I’ll follow later from Clubs and Events</a>
+{% endblock %}
