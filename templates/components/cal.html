@@ -15,6 +15,6 @@ Mini month calendar (.cal) with prev/next month buttons (spec §4.4, §14).
   <b>M</b><b>T</b><b>W</b><b>T</b><b>F</b><b>S</b><b>S</b>
   {% for c in cal.cells %}
     {% if c.mute %}<span class="mute" aria-hidden="true">{{ c.day }}</span>
-    {% else %}<span class="{% if c.ev %}ev{% endif %}{% if c.on %} on{% endif %}"><a href="{{ cal.day_url_prefix }}{{ c.date|date:'Y-m-d' }}" style="display:block;margin:-9px 0;padding:9px 0;border-radius:10px;color:inherit" aria-label="{{ c.date|date:'F j' }}{% if c.ev %}, has events{% endif %}"{% if c.on %} aria-current="date"{% endif %}>{{ c.day }}</a></span>{% endif %}
+    {% else %}<span class="{% if c.ev %}ev{% endif %}{% if c.on %} on{% endif %}"><a href="{{ cal.day_url_prefix }}{{ c.date|date:'Y-m-d' }}" style="display:block;margin:-9px 0;padding:9px 0;border-radius:0;color:inherit" aria-label="{{ c.date|date:'F j' }}{% if c.ev %}, has events{% endif %}"{% if c.on %} aria-current="date"{% endif %}>{{ c.day }}</a></span>{% endif %}
   {% endfor %}
 </div>

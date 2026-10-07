@@ -3,13 +3,13 @@ Create / Edit listing fields (spec §11.7). p = m | d (unique ids per shell). va
 {% endcomment %}
 {% csrf_token %}
 {% if errors.form %}<div class="state err">{% icon "x" %}<span>{{ errors.form }}</span></div>{% endif %}
-<label for="{{ p }}-photos" id="{{ p }}-photo-box" class="art g6 mkt-photo-box" style="height:170px;border-radius:14px;border:2px dashed var(--line);cursor:pointer;flex:none">
+<label for="{{ p }}-photos" id="{{ p }}-photo-box" class="art g6 mkt-photo-box" style="height:170px;border-radius:0;border:2px dashed var(--line);cursor:pointer;flex:none">
   {% if existing_photos %}<img class="photo" src="{{ existing_photos.0.image.url }}" alt="{{ item.title }}">{% endif %}
   <span class="col b" style="z-index:2;align-items:center;gap:2px"{% if existing_photos %} hidden{% endif %} data-preview-hide>{% icon "image" %}{% if editing %}Add more photos{% else %}Add photos first{% endif %}</span>
 </label>
 <input type="file" id="{{ p }}-photos" name="photos" class="sr-only" accept="image/*" multiple data-preview="{{ p }}-photo-box" data-thumbs="{{ p }}-thumbs" data-max-mb="5"{% if errors.photos %} aria-invalid="true" aria-describedby="{{ p }}-photos-err"{% endif %}>
 <div class="row" id="{{ p }}-thumbs" style="gap:8px;flex-wrap:wrap"{% if not existing_photos %} hidden{% endif %}>
-  {% for ph in existing_photos %}<img src="{{ ph.image.url }}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:10px">{% endfor %}
+  {% for ph in existing_photos %}<img src="{{ ph.image.url }}" alt="" style="width:64px;height:64px;object-fit:cover;border-radius:0">{% endfor %}
 </div>
 {% if errors.photos %}<span class="xs" id="{{ p }}-photos-err" style="color:var(--danger);font-weight:600">{{ errors.photos }}</span>{% endif %}
 <label class="f">Title<input name="title" value="{{ values.title }}" placeholder="What are you selling?" maxlength="60" required{% if errors.title %} aria-invalid="true"{% endif %}>{% if errors.title %}<span class="err">{{ errors.title }}</span>{% endif %}</label>

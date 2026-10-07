@@ -1,7 +1,7 @@
 {# Your listings rows: art 48, "{title} · {price}", "{n} inquiries", Mark sold (opens components/mark_sold.html). #}
 {% for r in rows %}{% with item=r.item %}
 <div class="item"{% if item.is_sold %} style="opacity:.6"{% endif %}>
-  <a class="art {{ item.gradient }} mkt-mini" href="/market/{{ item.pk }}" style="width:48px;height:48px;border-radius:10px;flex:none" aria-label="{{ item.title }}">
+  <a class="art {{ item.gradient }} mkt-mini" href="/market/{{ item.pk }}" style="width:48px;height:48px;border-radius:0;flex:none" aria-label="{{ item.title }}">
     {% with photo=item.photos.first %}{% if photo %}<img class="photo" src="{{ photo.image.url }}" alt="">{% endif %}{% endwith %}{% icon item.icon %}
   </a>
   <div class="grow"><b class="sm"><a href="/market/{{ item.pk }}">{{ item.title }} · {{ item.price_label }}</a></b><span class="xs muted">{{ r.inquiries }}</span></div>
