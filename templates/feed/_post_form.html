@@ -1,0 +1,33 @@
+{% comment %}
+New post form (spec §11.3). p = "m" (mobile page, fields in .pbody) or "d" (desktop modal on Home).
+form = feed.views._post_form() dict (values, errors, clubs, choices). Posts with fetch; validation errors
+come back as a re-rendered form (replace #{p}-post-form); success redirects to Home with "Posted to BC".
+{% endcomment %}
+<form id="{{ p }}-post-form" method="post" action="/post/new" data-ajax data-track{% if p == "d" %} class="modal" aria-labelledby="d-post-t"{% else %} style="display:contents"{% endif %}>
+  {% csrf_token %}<input type="hidden" name="src" value="{% if p == 'd' %}home{% else %}page{% endif %}">
+  <input type="hidden" name="_err" value="Couldn’t post. Try again.">
+  {% if p == "d" %}<div class="between row"><div class="h2" id="d-post-t">New post</div><button type="button" class="iconbtn plain" data-close aria-label="Close">{% icon "x" %}</button></div>{% endif %}
+  <div class="stack"><div class="h3" id="{{ p }}-postas-l">Post as</div>
+    <div class="chips" data-chips="single" data-name="as" role="group" aria-labelledby="{{ p }}-postas-l">
+      <button type="button" class="chip{% if not form.as %} on{% endif %}" data-value="">{% avatar me "s" %}{{ form.me_first }} (you)</button>
+      {% for c in form.officer_clubs %}<button type="button" class="chip{% if form.as == c.pk %} on{% endif %}" data-value="{{ c.pk }}">{% avatar c "s" %}{{ c.short_name }}</button>{% endfor %}
+    </div>
+  </div>
+  <label class="f">Source or link (optional)<input name="link" value="{{ form.link }}" placeholder="Paste a link to share" inputmode="url"{% if form.errors.link %} aria-invalid="true"{% endif %}>{% if form.errors.link %}<span class="err">{{ form.errors.link }}</span>{% endif %}</label>
+  <label class="f">What’s happening?<textarea name="body" id="{{ p }}-post-body" maxlength="2000" placeholder="Share an update, opportunity or plan with BC…"{% if form.errors.body %} aria-invalid="true"{% endif %}>{{ form.body }}</textarea>{% if form.errors.body %}<span class="err">{{ form.errors.body }}</span>{% endif %}</label>
+  {% if p == "m" %}
+    {% include "feed/_post_tags.html" %}
+    <div class="divider"></div><div class="h3">If this is about an event or meetup (optional)</div>
+    <label class="f">Event title (optional)<input name="title" value="{{ form.title }}" maxlength="80" placeholder="e.g. Reservoir run"></label>
+    {% include "feed/_post_when.html" with label="When" %}
+    {% include "feed/_post_where.html" with label="Where" %}
+    {% include "feed/_post_capacity.html" with placeholder="Leave blank for no limit" %}
+    <div class="sp"></div><button class="btn block">Post</button>
+  {% else %}
+    <label class="f">Event title (optional)<input name="title" value="{{ form.title }}" maxlength="80" placeholder="e.g. Reservoir run"></label>
+    <div class="row" style="align-items:flex-start">{% include "feed/_post_when.html" with label="When (optional)" cls="sp" %}{% include "feed/_post_where.html" with label="Where (optional)" cls="sp" %}</div>
+    <div class="row">{% include "feed/_post_capacity.html" with placeholder="No limit" cls="sp" %}</div>
+    {% include "feed/_post_tags.html" %}
+    <button class="btn block">Post</button>
+  {% endif %}
+</form>

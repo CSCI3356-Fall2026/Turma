@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block title %}Event{% endblock %}
+{% block mobile %}
+<div class="card pad stack" style="text-align:center;align-items:center;margin-top:24px">
+  <p class="sm" style="margin:0">This event isn’t available.</p>
+  <a class="btn sm" href="/events">Browse events</a>
+</div>
+{% endblock %}
+{% block d_body_class %}one{% endblock %}
+{% block desktop %}
+<div class="card pad stack" style="text-align:center;align-items:center;max-width:420px;margin:24px auto">
+  <p class="sm" style="margin:0">This event isn’t available.</p>
+  <a class="btn sm" href="/events">Browse events</a>
+</div>
+{% endblock %}

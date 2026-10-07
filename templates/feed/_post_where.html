@@ -1,0 +1,5 @@
+<label class="f{% if cls %} {{ cls }}{% endif %}">{{ label }}<select name="where" data-reveal="{{ p }}-where-other" data-reveal-on="other"{% if form.errors.where %} aria-invalid="true"{% endif %}>
+  <option value="">No specific location</option>
+  {% for pl in form.places %}<option value="{{ pl }}"{% if form.where == pl %} selected{% endif %}>{{ pl }}</option>{% endfor %}
+  <option value="other"{% if form.where == "other" %} selected{% endif %}>Other location…</option>
+</select><input name="where_other" id="{{ p }}-where-other" value="{{ form.where_other }}" maxlength="80" placeholder="Where is it?" aria-label="Location"{% if form.where != "other" %} hidden{% endif %}>{% if form.errors.where %}<span class="err">{{ form.errors.where }}</span>{% endif %}</label>

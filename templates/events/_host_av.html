@@ -1,0 +1,2 @@
+{# 30px host avatar (club or user) as in the mockup hostbar. h = Club or User #}
+<span class="av {{ h.color }} s" style="width:30px;height:30px" aria-hidden="true">{% if h.photo_url %}<img src="{{ h.photo_url }}" alt="">{% else %}{{ h.initials }}{% endif %}</span>

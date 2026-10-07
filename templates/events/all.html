@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}All events{% endblock %}
+
+{% block m_header %}
+<div class="mhdr"><a class="iconbtn plain" href="/events" aria-label="Back">{% icon "back" %}</a><div class="ttl sp" style="font-size:18px">All events</div><button type="button" class="iconbtn" data-open="m-filters" aria-label="Filters" aria-haspopup="dialog">{% icon "filter" %}</button></div>
+{% endblock %}
+
+{% block mobile %}
+{% if failed %}
+  {% include "events/_error.html" %}
+{% else %}
+<form method="get" action="/events/all" data-autosubmit style="display:contents">
+  <input type="hidden" name="f" value="1">
+  {% if st.when and st.when != "thisWeek" %}<input type="hidden" name="when_keep" value="{{ st.when }}">{% endif %}
+  {% for t in keep_types %}<input type="hidden" name="type" value="{{ t }}">{% endfor %}
+  {% for p in keep_price %}<input type="hidden" name="price" value="{{ p }}">{% endfor %}
+  {% for a in st.areas %}<input type="hidden" name="area" value="{{ a }}">{% endfor %}
+  <div class="chips" role="group" aria-label="Filters">
+    <span data-chips="single-x" data-name="when" style="display:contents"><button type="button" class="chip{% if st.when == 'thisWeek' %} on{% endif %}" data-value="thisWeek">This week</button></span>
+    <span data-chips="multi" data-name="price" style="display:contents"><button type="button" class="chip free{% if st.price|has:'free' %} on{% endif %}" data-value="free">Free</button></span>
+    <span data-chips="multi" data-name="type" style="display:contents">{% for t in row_types %}<button type="button" class="chip{% if st.types|has:t %} on{% endif %}" data-value="{{ t }}">{{ t }}</button>{% endfor %}</span>
+  </div>
+</form>
+{% if cards %}
+<div class="col" data-infinite data-next="{{ m_next }}" data-end="You’re all caught up.">{% include "events/_cards.html" with uid="m" %}</div>
+<div class="row xs muted loader" style="justify-content:center;padding:12px;min-height:44px">{% if m_next %}Loading more…{% else %}You’re all caught up.{% endif %}</div>
+{% else %}
+<div class="card pad stack" style="text-align:center;align-items:center">
+  <p class="sm" style="margin:0">No events match. Try clearing a filter.</p>
+  <a class="btn sm sec" href="/events/all?f=1">Clear filters</a>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}
+
+{% block m_overlays %}
+{% if not failed %}
+<div class="sheet" id="m-filters" hidden aria-labelledby="m-filters-t">
+  <form method="get" action="/events/all" data-count-url="/events/count" class="stack" style="gap:14px">
+    <input type="hidden" name="f" value="1">
+    {% if st.when == "nextWeek" %}<input type="hidden" name="when_keep" value="nextWeek">{% endif %}
+    {% for a in st.areas %}<input type="hidden" name="area" value="{{ a }}">{% endfor %}
+    <div class="between row"><div class="h2" id="m-filters-t">Filters</div><button type="button" class="link" data-close>Close</button></div>
+    <div class="stack"><div class="h3">When</div><div class="chips wrap" data-chips="single-x" data-name="when">{% for val, label in sheet_when %}<button type="button" class="chip{% if st.when == val %} on{% endif %}" data-value="{{ val }}">{{ label }}</button>{% endfor %}</div></div>
+    <div class="stack"><div class="h3">Type</div><div class="chips wrap" data-chips="multi" data-name="type">{% for t in types %}<button type="button" class="chip{% if st.types|has:t %} on{% endif %}" data-value="{{ t }}">{{ t }}</button>{% endfor %}</div></div>
+    <div class="stack"><div class="h3">Price</div><div class="chips wrap" data-chips="multi" data-name="price"><button type="button" class="chip{% if st.price|has:'free' %} on{% endif %}" data-value="free">Free</button><button type="button" class="chip{% if st.price|has:'paid' %} on{% endif %}" data-value="paid">Paid</button></div></div>
+    <div class="row"><a class="btn ghost" href="/events/all?f=1">Clear</a><button class="btn sp"><span data-count-label="Show {n} events">Show {{ count }} events</span></button></div>
+  </form>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block d_body_class %}two{% endblock %}
+{% block desktop %}
+{% if failed %}
+<div class="rail"></div>
+<div class="col" style="max-width:640px;width:100%;margin:0 auto">{% include "events/_error.html" %}</div>
+{% else %}
+<div class="rail">
+  <div class="card pad stack">
+    <form method="get" action="/events/all" data-autosubmit style="display:contents">
+      <input type="hidden" name="f" value="1">
+      {% if st.when == "tonight" %}<input type="hidden" name="when_keep" value="tonight">{% endif %}
+      <div class="between row"><div class="h2">Filters</div><a class="link sm" href="/events/all?f=1">Clear all</a></div>
+      <div class="h3">When</div>
+      {% for val, label in rail_when %}<button type="button" class="chk{% if st.when == val %} on{% endif %}" role="checkbox" data-name="when" data-radio="when" data-value="{{ val }}">{{ label }}</button>{% endfor %}
+      <div class="h3">Type</div>
+      {% for t in types %}<button type="button" class="chk{% if st.types|has:t %} on{% endif %}" role="checkbox" data-name="type" data-value="{{ t }}">{{ t }}</button>{% endfor %}
+      <div class="h3">Price</div>
+      <button type="button" class="chk{% if st.price|has:'free' %} on{% endif %}" role="checkbox" data-name="price" data-value="free">Free</button>
+      <button type="button" class="chk{% if st.price|has:'paid' %} on{% endif %}" role="checkbox" data-name="price" data-value="paid">Paid</button>
+      <div class="h3">Where</div>
+      {% for a in rail_areas %}<button type="button" class="chk{% if st.areas|has:a %} on{% endif %}" role="checkbox" data-name="area" data-value="{{ a }}">{{ a }}</button>{% endfor %}
+    </form>
+    <div class="divider"></div>
+    <form method="post" action="/events/alert" data-ajax class="row sm" id="d-alert-form">
+      {% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again.">
+      <input type="hidden" name="f" value="1">{% if st.when %}<input type="hidden" name="when" value="{{ st.when }}">{% endif %}
+      {% for t in st.types %}<input type="hidden" name="type" value="{{ t }}">{% endfor %}
+      {% for p in st.price %}<input type="hidden" name="price" value="{{ p }}">{% endfor %}
+      {% for a in st.areas %}<input type="hidden" name="area" value="{{ a }}">{% endfor %}
+      {% icon "bell" %}<span class="sp b">Alert me to new matches</span><button type="button" class="switch{% if alert_on %} on{% endif %}" data-name="on" aria-label="Alert me to new matches" id="d-alert"></button>
+    </form>
+  </div>
+</div>
+<div class="col" style="max-width:640px;width:100%;margin:0 auto">
+  <div class="row between"><a class="link" href="/events" style="display:flex;align-items:center;gap:6px">{% icon "back" %}Back to overview</a><span class="sm muted">{% if count == 1 %}1 event matches{% else %}{{ count }} events match{% endif %}</span></div>
+  {% if cards %}
+  <div class="col" data-infinite data-next="{{ d_next }}" data-end="You’re all caught up.">{% include "events/_cards.html" with uid="d" %}</div>
+  <div class="row xs muted loader" style="justify-content:center;padding:16px">{% if d_next %}Loading more events…{% else %}You’re all caught up.{% endif %}</div>
+  {% else %}
+  <div class="card pad stack" style="text-align:center;align-items:center">
+    <p class="sm" style="margin:0">No events match. Try clearing a filter.</p>
+    <a class="btn sm sec" href="/events/all?f=1">Clear filters</a>
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* "Alert me to new matches": the switch saves (or removes) the current filter set. */
+document.addEventListener("turma:switch", function (e) {
+  if (e.target.id !== "d-alert") return;
+  var f = document.getElementById("d-alert-form");
+  if (f.requestSubmit) f.requestSubmit(); else f.submit();
+});
+</script>
+{% endblock %}

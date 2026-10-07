@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}Home{% endblock %}
+
+{% block m_header %}
+<div class="mhdr">
+  <a href="/profile" aria-label="Your profile" style="display:inline-flex">{% avatar me %}</a>
+  <a class="row sp" href="/search" style="background:var(--chip);border-radius:999px;padding:0 14px;min-height:40px;color:var(--muted)">{% icon "search" %}Search Turma</a>
+  <a class="iconbtn" href="/messages" aria-label="Messages">{% icon "chat" %}{% if shell.unread_threads %}<span class="dot"></span>{% endif %}</a>
+  <button type="button" class="iconbtn" data-open="m-notifs" aria-label="Notifications" aria-haspopup="dialog" aria-expanded="false">{% icon "bell" %}{% if shell.has_unseen %}<span class="dot bell-dot"></span>{% endif %}</button>
+</div>
+{% endblock %}
+
+{% block mobile %}
+<div class="row between"><div><div class="h2">{{ greeting_line }}</div><div class="xs muted">{{ tonight_line }}</div></div></div>
+{% include "feed/_tabs.html" with p="m" %}
+<div class="row" style="gap:8px;align-items:center;flex-wrap:wrap"><button type="button" class="chip" data-open="m-filters" aria-haspopup="dialog" aria-expanded="false">{% icon "filter" %}Filters</button>{% if filters.active %}<span class="xs muted">{{ filters.caption }}</span>{% endif %}</div>
+{% include "feed/_panels.html" with p="m" %}
+{% endblock %}
+
+{% block m_overlays %}
+<div class="sheet" id="m-filters" hidden aria-labelledby="m-filters-t">{% include "feed/_filters.html" with p="m" %}</div>
+{% endblock %}
+
+{% block desktop %}
+<div class="rail">
+  <div class="card profcard"><div class="art g1"></div>
+    <div class="in"><a href="/profile" aria-label="Your profile" style="display:flex;justify-content:center">{% avatar me "lg" %}</a><a href="/profile" class="b" style="display:block;margin-top:6px">{{ me|name_year }} {% vt %}</a><div class="xs muted">{{ profcard_line }}</div></div>
+    <div class="pad"><div class="stat">Events attended<b>{{ me.events_attended }}</b></div><div class="stat">Clubs<b>{{ club_count }}</b></div></div>
+  </div>
+</div>
+<div class="col">
+  <div class="card composer" data-open="d-newpost" aria-haspopup="dialog">{% avatar me %}<div class="fake">Share something with BC…</div><button type="button" class="btn sm gold" data-open="d-newpost" aria-haspopup="dialog" aria-expanded="false">Post</button></div>
+  {% include "feed/_tabs.html" with p="d" %}
+  <div class="row" style="gap:10px;align-items:center">
+    <div style="position:relative"><button type="button" class="btn sm ghost" data-open="d-filters" aria-haspopup="dialog" aria-expanded="false">{% icon "filter" %}Filters</button>
+      <div class="ndrop" id="d-filters" hidden aria-labelledby="d-filters-t" style="position:absolute;top:40px;left:0;right:auto;width:300px;max-width:none">{% include "feed/_filters.html" with p="d" %}</div>
+    </div>{% if filters.active %}<span class="xs muted">{{ filters.caption }}</span>{% endif %}
+  </div>
+  {% include "feed/_panels.html" with p="d" %}
+</div>
+<div class="rail">
+  <div class="card pad stack"><div class="h2">Trending at BC</div>{% for t in shell.trending %}<a class="sm" href="{{ t.href }}" style="display:block">{{ t.title }}<div class="xs muted">{{ t.count }}</div></a>{% endfor %}</div>
+  {% if listings %}<div class="card pad stack"><div class="h2">Market near you</div><div class="tiles">{% for x in listings %}{% include "components/tile.html" with item=x.item saved=x.saved variant="compact" %}{% endfor %}</div></div>{% endif %}
+</div>
+{% endblock %}
+
+{% block d_overlays %}
+<div class="modal-scrim" id="d-newpost" hidden{% if compose_open %} data-open-on-load{% endif %}>{% include "feed/_post_form.html" with form=compose p="d" %}</div>
+{% endblock %}
+
+{% block scripts %}
+{% include "feed/_post_script.html" %}
+<script>
+(function () {
+  /* Feed tabs: keep only the visible panel's posts in the live DOM (the same post can appear in
+     several tabs, and post ids / comment sheets must stay unique). */
+  function park(panel) {
+    if (panel.querySelector(":scope > template[data-parked]")) return;
+    var t = document.createElement("template");
+    t.setAttribute("data-parked", "");
+    while (panel.firstChild) t.content.appendChild(panel.firstChild);
+    panel.appendChild(t);
+  }
+  function unpark(panel) {
+    var t = panel.querySelector(":scope > template[data-parked]");
+    if (!t) return;
+    panel.insertBefore(t.content, t);
+    t.remove();
+  }
+  document.addEventListener("turma:tab", function (e) {
+    var group = e.target;
+    if (!group.matches || !group.matches("[data-home-tabs]")) return;
+    group.querySelectorAll("[data-tab]").forEach(function (b) {
+      var panel = document.getElementById(b.dataset.tab);
+      if (!panel) return;
+      if (panel.hidden) park(panel); else unpark(panel);
+    });
+    document.querySelectorAll("form[data-home-filters] input[name=tab]").forEach(function (i) {
+      var on = group.querySelector("[data-tab].on");
+      if (on) i.value = on.dataset.tabValue;
+    });
+  });
+
+  /* Filters: Clear resets every control and keeps the panel open. */
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest && e.target.closest("[data-home-clear]");
+    if (!btn) return;
+    var form = btn.closest("form");
+    form.querySelectorAll(".chip.on").forEach(function (c) { c.classList.remove("on"); c.setAttribute("aria-pressed", "false"); });
+    form.querySelectorAll("input[data-chip-input]").forEach(function (i) { i.remove(); });
+    form.querySelectorAll("input[type=hidden][name=near]").forEach(function (i) { i.value = "0"; });
+    form.querySelectorAll("button.switch.on").forEach(function (s) { s.classList.remove("on"); s.setAttribute("aria-checked", "false"); });
+  });
+
+  /* /?compose=1 opens the New post modal; closing it drops the param. */
+  document.addEventListener("turma:close", function (e) {
+    if (!e.target || e.target.id !== "d-newpost") return;
+    var url = new URL(window.location.href);
+    if (!url.searchParams.has("compose")) return;
+    url.searchParams.delete("compose");
+    url.searchParams.delete("club");
+    history.replaceState(null, "", url);
+  });
+})();
+</script>
+{% endblock %}

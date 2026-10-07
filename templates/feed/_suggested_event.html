@@ -1,0 +1,7 @@
+{# Suggested tab: one event from a club you don't follow. ev, state, uid #}
+<div class="card" data-href="/events/{{ ev.pk }}" role="link" tabindex="0" aria-label="{{ ev.title }}">
+  <div class="art {{ ev.gradient }} banner" aria-hidden="true">{% if ev.flyer %}<img class="photo" src="{{ ev.flyer.url }}" alt="">{% endif %}{% icon ev.icon %}</div>
+  <div class="pad stack"><b>{{ ev.title }}</b><div class="xs muted">{{ ev.host_name }} · {{ ev.start|day_time }} · {{ ev.place }}</div>
+    <div class="row">{% include "components/rsvp_button.html" with style="ticket" %}</div>
+  </div>
+</div>
