@@ -1,0 +1,5 @@
+{# Bio + interests, shown only when the owner's privacy setting allows it. #}
+{% if see_bio %}
+  {% if u.bio %}<div class="sm">{{ u.bio }}</div>{% endif %}
+  {% if interest_chips %}<div class="chips wrap">{% for c in interest_chips %}<span class="chip">{% if c.icon %}{% icon c.icon %}{% endif %}{{ c.name }}</span>{% endfor %}</div>{% endif %}
+{% endif %}

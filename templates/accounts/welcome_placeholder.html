@@ -1,0 +1,28 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Turma</title>
+  <link rel="stylesheet" href="{% static 'css/turma.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app-shell.css' %}">
+</head>
+{# PLACEHOLDER. The real landing page + Google sign-in live on the landing-page-v1 branch. #}
+<body style="background:var(--bg)">
+  <main style="min-height:100vh;display:grid;place-items:center;padding:16px">
+    <div class="card pad stack" style="max-width:420px;width:100%;gap:14px">
+      <a class="logo" href="/welcome"><i>t</i><span>turma</span></a>
+      <div class="note open" style="margin:0"><b>Placeholder sign-in</b>The designed landing page and Google sign-in are being built on the landing-page-v1 branch. Pick a test account to use the app.</div>
+      <form method="post" action="/welcome/dev" class="stack">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        {% for a in accounts %}
+          <button class="btn google block" name="email" value="{{ a.email }}">{% icon "google" %}{{ a.label }}</button>
+        {% endfor %}
+      </form>
+    </div>
+  </main>
+  {% include "shell/toast.html" %}
+  <script src="{% static 'js/turma.js' %}" defer></script>
+</body>
+</html>

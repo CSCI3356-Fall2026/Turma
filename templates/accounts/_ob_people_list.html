@@ -1,0 +1,23 @@
+{# Step 5: filter chips + up to 3 people (spec §11.1). Connect → "Pending" (tap to cancel). #}
+<div class="chips" role="group" aria-label="Suggest people">
+  <a class="chip{% if by == 'year' %} on{% endif %}" href="?by=year"{% if by == 'year' %} aria-current="true"{% endif %}>By year</a>
+  <a class="chip{% if by == 'interest' %} on{% endif %}" href="?by=interest"{% if by == 'interest' %} aria-current="true"{% endif %}>By interest</a>
+  <a class="chip{% if by == 'club' %} on{% endif %}" href="?by=club"{% if by == 'club' %} aria-current="true"{% endif %}>By club</a>
+</div>
+{% if fail_mode %}
+  {% include "accounts/_err.html" with what="people" %}
+{% else %}
+  {% for s, rel in rows %}
+  <div class="card pad row">
+    {% avatar s.user %}
+    <div class="sp"><b>{{ s.user.name_year }}</b><div class="xs muted">{{ s.reason }}</div></div>
+    {% if rel == "sent" %}
+    <form method="post" action="/people/{{ s.user.pk }}/cancel" data-ajax data-reload>{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again."><button class="btn sm ghost">Pending</button></form>
+    {% else %}
+    <form method="post" action="/people/{{ s.user.pk }}/connect" data-ajax data-reload>{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t send the request. Try again."><button class="btn sm sec">+ Connect</button></form>
+    {% endif %}
+  </div>
+  {% empty %}
+  <div class="card pad sm muted">No one to suggest here yet. Try another filter, or find people later from Connections.</div>
+  {% endfor %}
+{% endif %}

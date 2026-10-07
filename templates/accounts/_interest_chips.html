@@ -1,0 +1,5 @@
+{# Interest chips, multi-select (full taxonomy). chips = [{name, icon, on}] #}
+<div class="chips wrap" data-chips="multi" data-name="interests" role="group" aria-label="Interests"{% if style %} style="{{ style }}"{% endif %}>
+  {% for c in chips %}<button type="button" class="chip{% if c.on %} on{% endif %}" data-value="{{ c.name }}">{% if c.icon %}{% icon c.icon %}{% endif %}{{ c.name }}</button>{% endfor %}
+  {% for c in chips %}{% if c.on %}<input type="hidden" name="interests" value="{{ c.name }}" data-chip-input="interests">{% endif %}{% endfor %}
+</div>

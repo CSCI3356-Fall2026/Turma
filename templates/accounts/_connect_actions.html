@@ -1,0 +1,12 @@
+{% comment %}
+Connect / Request sent / Accept + Decline for a non-connected profile (spec §11.9).
+  u  User   rel  'none' | 'sent' | 'received'   block  True → .btn.block
+{% endcomment %}
+{% if rel == "received" %}
+  <form method="post" action="/people/{{ u.pk }}/accept" data-ajax data-reload{% if block %} class="stack"{% endif %}>{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again."><button class="btn{% if block %} block{% endif %}">Accept</button></form>
+  <form method="post" action="/people/{{ u.pk }}/decline" data-ajax data-reload{% if block %} class="stack"{% endif %}>{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again."><button class="btn ghost{% if block %} block{% endif %}">Decline</button></form>
+{% elif rel == "sent" %}
+  <button type="button" class="btn ghost{% if block %} block{% endif %}" disabled>Request sent</button>
+{% else %}
+  <form method="post" action="/people/{{ u.pk }}/connect" data-ajax data-reload{% if block %} class="stack"{% endif %}>{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t send the request. Try again."><button class="btn{% if block %} block{% endif %}">{% icon "users" %}Connect</button></form>
+{% endif %}

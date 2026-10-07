@@ -1,0 +1,18 @@
+{% comment %}
+Privacy picker sheet (spec §11.9): radio rows Everyone / BC students only / Connections only.
+The radios belong to `form` via the form attribute; picking one updates the row label `{id}-v`.
+  id  field  current  form  title  labels (dict: key → row label)   dm=True → fixed "Accepted connections only"
+{% endcomment %}
+<div class="sheet" id="{{ id }}" hidden aria-labelledby="{{ id }}-t">
+  <div class="between row"><div class="h2" id="{{ id }}-t">{{ title }}</div><button type="button" class="link" data-close>Close</button></div>
+  <div class="stack" role="radiogroup" aria-labelledby="{{ id }}-t">
+    {% if dm %}
+      <label class="radio-row"><input type="radio" checked disabled>Accepted connections only</label>
+      <p class="xs muted" style="margin:0">Messaging is always limited to your connections.</p>
+    {% else %}
+      {% for key, label in privacy_options %}
+      <label class="radio-row"><input type="radio" form="{{ form }}" name="{{ field }}" value="{{ key }}"{% if key == current %} checked{% endif %} data-pick-label="{{ id }}-v" data-label="{{ labels|get:key }}">{{ label }}</label>
+      {% endfor %}
+    {% endif %}
+  </div>
+</div>

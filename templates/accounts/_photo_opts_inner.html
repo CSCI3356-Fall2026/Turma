@@ -1,0 +1,23 @@
+{% comment %}
+Photo options (spec §11.1 [ADD]): upload a new photo (image, up to 5 MB, shown as a circle), remove it
+(initials), or keep the Google photo. photo_action = /onboarding/photo or /profile/photo.
+{% endcomment %}
+<div class="stack" data-photo-opts style="gap:10px">
+  <form method="post" action="{{ photo_action }}" enctype="multipart/form-data" data-ajax data-autosubmit data-close-on-success>
+    {% csrf_token %}<input type="hidden" name="action" value="upload"><input type="hidden" name="_err" value="Couldn’t save. Try again.">
+    <label class="btn block" style="cursor:pointer">{% icon "image" %}Upload a new photo<input type="file" name="photo" accept="image/*" class="sr-only"></label>
+  </form>
+  <p class="xs muted" style="margin:0;text-align:center">Up to 5 MB. It’s cropped to a circle.</p>
+  {% if me.photo_url %}
+  <form method="post" action="{{ photo_action }}" data-ajax data-close-on-success>
+    {% csrf_token %}<input type="hidden" name="action" value="remove"><input type="hidden" name="_err" value="Couldn’t save. Try again.">
+    <button class="btn ghost block">Remove photo</button>
+  </form>
+  {% endif %}
+  {% if me.google_photo_url %}
+  <form method="post" action="{{ photo_action }}" data-ajax data-close-on-success>
+    {% csrf_token %}<input type="hidden" name="action" value="google"><input type="hidden" name="_err" value="Couldn’t save. Try again.">
+    <button class="btn sec block">Keep Google photo</button>
+  </form>
+  {% endif %}
+</div>

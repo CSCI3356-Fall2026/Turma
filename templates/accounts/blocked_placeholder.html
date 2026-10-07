@@ -1,0 +1,20 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Not a BC account · Turma</title>
+  <link rel="stylesheet" href="{% static 'css/turma.css' %}">
+  <link rel="stylesheet" href="{% static 'css/app-shell.css' %}">
+</head>
+{# PLACEHOLDER for /welcome/blocked. The designed version lives on the landing-page-v1 branch. #}
+<body style="background:var(--bg)">
+  <main style="min-height:100vh;display:grid;place-items:center;padding:16px">
+    <div class="card pad stack" style="max-width:420px;width:100%;gap:14px">
+      <div class="state err">{% icon "x" %}<div>That Google account isn’t a bc.edu address. You signed in as <b>{{ email }}</b>. Try again with your BC account.</div></div>
+      <a class="btn google block" href="/welcome">{% icon "google" %}Try a different Google account</a>
+      <div class="xs muted row">{% icon "shield" %}Turma only opens for @bc.edu accounts. There’s no other way to sign up.</div>
+    </div>
+  </main>
+</body>
+</html>

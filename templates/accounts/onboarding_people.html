@@ -1,0 +1,24 @@
+{% extends "onboarding_base.html" %}
+{% block title %}You’re in{% endblock %}
+{# Step 5 (spec §11.1). Go to Home and Skip both mark onboarding complete → /. #}
+{% block m_back %}<a class="iconbtn plain" href="/onboarding/clubs" aria-label="Back">{% icon "back" %}</a>{% endblock %}
+{% block mobile %}
+<div><h1 class="h1" style="margin:0">You’re in, {{ me.first }}.</h1><p class="muted sm">People at BC who match you. Connect to fill your feed with friends, not just strangers.</p></div>
+{% include "accounts/_ob_people_list.html" %}
+<div class="sp"></div>
+<form method="post" action="/onboarding/done" class="stack" style="gap:14px">
+  {% csrf_token %}
+  <button class="btn gold block">Go to Home</button>
+  <button class="link" style="text-align:center">Skip, I’ll connect with people later</button>
+</form>
+{% endblock %}
+
+{% block desktop %}
+<h1 class="h1" style="font-size:30px;margin:8px 0 0">You’re in, {{ me.first }}.</h1>
+<p class="muted">Step 5 of 5 · People at BC who match you. Connect to fill your feed with friends, not just strangers.</p>
+{% include "accounts/_ob_people_list.html" %}
+<div class="row" style="margin-top:12px">
+  <a class="btn ghost" href="/onboarding/clubs">Back</a>
+  <form method="post" action="/onboarding/done" class="sp" style="display:flex">{% csrf_token %}<button class="btn gold sp">Go to Home</button></form>
+</div>
+{% endblock %}

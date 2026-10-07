@@ -1,0 +1,6 @@
+{% extends "accounts/settings_base.html" %}
+{% block title %}Report, block and safety{% endblock %}
+{# Settings · Safety [ADD] (spec §11.10): tips, Blocked link, Report a problem. #}
+{% block m_title %}Safety{% endblock %}
+{% block mobile %}{% include "accounts/_safety_cards.html" %}{% endblock %}
+{% block d_main %}{% include "accounts/_safety_cards.html" %}{% endblock %}

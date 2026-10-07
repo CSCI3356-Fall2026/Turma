@@ -1,0 +1,9 @@
+{# Class year chips, single-select (spec §11.1 step 2). #}
+<div class="stack">
+  <div class="h3" id="{{ p }}-year-l">Class year</div>
+  <div class="chips wrap" data-chips="single" data-name="class_year" role="group" aria-labelledby="{{ p }}-year-l">
+    {% for y in class_years %}<button type="button" class="chip{% if values.class_year == y %} on{% endif %}" data-value="{{ y }}">{{ y }}</button>{% endfor %}
+    {% if values.class_year %}<input type="hidden" name="class_year" value="{{ values.class_year }}" data-chip-input="class_year">{% endif %}
+  </div>
+  {% if errors.class_year %}<span class="xs" style="color:var(--danger);font-weight:600">{{ errors.class_year }}</span>{% endif %}
+</div>

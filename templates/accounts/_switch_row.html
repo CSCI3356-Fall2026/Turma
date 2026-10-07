@@ -1,0 +1,2 @@
+{# Settings switch row: title, description, .switch bound to hidden input `name` (1/0). #}
+<div class="item"><div class="grow"><b>{{ title }}</b><span class="xs muted">{{ desc }}</span></div><button type="button" class="switch{% if on %} on{% endif %}" role="switch" aria-checked="{% if on %}true{% else %}false{% endif %}" data-name="{{ name }}" aria-label="{{ label|default:title }}"></button><input type="hidden" name="{{ name }}" value="{% if on %}1{% else %}0{% endif %}" data-switch-input></div>

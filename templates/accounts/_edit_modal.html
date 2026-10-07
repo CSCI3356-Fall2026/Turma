@@ -1,0 +1,28 @@
+{# [D] Edit profile modal (spec §11.9). Opens on load for /profile?edit=1 and /profile/edit. #}
+<div class="modal-scrim" id="d-edit" hidden data-dirty-confirm="d-discard"{% if edit_open %} data-open-on-load{% endif %}>
+  <div class="modal" aria-labelledby="d-edit-t">
+    <div class="between row"><div class="h2" id="d-edit-t">Edit profile</div><button type="button" class="iconbtn plain" data-close aria-label="Close">{% icon "x" %}</button></div>
+    <div class="row" style="justify-content:center">{% include "accounts/_photo_av.html" %}</div>
+    <button type="button" class="link" style="align-self:center" data-toggle="d-edit-photo" aria-expanded="false">Change photo</button>
+    <div id="d-edit-photo" hidden>{% include "accounts/_photo_opts_inner.html" %}</div>
+    <form method="post" action="/profile/edit" id="d-edit-form" class="stack" style="gap:14px" data-track data-ym>
+      {% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again.">
+      <label class="f">Name<input name="name" value="{{ values.name }}" required maxlength="80" autocomplete="name"{% if errors.name %} aria-invalid="true"{% endif %}>{% if errors.name %}<span class="err">{{ errors.name }}</span>{% endif %}</label>
+      <div class="row" style="align-items:flex-start">
+        <label class="f sp">Class year
+          <select name="class_year" required{% if errors.class_year %} aria-invalid="true"{% endif %}>
+            {% if not values.class_year %}<option value="" disabled selected>Choose a year</option>{% endif %}
+            {% for y in class_years %}<option value="{{ y }}"{% if values.class_year == y %} selected{% endif %}>{{ y }}</option>{% endfor %}
+          </select>
+          {% if errors.class_year %}<span class="err">{{ errors.class_year }}</span>{% endif %}
+        </label>
+        {% include "accounts/_major_select.html" with cls="sp" %}
+      </div>
+      {% include "accounts/_second_minor.html" %}
+      <label class="f">Bio<textarea name="bio" maxlength="160"{% if errors.bio %} aria-invalid="true"{% endif %}>{{ values.bio }}</textarea>{% if errors.bio %}<span class="err">{{ errors.bio }}</span>{% endif %}</label>
+      <div class="stack"><div class="h3">Interests</div>{% include "accounts/_interest_chips.html" with chips=edit_chips %}</div>
+      <button class="btn block">Save changes</button>
+    </form>
+  </div>
+</div>
+{% include "components/confirm.html" with id="d-discard" kind="modal" title="Discard changes?" keep="Keep editing" go="Discard" danger=True %}
