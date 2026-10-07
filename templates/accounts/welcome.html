@@ -1,0 +1,218 @@
+{% extends "accounts/_landing_base.html" %}
+{% load static %}
+{% comment %}
+Public landing page (/welcome). Wording: docs/landing-page-copy.md. Layout: docs/landing-page-structure.md.
+Every "Continue with your BC Google account" button opens #lp-signin-dialog. When Google sign-in is
+connected, point those buttons at the Google flow instead.
+{% endcomment %}
+{% block head %}<link rel="preload" as="image" href="{% static 'img/landing/gasson-dusk-wide.jpg' %}" media="(min-width: 768px)">{% endblock %}
+
+{% block page %}
+<header class="lp-top">
+  <div class="lp-wrap">
+    <a class="lp-brand" href="/welcome" aria-label="Turma home"><i aria-hidden="true">t</i>turma</a>
+    <nav class="lp-nav" aria-label="Sections">
+      <a href="#features">What you can do</a>
+      <a href="#how">How it works</a>
+      <a href="#safety">Safety</a>
+      <a href="#faq">FAQ</a>
+    </nav>
+    <button type="button" class="lp-btn on-dark lp-signin-link" data-open="lp-signin-dialog" aria-haspopup="dialog">Sign in</button>
+  </div>
+</header>
+
+<main id="main">
+  {# 1. Hero #}
+  <section class="lp-hero" aria-labelledby="lp-hero-t">
+    <div class="lp-hero-media">
+      <picture>
+        <source media="(max-width: 767px)" srcset="{% static 'img/landing/gasson-dusk-tall.jpg' %}">
+        <img src="{% static 'img/landing/gasson-dusk-wide.jpg' %}" width="1920" height="1080" alt="Gasson Hall at dusk, seen across the Boston College quad" fetchpriority="high">
+      </picture>
+      <div class="lp-hero-copy lp-wrap">
+        <p class="lp-eyebrow light">Boston College students only</p>
+        <h1 id="lp-hero-t">Your campus, all in one place.</h1>
+        <p class="lp-lede">Events, clubs, a student marketplace and the people you meet along the way — all in one place, and only for verified BC students.</p>
+      </div>
+      <p class="lp-caption" aria-hidden="true">Gasson Hall · Chestnut Hill</p>
+    </div>
+    <div class="lp-wrap lp-hero-inner">
+      <div class="lp-signin" id="signin">
+        <h2>Find your BC in a minute.</h2>
+        <p class="lp-sub">Sign in with your Boston College Google account. There’s nothing else to set up.</p>
+        <button type="button" class="lp-google" data-open="lp-signin-dialog" aria-haspopup="dialog">{% include "accounts/_google_g.html" %}Continue with your BC Google account</button>
+        <p class="lp-helper">{% icon "shield" %}<span>Restricted to @bc.edu addresses. Signing in verifies you instantly — no code, no password, ever.</span></p>
+        <p class="lp-legal">By continuing you agree to the <button type="button" class="lp-textlink" data-open="lp-guidelines">Community Guidelines</button>.</p>
+      </div>
+    </div>
+  </section>
+
+  {# 2. Trust strip #}
+  <section class="lp-trust" aria-label="Why students trust Turma">
+    <div class="lp-wrap">
+      <ul>
+        <li>{% icon "shield" %}Every member is a verified BC student</li>
+        <li>{% icon "ticket" %}Real RSVPs, real events</li>
+        <li>{% icon "bag" %}Buy and sell with people you can trust</li>
+      </ul>
+    </div>
+  </section>
+
+  {# 3. What you can do #}
+  <section class="lp-section" id="features" aria-labelledby="lp-features-t">
+    <div class="lp-wrap">
+      <div class="lp-section-head">
+        <p class="lp-eyebrow">What you can do</p>
+        <h2 id="lp-features-t">Everything happening at BC, in one place</h2>
+        <p class="lp-lede">Turma brings together the parts of campus life that are usually scattered across group chats, flyers and email lists.</p>
+      </div>
+
+      <article class="lp-feature">
+        <figure>
+          <img src="{% static 'img/landing/devlin-hall.jpg' %}" width="1400" height="1050" loading="lazy" alt="Students walking past Devlin Hall on a sunny afternoon">
+          <div class="lp-peek" aria-hidden="true">
+            <small>Tonight · 7pm · Free</small>
+            <b>Acoustic Night at The Rat</b>
+            <span>{% icon "pin" %}The Rat · 42 going</span>
+            <div class="row"><span>3 friends going</span><span class="tag gold">RSVP</span></div>
+          </div>
+        </figure>
+        <div>
+          <p class="lp-num">01 — Events</p>
+          <h3>Find something to do tonight</h3>
+          <p>Browse what’s happening on campus this week, see which friends are going and RSVP in one tap. Your plans land on your calendar automatically.</p>
+        </div>
+      </article>
+
+      <article class="lp-feature">
+        <figure>
+          <img src="{% static 'img/landing/reservoir.jpg' %}" width="1920" height="1280" loading="lazy" alt="The Chestnut Hill Reservoir on a clear summer day">
+          <div class="lp-peek" aria-hidden="true">
+            <small>Sports · Chestnut Hill</small>
+            <b>BC Running Club {% vt %}</b>
+            <span>214 members · Saturdays 9am at the Reservoir</span>
+            <div class="row"><span>Next: Weekly meetup</span><span class="tag">Follow</span></div>
+          </div>
+        </figure>
+        <div>
+          <p class="lp-num">02 — Clubs</p>
+          <h3>Join clubs that fit you</h3>
+          <p>Get suggestions based on your interests and major, follow clubs in one tap, and keep up with announcements and meetings without the inbox clutter.</p>
+        </div>
+      </article>
+
+      <article class="lp-feature">
+        <figure>
+          <img src="{% static 'img/landing/oneill-tulips.jpg' %}" width="1400" height="1050" loading="lazy" alt="Tulips in bloom outside O’Neill Library in spring">
+          <div class="lp-peek" aria-hidden="true">
+            <small>Furniture · Must go Fri</small>
+            <b>$40 · Mini-fridge</b>
+            <span>{% icon "shield" %}Meet at O’Neill Library lobby</span>
+            <div class="row"><span>Sarah K. · 12 sales · 4.9</span><span class="tag">Message</span></div>
+          </div>
+        </figure>
+        <div>
+          <p class="lp-num">03 — Market</p>
+          <h3>Buy and sell on campus</h3>
+          <p>Textbooks, mini-fridges, bikes and game tickets from other BC students. Every sale meets at a well-lit campus spot.</p>
+        </div>
+      </article>
+
+      <article class="lp-feature">
+        <figure>
+          <img src="{% static 'img/landing/newton-fall.jpg' %}" width="1400" height="1050" loading="lazy" alt="A path across Newton Campus under autumn trees">
+          <div class="lp-peek" aria-hidden="true">
+            <small>Connection request</small>
+            <b>Dana L. ’28 {% vt %}</b>
+            <span>Economics · 2 mutual friends</span>
+            <div class="row"><span>Wants to connect</span><span class="tag">Accept</span></div>
+          </div>
+        </figure>
+        <div>
+          <p class="lp-num">04 — Connections</p>
+          <h3>Connect with people you meet</h3>
+          <p>Send a connection request, and message once they accept. Your inbox only has people you’ve chosen to talk to.</p>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  {# 4. How it works #}
+  <section class="lp-section lp-dark" id="how" aria-labelledby="lp-how-t">
+    <div class="lp-wrap">
+      <div class="lp-section-head">
+        <p class="lp-eyebrow">How it works</p>
+        <h2 id="lp-how-t">Set up in about a minute</h2>
+      </div>
+      <ol class="lp-steps">
+        <li><h3>Sign in with your BC Google account</h3><p>No new password to remember. Google confirms you’re a BC student on the spot.</p></li>
+        <li><h3>Add your class year and major</h3><p>Two quick choices so Turma can show you what’s relevant. Interests are optional.</p></li>
+        <li><h3>Follow clubs and RSVP</h3><p>Pick a few clubs and events to start, and your Home fills up with what’s happening.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  {# 5. Safety and privacy #}
+  <section class="lp-section stone" id="safety" aria-labelledby="lp-safety-t">
+    <div class="lp-wrap lp-split">
+      <div class="lp-sticky lp-section-head" style="margin:0">
+        <p class="lp-eyebrow">Safety and privacy</p>
+        <h2 id="lp-safety-t">Built for trust from the first tap</h2>
+        <p class="lp-lede">Turma is only as good as the people on it, so every feature starts with safety.</p>
+      </div>
+      <dl class="lp-list">
+        <div>{% icon "shield" %}<dt>Verified students only</dt><dd>Only accounts with a verified @bc.edu address can join. Everyone you see has a verified check next to their name.</dd></div>
+        <div>{% icon "chat" %}<dt>Messages you choose</dt><dd>You can only message people you’ve connected with. No unsolicited messages from strangers.</dd></div>
+        <div>{% icon "pin" %}<dt>Safe meetups</dt><dd>Every marketplace listing names a public campus meetup spot, like the O’Neill Library lobby. Your phone number stays private.</dd></div>
+        <div>{% icon "lock" %}<dt>Your profile, your call</dt><dd>Choose who sees your bio, interests and major: everyone at BC or only your connections.</dd></div>
+        <div>{% icon "x" %}<dt>Report and block anywhere</dt><dd>Every profile, post, listing and message can be reported or blocked.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  {# 6. For club officers #}
+  <section class="lp-section" aria-labelledby="lp-officers-t">
+    <div class="lp-wrap">
+      <div class="lp-band">
+        <figure><img src="{% static 'img/landing/bapst-labyrinth.jpg' %}" width="1400" height="1050" loading="lazy" alt="The Memorial Labyrinth with Bapst Library behind it"></figure>
+        <div class="lp-band-copy">
+          <p class="lp-eyebrow">For club officers</p>
+          <h2 id="lp-officers-t">Run your club where your members already are</h2>
+          <p>Post an event in under a minute, see who’s coming and export the RSVP list. Announcements are limited to one a week, so your members actually read them.</p>
+          <p class="lp-note">New clubs are reviewed before they appear publicly.</p>
+          <div><button type="button" class="lp-btn outline" data-open="lp-signin-dialog" aria-haspopup="dialog">Start a club {% icon "arrow" %}</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  {# 7. FAQ #}
+  <section class="lp-section stone lp-faq" id="faq" aria-labelledby="lp-faq-t">
+    <div class="lp-wrap lp-split">
+      <div class="lp-sticky lp-section-head" style="margin:0">
+        <p class="lp-eyebrow">FAQ</p>
+        <h2 id="lp-faq-t">Questions, answered</h2>
+      </div>
+      <div>
+        <details open><summary>Who can join Turma?</summary><p>Anyone with an active Boston College Google account (an @bc.edu address), including undergraduates and graduate students.</p></details>
+        <details><summary>Is it free?</summary><p>Yes. Turma is free for every BC student.</p></details>
+        <details><summary>Why do I sign in with Google?</summary><p>Because it’s the fastest way to confirm you’re a BC student. There’s no separate password, and Turma never sees your Google password.</p></details>
+        <details><summary>What does Turma get from my Google account?</summary><p>Your name, your BC email address and your profile photo. Nothing else. You can change or remove the photo anytime.</p></details>
+        <details><summary>I tried to sign in and it didn’t work.</summary><p>Make sure you choose your @bc.edu account in the Google window. Personal Gmail accounts can’t join.</p></details>
+        <details><summary>Is Turma run by Boston College?</summary><p>No. Turma is an independent student project and isn’t affiliated with or endorsed by Boston College.</p></details>
+        <details><summary>How do I report something?</summary><p>Use the Report option on any profile, post, listing or message. Our team reviews every report.</p></details>
+      </div>
+    </div>
+  </section>
+
+  {# 8. Final call to action #}
+  <section class="lp-cta" aria-labelledby="lp-cta-t">
+    <img src="{% static 'img/landing/gasson-day.jpg' %}" width="1400" height="788" loading="lazy" alt="">
+    <div class="lp-wrap">
+      <h2 id="lp-cta-t">Find your BC in a minute.</h2>
+      <p>See what’s happening at BC this week and who’s going.</p>
+      <button type="button" class="lp-google" data-open="lp-signin-dialog" aria-haspopup="dialog">{% include "accounts/_google_g.html" %}Continue with your BC Google account</button>
+    </div>
+  </section>
+</main>
+{% endblock %}

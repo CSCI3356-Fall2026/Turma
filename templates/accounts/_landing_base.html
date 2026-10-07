@@ -1,0 +1,98 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1B0A0E">
+  <meta name="description" content="Turma brings Boston College events, clubs, a student marketplace and connections into one place, only for verified BC students.">
+  <title>{% block title %}Turma · Your campus, all in one place{% endblock %}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&display=swap">
+  <link rel="stylesheet" href="{% static 'css/turma.css' %}">
+  <link rel="stylesheet" href="{% static 'css/landing.css' %}">
+  {% block head %}{% endblock %}
+</head>
+<body class="lp">
+{% csrf_token %}
+<a class="lp-skip" href="#main">Skip to content</a>
+
+{% block page %}{% endblock %}
+
+<footer class="lp-foot">
+  <div class="lp-wrap">
+    <div class="lp-top-row">
+      <a class="lp-brand" href="/welcome" aria-label="Turma home"><i aria-hidden="true">t</i>turma</a>
+      <nav aria-label="Footer">
+        <button type="button" data-open="lp-guidelines">Community Guidelines</button>
+        <button type="button" data-open="lp-safety">Safety tips</button>
+        <a href="mailto:contact@journalmeridian.com">Contact</a>
+        <button type="button" data-open="lp-credits">Photo credits</button>
+      </nav>
+    </div>
+    <div class="lp-fine">
+      <p>Turma is an independent student project and is not affiliated with or endorsed by Boston College.</p>
+      <p>© 2026 Turma</p>
+    </div>
+  </div>
+</footer>
+
+{# ---------- dialogs (opened with data-open, closed with Esc / scrim / Close) ---------- #}
+<div class="modal-scrim" id="lp-signin-dialog" hidden>
+  <div class="modal" aria-labelledby="lp-signin-t">
+    <div class="modal-head"><h2 id="lp-signin-t">Choose a test account</h2><button type="button" class="lp-x" data-close aria-label="Close">{% icon "x" %}</button></div>
+    <p class="lp-devnote">Google sign-in isn’t connected yet. During development, these test accounts stand in for it and follow the same rules: only verified @bc.edu accounts get in.</p>
+    <form method="post" action="/welcome/dev" class="stack" style="gap:10px">
+      {% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+      {% for a in accounts %}
+        <button class="lp-account" name="email" value="{{ a.email }}">
+          <span class="av {{ a.color }}" aria-hidden="true">{{ a.initials }}</span>
+          <span><b>{{ a.title }}</b><small>{{ a.email }} · {{ a.note }}</small></span>
+        </button>
+      {% endfor %}
+    </form>
+  </div>
+</div>
+
+<div class="modal-scrim" id="lp-guidelines" hidden>
+  <div class="modal" aria-labelledby="lp-guidelines-t">
+    <div class="modal-head"><h2 id="lp-guidelines-t">Community Guidelines</h2><button type="button" class="lp-x" data-close aria-label="Close">{% icon "x" %}</button></div>
+    <p class="sm muted">Turma works because everyone on it is a real BC student. Keep it that way.</p>
+    <ol>
+      <li>Be respectful.</li>
+      <li>No harassment or hate.</li>
+      <li>No scams, and only meet at campus spots.</li>
+      <li>No selling prohibited items.</li>
+      <li>Report anything that feels off.</li>
+    </ol>
+  </div>
+</div>
+
+<div class="modal-scrim" id="lp-safety" hidden>
+  <div class="modal" aria-labelledby="lp-safety-t">
+    <div class="modal-head"><h2 id="lp-safety-t">Safety tips</h2><button type="button" class="lp-x" data-close aria-label="Close">{% icon "x" %}</button></div>
+    <ul>
+      <li>Meet at a campus safe spot like the O’Neill Library lobby — busy and well lit.</li>
+      <li>Keep the chat on Turma so there’s a record if something goes wrong.</li>
+      <li>Never pay in advance or share payment details before you meet.</li>
+      <li>Report anything that feels off.</li>
+    </ul>
+  </div>
+</div>
+
+<div class="modal-scrim" id="lp-credits" hidden>
+  <div class="modal" aria-labelledby="lp-credits-t">
+    <div class="modal-head"><h2 id="lp-credits-t">Photo credits</h2><button type="button" class="lp-x" data-close aria-label="Close">{% icon "x" %}</button></div>
+    <p class="sm muted">All photos are from Wikimedia Commons and used under their free licenses.</p>
+    <ul class="lp-credits">
+      {% for c in credits %}
+        <li>{{ c.subject }} — <a href="{{ c.source }}" target="_blank" rel="noopener">{{ c.artist }}</a>, <a href="{{ c.license_url }}" target="_blank" rel="noopener">{{ c.license }}</a></li>
+      {% endfor %}
+    </ul>
+  </div>
+</div>
+
+{% include "shell/toast.html" %}
+<script src="{% static 'js/turma.js' %}" defer></script>
+</body>
+</html>

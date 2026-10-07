@@ -1,0 +1,35 @@
+{% extends "accounts/_landing_base.html" %}
+{% load static %}
+{# /welcome/blocked — a Google account that isn't a verified @bc.edu address (spec §11.1, step 1b). Nothing is stored. #}
+{% block title %}Not a BC account · Turma{% endblock %}
+
+{% block page %}
+<header class="lp-top">
+  <div class="lp-wrap">
+    <a class="lp-brand" href="/welcome" aria-label="Turma home"><i aria-hidden="true">t</i>turma</a>
+  </div>
+</header>
+
+<main id="main">
+  <section class="lp-hero lp-hero-short" aria-labelledby="lp-blocked-t">
+    <div class="lp-hero-media">
+      <picture>
+        <source media="(max-width: 767px)" srcset="{% static 'img/landing/gasson-dusk-tall.jpg' %}">
+        <img src="{% static 'img/landing/gasson-dusk-wide.jpg' %}" width="1920" height="1080" alt="Gasson Hall at dusk, seen across the Boston College quad">
+      </picture>
+      <div class="lp-hero-copy lp-wrap">
+        <p class="lp-eyebrow light">Boston College students only</p>
+        <h1 id="lp-blocked-t">Find your BC in a minute.</h1>
+      </div>
+    </div>
+    <div class="lp-wrap lp-hero-inner">
+      <div class="lp-signin">
+        <h2>That account can’t join Turma</h2>
+        <div class="lp-error" role="alert">{% icon "x" %}<p>That Google account isn’t a bc.edu address. You signed in as <b>{{ email }}</b>. Try again with your BC account.</p></div>
+        <button type="button" class="lp-google" data-open="lp-signin-dialog" aria-haspopup="dialog">{% include "accounts/_google_g.html" %}Try a different Google account</button>
+        <p class="lp-helper">{% icon "shield" %}<span>Turma only opens for @bc.edu accounts. There’s no other way to sign up.</span></p>
+      </div>
+    </div>
+  </section>
+</main>
+{% endblock %}

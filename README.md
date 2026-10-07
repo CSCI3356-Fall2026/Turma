@@ -13,7 +13,8 @@ python3 -m venv .venv
 .venv/bin/python manage.py runserver
 ```
 
-Open http://127.0.0.1:8000 and pick a test account on the sign-in page:
+Open http://127.0.0.1:8000. The landing page's "Continue with your BC Google account" button opens a
+test-account picker until Google sign-in is connected:
 
 | Account | What happens |
 |---|---|
@@ -35,5 +36,6 @@ Run `.venv/bin/python manage.py seed` any time to reset the data.
 ## More
 
 - `docs/ARCHITECTURE.md` explains how the code is organized and the shared components.
-- The sign-in page is a placeholder. The designed landing page and Google sign-in are built on the
-  `landing-page-v1` branch.
+- `docs/landing-page-copy.md` and `docs/landing-page-structure.md` describe the landing page.
+- Landing page photos are from Wikimedia Commons under free licenses; credits are in the page footer
+  and `accounts/landing.py`.
