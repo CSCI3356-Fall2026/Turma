@@ -131,9 +131,10 @@ The full `data-` attribute API is documented at the top of `static/js/turma.js`:
 - **Sharing:** `data-share`, `data-copy`
 - **Messages:** `data-insert`
 
-## Sign-in (placeholder)
+## Sign-in
 
-`/welcome` and `/welcome/blocked` are deliberately plain stand-ins. The designed landing page and real
-Google OAuth are built on the `landing-page-v1` branch. The real Google callback should verify the ID token,
-then call `accounts.services.sign_in_with_google_profile(email, email_verified, hd, name, picture)`. That is the
-same function the dev picker uses, and it enforces the @bc.edu + verified + `hd` rule.
+`/welcome` is the public landing page (`templates/accounts/welcome.html`, `static/css/landing.css`).
+Until Google sign-in is connected, its "Continue with your BC Google account" buttons open a test-account
+picker. To connect Google: verify the ID token, then call
+`accounts.services.sign_in_with_google_profile(email, email_verified, hd, name, picture)`. That is the
+same function the test picker uses, and it enforces the @bc.edu + verified + `hd` rule.

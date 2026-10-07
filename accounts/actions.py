@@ -119,16 +119,17 @@ def notification_open(request: HttpRequest, notification_id: int) -> HttpRespons
     return HttpResponseRedirect(n.href if n else "/")
 
 
-# ---------------------------------------------------------------- sign-in (PLACEHOLDER)
+# ---------------------------------------------------------------- sign-in
 #
-# The designed landing page and real Google sign-in are being built separately on the
-# `landing-page-v1` branch. These two views are a deliberately plain stand-in so the rest of the
-# app can be used: they offer the spec's three dev accounts and call the same
-# sign_in_with_google_profile() service a real Google callback should call.
+# /welcome is the public landing page. Real Google sign-in isn't connected yet: until it is,
+# "Continue with your BC Google account" opens the dev account picker (spec §3.1), which calls the
+# same sign_in_with_google_profile() service a real Google callback should call.
 
 def welcome(request: HttpRequest) -> HttpResponse:
+    from .landing import DEV_PICKER, PHOTO_CREDITS
+
     nxt = request.GET.get("next") or request.session.get("next") or ""
-    return render(request, "accounts/welcome_placeholder.html", {"accounts": DEV_ACCOUNTS, "next": nxt})
+    return render(request, "accounts/welcome.html", {"accounts": DEV_PICKER, "next": nxt, "credits": PHOTO_CREDITS})
 
 
 @require_POST
@@ -157,7 +158,9 @@ def welcome_blocked(request: HttpRequest) -> HttpResponse:
     email = request.session.pop("blocked_email", "")
     if not email:
         return HttpResponseRedirect("/welcome")
-    return render(request, "accounts/blocked_placeholder.html", {"email": email})
+    from .landing import DEV_PICKER, PHOTO_CREDITS
+
+    return render(request, "accounts/welcome_blocked.html", {"email": email, "accounts": DEV_PICKER, "credits": PHOTO_CREDITS})
 
 
 @require_POST
