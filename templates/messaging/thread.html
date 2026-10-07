@@ -11,7 +11,7 @@
   {% include "messaging/_error.html" with what="messages" %}
 {% else %}
   {% if listing %}
-  <a class="item card pad" href="/market/{{ listing.pk }}"><div class="art {{ listing.gradient }} msg-art" style="width:48px;height:48px;border-radius:10px;--ic:22px">{% with ph=listing.photos.first %}{% if ph %}<img class="photo" src="{{ ph.image.url }}" alt="{{ listing.title }}">{% endif %}{% endwith %}{% icon listing.icon %}</div><div class="grow"><b>{{ listing.title }} · {{ listing.price|money }}</b><span class="xs muted">{% if listing.is_sold %}Sold{% else %}Available{% endif %} · {{ spot }}</span></div></a>
+  <a class="item card pad" href="/market/{{ listing.pk }}"><div class="art {{ listing.gradient }} msg-art" style="width:48px;height:48px;border-radius:0;--ic:22px">{% with ph=listing.photos.first %}{% if ph %}<img class="photo" src="{{ ph.image.url }}" alt="{{ listing.title }}">{% endif %}{% endwith %}{% icon listing.icon %}</div><div class="grow"><b>{{ listing.title }} · {{ listing.price|money }}</b><span class="xs muted">{% if listing.is_sold %}Sold{% else %}Available{% endif %} · {{ spot }}</span></div></a>
   <div class="safe">{% icon "shield" %}Meet on campus. Don’t share your phone number or payment info outside Turma.</div>
   {% endif %}
   <div id="m-bubbles" style="display:flex;flex-direction:column;gap:12px" data-scroll-bottom>{% include "messaging/_items.html" %}</div>
@@ -22,7 +22,7 @@
     {% if quick %}<div class="chips" style="padding:8px 12px;background:var(--card)">{% for q in quick %}<button type="button" class="chip" data-insert="{{ q.text }}" data-target="m-msg-input">{% if q.icon %}{% icon q.icon %}{% endif %}{{ q.label }}</button>{% endfor %}</div>{% endif %}
     <form method="post" action="/messages/{{ t.pk }}/send" class="inputbar" data-msg-send data-list="m-bubbles">
       {% csrf_token %}{% if prefill_text %}<input type="hidden" name="prefill" value="1">{% endif %}<input type="hidden" name="_err" value="Message not sent.">
-      <input id="m-msg-input" name="text" placeholder="Message" aria-label="Message" style="border-radius:999px" autocomplete="off" maxlength="2000" value="{{ prefill_text }}">
+      <input id="m-msg-input" name="text" placeholder="Message" aria-label="Message" style="border-radius:0" autocomplete="off" maxlength="2000" value="{{ prefill_text }}">
       <button class="btn" type="submit" style="padding:0 14px" aria-label="Send">{% icon "send" %}</button>
     </form>
   </div>

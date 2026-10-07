@@ -52,7 +52,7 @@
       {% if fail_mode %}{% include "accounts/_err.html" with what="listings" %}{% else %}
       {% for l in listings %}
         <div class="item"{% if l.is_sold %} style="opacity:.6"{% endif %}>
-          <div class="art {{ l.gradient }}" style="width:48px;height:48px;border-radius:10px;flex:none" aria-hidden="true">{% with ph=l.photos.first %}{% if ph %}<img class="photo" src="{{ ph.image.url }}" alt="">{% endif %}{% endwith %}{% icon l.icon %}</div>
+          <div class="art {{ l.gradient }}" style="width:48px;height:48px;border-radius:0;flex:none" aria-hidden="true">{% with ph=l.photos.first %}{% if ph %}<img class="photo" src="{{ ph.image.url }}" alt="">{% endif %}{% endwith %}{% icon l.icon %}</div>
           <div class="grow"><a href="/market/{{ l.pk }}" style="display:block"><b class="sm">{{ l.title }} · {{ l.price_label }}</b></a><span class="xs muted">{% if l.is_sold %}Sold{% else %}{% with n=l.inquiries %}{{ n }} inquir{{ n|pluralize:"y,ies" }}{% endwith %}{% endif %}</span></div>
           {% if l.is_sold %}<span class="badge">Sold</span>
           {% elif has_mark_sold %}<button type="button" class="btn sm sec" data-open="d-sold-{{ l.pk }}" aria-haspopup="dialog">Mark sold</button>

@@ -14,7 +14,7 @@ Create-event fields (spec §11.5), shared by the mobile and desktop forms.
 </div>
 {% endif %}
 
-<label class="art g6" id="{{ p }}-flyer-box" style="height:150px;border-radius:16px;border:2px dashed var(--line);cursor:pointer">
+<label class="art g6" id="{{ p }}-flyer-box" style="height:150px;border-radius:0;border:2px dashed var(--line);cursor:pointer">
   <input type="file" name="flyer" accept="image/*" class="sr-only" data-preview="{{ p }}-flyer-box" aria-label="Add a flyer"{% if errors.flyer %} aria-invalid="true"{% endif %}>
   <span class="row b" style="z-index:2" data-preview-hide>{% icon "image" %}Add a flyer</span>
   <span class="glass" data-preview-show hidden>Change</span>
