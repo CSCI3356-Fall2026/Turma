@@ -1,0 +1,59 @@
+{% comment %}
+Report, Block and Safety tips overlays, rendered once per shell (p = "m" → sheets, p = "d" → modals).
+Open them with data-report="type:id", data-block="user_id" data-block-name="Name", data-safety.
+{% endcomment %}
+{% if p == "m" %}
+<div class="sheet" id="m-report" hidden aria-labelledby="m-report-t">
+  <form method="post" action="/report" class="stack" style="gap:14px" data-ajax data-close-on-success data-reset>
+    {% csrf_token %}<input type="hidden" name="target_type" value="problem"><input type="hidden" name="target_id" value="">
+    <div class="between row"><div class="h2" id="m-report-t" data-report-title>Report</div><button type="button" class="link" data-close>Close</button></div>
+    {% include "components/report_fields.html" with p="m" %}
+  </form>
+</div>
+<div class="sheet" id="m-block" hidden aria-labelledby="m-block-t">
+  <form method="post" action="/people/x/block" class="stack" style="gap:14px">
+    {% csrf_token %}<input type="hidden" name="next" value="/">
+    <div class="h2" id="m-block-t">Block <span data-block-name></span>?</div>
+    <p class="sm muted" style="margin:0">They won’t be able to see your profile or message you. You can unblock in Settings.</p>
+    <div class="row"><button type="button" class="btn ghost sp" data-close>Cancel</button><button class="btn danger sp">Block</button></div>
+  </form>
+</div>
+<div class="sheet" id="m-leave" hidden aria-labelledby="m-leave-t">
+  <div class="h2" id="m-leave-t">Leave <span data-confirm-name>this club</span>?</div>
+  <p class="sm muted" style="margin:0">You’ll stop seeing its posts and group chat. You can follow again anytime.</p>
+  <div class="row"><button type="button" class="btn ghost sp" data-close>Cancel</button><button type="button" class="btn danger sp" data-confirm-go>Leave</button></div>
+</div>
+<div class="sheet" id="m-safety" hidden aria-labelledby="m-safety-t">
+  <div class="between row"><div class="h2" id="m-safety-t">Safety tips</div><button type="button" class="link" data-close>Close</button></div>
+  {% include "components/safety_list.html" %}
+</div>
+{% else %}
+<div class="modal-scrim" id="d-report" hidden>
+  <form method="post" action="/report" class="modal" aria-labelledby="d-report-t" data-ajax data-close-on-success data-reset>
+    {% csrf_token %}<input type="hidden" name="target_type" value="problem"><input type="hidden" name="target_id" value="">
+    <div class="between row"><div class="h2" id="d-report-t" data-report-title>Report</div><button type="button" class="iconbtn plain" data-close aria-label="Close">{% icon "x" %}</button></div>
+    {% include "components/report_fields.html" with p="d" %}
+  </form>
+</div>
+<div class="modal-scrim" id="d-block" hidden>
+  <form method="post" action="/people/x/block" class="modal" aria-labelledby="d-block-t">
+    {% csrf_token %}<input type="hidden" name="next" value="/">
+    <div class="h2" id="d-block-t">Block <span data-block-name></span>?</div>
+    <p class="sm muted" style="margin:0">They won’t be able to see your profile or message you. You can unblock in Settings.</p>
+    <div class="row"><button type="button" class="btn ghost sp" data-close>Cancel</button><button class="btn danger sp">Block</button></div>
+  </form>
+</div>
+<div class="modal-scrim" id="d-leave" hidden>
+  <div class="modal" aria-labelledby="d-leave-t">
+    <div class="h2" id="d-leave-t">Leave <span data-confirm-name>this club</span>?</div>
+    <p class="sm muted" style="margin:0">You’ll stop seeing its posts and group chat. You can follow again anytime.</p>
+    <div class="row"><button type="button" class="btn ghost sp" data-close>Cancel</button><button type="button" class="btn danger sp" data-confirm-go>Leave</button></div>
+  </div>
+</div>
+<div class="modal-scrim" id="d-safety" hidden>
+  <div class="modal" aria-labelledby="d-safety-t">
+    <div class="between row"><div class="h2" id="d-safety-t">Safety tips</div><button type="button" class="iconbtn plain" data-close aria-label="Close">{% icon "x" %}</button></div>
+    {% include "components/safety_list.html" %}
+  </div>
+</div>
+{% endif %}
