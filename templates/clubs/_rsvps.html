@@ -1,0 +1,15 @@
+{% comment %}RSVP list for the dashboard's next event: p="m" → sheet, p="d" → modal. Export CSV downloads {event}-rsvps.csv.{% endcomment %}
+{% if nxt %}
+{% if p == "m" %}<div class="sheet" id="m-rsvps" hidden aria-labelledby="m-rsvps-t">{% else %}<div class="modal-scrim" id="d-rsvps" hidden><div class="modal" aria-labelledby="d-rsvps-t">{% endif %}
+  <div class="between row"><div class="h2" id="{{ p }}-rsvps-t">RSVP list</div>{% if p == "m" %}<button type="button" class="link" data-close>Close</button>{% else %}<button type="button" class="iconbtn plain" data-close aria-label="Close">{% icon "x" %}</button>{% endif %}</div>
+  <div class="xs muted">{{ nxt.ev.title }} · {{ nxt.going }} going</div>
+  <div class="stack" style="gap:12px">
+    {% for r in nxt.attendees %}
+      <div class="item">{% avatar r.user %}<div class="grow"><b class="sm">{{ r.user.name_year }}</b><span class="xs muted">RSVP’d {{ r.created_at|rel_ago }}</span></div></div>
+    {% empty %}
+      <p class="sm muted" style="margin:0">No RSVPs on Turma yet.</p>
+    {% endfor %}
+  </div>
+  <a class="btn sm sec" href="/events/{{ nxt.ev.pk }}/rsvps.csv" style="align-self:flex-start" download>Export CSV</a>
+{% if p == "m" %}</div>{% else %}</div></div>{% endif %}
+{% endif %}

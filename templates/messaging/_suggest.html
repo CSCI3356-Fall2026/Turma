@@ -1,0 +1,4 @@
+{# People you may know row (x = views.Person). Connect → becomes Pending under Sent. #}
+<div class="item card pad"><a href="/u/{{ x.user.pk }}" style="display:contents">{% avatar x.user %}</a><div class="grow"><b><a href="/u/{{ x.user.pk }}">{{ x.user.name_year }}</a> {% vt %}</b><span class="xs muted">{{ x.line }}</span></div>
+  <form method="post" action="/people/{{ x.user.pk }}/connect">{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t send the request. Try again."><button class="btn sm sec">{% icon "plus" %}Connect</button></form>
+</div>

@@ -1,0 +1,29 @@
+{% comment %}
+Follow / Following control for a club, re-rendered by POST /clubs/<id>/follow (toggle).
+  club     Club          member   bool (or pass state=ClubState)     requested  bool (private clubs)
+  style    'post'    head-row "+ Follow" on suggested posts → ghost "Following"
+           'first'   first directory card: .btn.block.sm "Follow" → ghost check "Following"
+           'card'    other directory cards: .btn.block.sm.sec "+ Follow" → ghost check "Following"
+           'onboard' onboarding: .btn.sm.sec "+ Follow" → .btn.sm check "Following"
+           'sm'      rails / search / similar clubs: .btn.sm.sec "Follow" → ghost "Following"
+  uid      "m" / "d" for a unique DOM id
+Tapping "Following" leaves (directory cards ask first via the shared leave confirm).
+{% endcomment %}
+{% with dom="follow-"|add:uid|add:"-"|add:club.pk|add:"-"|add:style %}
+<form method="post" action="/clubs/{{ club.pk }}/follow" id="{{ dom }}" data-ajax data-stop{% if style == 'first' or style == 'card' %} style="display:contents"{% if member %} data-confirm="{{ uid }}-leave" data-confirm-name="{{ club.name }}"{% endif %}{% endif %}>
+  {% csrf_token %}<input type="hidden" name="style" value="{{ style }}"><input type="hidden" name="uid" value="{{ uid }}">
+  <input type="hidden" name="_err" value="Couldn’t save. Try again.">
+  {% if style == "post" %}
+    {% if member %}<button class="btn sm ghost">Following</button>{% elif requested %}<button class="btn sm ghost">Requested</button>{% else %}<button class="btn sm sec">+ Follow</button>{% endif %}
+  {% elif style == "first" or style == "card" %}
+    {% if member %}<button class="btn block sm ghost">{% icon "check" %}Following</button>
+    {% elif requested %}<button class="btn block sm ghost">Requested</button>
+    {% elif style == "first" %}<button class="btn block sm">{% icon "plus" %}Follow</button>
+    {% else %}<button class="btn block sm sec">+ Follow</button>{% endif %}
+  {% elif style == "onboard" %}
+    {% if member %}<button class="btn sm" style="align-self:flex-start">{% icon "check" %}Following</button>{% elif requested %}<button class="btn sm ghost" style="align-self:flex-start">Requested</button>{% else %}<button class="btn sm sec" style="align-self:flex-start">+ Follow</button>{% endif %}
+  {% else %}
+    {% if member %}<button class="btn sm ghost">{% icon "check" %}Following</button>{% elif requested %}<button class="btn sm ghost">Requested</button>{% else %}<button class="btn sm sec">Follow</button>{% endif %}
+  {% endif %}
+</form>
+{% endwith %}

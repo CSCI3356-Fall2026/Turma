@@ -1,0 +1,44 @@
+{% extends "accounts/settings_base.html" %}
+{% block title %}Privacy{% endblock %}
+{# Settings · Privacy [ADD] (spec §11.10, §8.5). #}
+{% block m_title %}Privacy{% endblock %}
+{% block mobile %}
+<form method="post" action="/settings/privacy" id="m-privacy-form" class="stack" style="gap:12px" data-ajax data-track data-err-banner="m-privacy-err">
+  {% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again.">
+  <div class="h3" id="m-pv-bio">Bio &amp; interests visible to</div>
+  <div class="card list" role="radiogroup" aria-labelledby="m-pv-bio">
+    {% for key, label in privacy_options %}<label class="radio-row"><input type="radio" name="privacy_bio_interests" value="{{ key }}"{% if me.privacy_bio_interests == key %} checked{% endif %}>{{ label }}</label>{% endfor %}
+  </div>
+  <div class="h3" id="m-pv-major">Major &amp; minor visible to</div>
+  <div class="card list" role="radiogroup" aria-labelledby="m-pv-major">
+    {% for key, label in privacy_options %}<label class="radio-row"><input type="radio" name="privacy_major_minor" value="{{ key }}"{% if me.privacy_major_minor == key %} checked{% endif %}>{{ label }}</label>{% endfor %}
+  </div>
+  <div class="h3">Who can message me</div>
+  <div class="card list">
+    <label class="radio-row"><input type="radio" checked disabled>Accepted connections only</label>
+    <div class="xs muted">Messaging is always limited to your connections.</div>
+  </div>
+  <div class="state err" id="m-privacy-err" hidden>{% icon "x" %}<div>Couldn’t save. <button type="button" class="link" data-retry="m-privacy-form">Retry</button></div></div>
+  <button class="btn block">Save changes</button>
+</form>
+{% endblock %}
+{% block d_main %}
+<div class="card">
+  <form method="post" action="/settings/privacy" id="d-privacy-form" data-ajax data-track data-err-banner="d-privacy-err">
+    {% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again.">
+    <div class="pad h2">Privacy</div>
+    <div class="list">
+      <div class="item">{% avatar icon="user" color="c2" %}<div class="grow"><b>Bio &amp; interests</b><span class="xs muted">Who can see your bio and interests</span></div>
+        <select name="privacy_bio_interests" aria-label="Bio &amp; interests visible to" style="width:220px">{% for key, label in privacy_options %}<option value="{{ key }}"{% if me.privacy_bio_interests == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="item">{% avatar icon="book" color="c3" %}<div class="grow"><b>Major &amp; minor</b><span class="xs muted">Who can see your major and minor</span></div>
+        <select name="privacy_major_minor" aria-label="Major &amp; minor visible to" style="width:220px">{% for key, label in privacy_options %}<option value="{{ key }}"{% if me.privacy_major_minor == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div class="item">{% avatar icon="chat" color="c5" %}<div class="grow"><b>Direct messages</b><span class="xs muted">Messaging is always limited to your connections.</span></div><span class="badge">Accepted connections only</span></div>
+    </div>
+    <div class="pad row" style="border-top:1px solid var(--line)">
+      <button class="btn">Save</button>
+      <div class="state err" id="d-privacy-err" hidden>{% icon "x" %}<div>Couldn’t save. <button type="button" class="link" data-retry="d-privacy-form">Retry</button></div></div>
+    </div>
+    <div class="pad xs muted" style="padding-top:0">Your name, class year, photo and verified check are always visible to BC students. Clubs and RSVPs are visible to connections only.</div>
+  </form>
+</div>
+{% endblock %}

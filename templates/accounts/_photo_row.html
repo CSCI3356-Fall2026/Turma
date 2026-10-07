@@ -1,0 +1,14 @@
+{% comment %}
+Onboarding step 2 photo row (spec §11.1). p = "m" / "d" (which photo overlay "Change" opens).
+Re-rendered by POST /onboarding/photo.
+{% endcomment %}
+<div class="item card pad" data-photo-row="{{ p }}">
+  {% avatar me %}
+  <div class="grow">
+    {% if me.photo %}<b class="sm">Using your photo</b><span class="xs muted">Optional. Change or remove it anytime.</span>
+    {% elif me.use_google_photo and me.google_photo_url %}<b class="sm">Using your Google photo</b><span class="xs muted">Optional. Change or remove it anytime.</span>
+    {% elif me.google_photo_url %}<b class="sm">No photo — using your initials</b><span class="xs muted">Optional. Change or remove it anytime.</span>
+    {% else %}<b class="sm">No photo yet</b><span class="xs muted">Optional. Add one anytime.</span>{% endif %}
+  </div>
+  <button type="button" class="btn sm ghost" data-open="{{ p }}-photo" aria-haspopup="dialog" aria-expanded="false">{% if me.photo_url or me.google_photo_url %}Change{% else %}Add{% endif %}</button>
+</div>

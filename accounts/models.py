@@ -1,0 +1,174 @@
+from django.contrib.auth.models import AbstractUser, UserManager
+from django.db import models
+
+from core.clock import now
+from core.fmt import class_year_short, name_with_year
+from core.ids import user_id
+
+COLOR_CHOICES = [("", "Maroon"), ("c2", "Blue"), ("c3", "Green"), ("c4", "Bronze"), ("c5", "Violet")]
+GRADIENT_CHOICES = [(f"g{i}", f"g{i}") for i in range(1, 7)]
+VISIBILITY_CHOICES = [("everyone", "Everyone"), ("bc", "BC students only"), ("connections", "Connections only")]
+CLASS_YEAR_CHOICES = [(y, y) for y in ["2026", "2027", "2028", "2029", "Grad"]]
+
+
+class TurmaUserManager(UserManager):
+    pass
+
+
+class User(AbstractUser):
+    """A verified BC student. Sign-in is Google OAuth restricted to @bc.edu (spec §1)."""
+
+    id = models.CharField(primary_key=True, max_length=40, default=user_id)
+    name = models.CharField(max_length=80)  # "Jordan D." (first name + last initial)
+    initials = models.CharField(max_length=3)
+    color = models.CharField(max_length=3, choices=COLOR_CHOICES, blank=True, default="")
+    gradient = models.CharField(max_length=3, choices=GRADIENT_CHOICES, default="g1")
+    photo = models.FileField(upload_to="avatars/", blank=True)
+    google_photo_url = models.URLField(blank=True)
+    use_google_photo = models.BooleanField(default=True)
+    class_year = models.CharField(max_length=4, choices=CLASS_YEAR_CHOICES, blank=True, default="")
+    major = models.CharField(max_length=60, blank=True, default="")
+    second_major = models.CharField(max_length=60, blank=True, default="")
+    minor = models.CharField(max_length=60, blank=True, default="")
+    bio = models.CharField(max_length=160, blank=True, default="")
+    interests = models.JSONField(default=list, blank=True)
+    events_attended = models.PositiveIntegerField(default=0)
+    sales = models.PositiveIntegerField(default=0)
+    rating = models.FloatField(null=True, blank=True)
+    reply_minutes = models.PositiveIntegerField(null=True, blank=True)
+
+    privacy_bio_interests = models.CharField(max_length=12, choices=VISIBILITY_CHOICES, default="bc")
+    privacy_major_minor = models.CharField(max_length=12, choices=VISIBILITY_CHOICES, default="everyone")
+
+    # Notification preferences: True = "Instant", False = "Off". In-app and System are always on.
+    pref_connection_requests = models.BooleanField(default=True)
+    pref_messages = models.BooleanField(default=True)
+    pref_rsvps = models.BooleanField(default=True)
+    pref_event_reminders = models.BooleanField(default=True)
+    pref_clubs = models.BooleanField(default=True)
+    pref_market = models.BooleanField(default=True)
+    pref_email = models.BooleanField(default=True)
+
+    blocked = models.ManyToManyField("self", symmetrical=False, related_name="blocked_by", blank=True)
+    move_out_mode = models.BooleanField(default=False)
+    onboarding_complete = models.BooleanField(default=False)
+    created_at = models.DateTimeField(default=now)
+
+    objects = TurmaUserManager()
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name or self.email
+
+    # ---- display helpers ----
+    @property
+    def verified(self) -> bool:
+        return True
+
+    @property
+    def first(self) -> str:
+        return self.name.split(" ")[0]
+
+    @property
+    def year_short(self) -> str:
+        return class_year_short(self.class_year)
+
+    @property
+    def name_year(self) -> str:
+        """'Amara K. ’29'"""
+        return name_with_year(self.name, self.class_year)
+
+    @property
+    def photo_url(self) -> str:
+        if self.photo:
+            return self.photo.url
+        if self.use_google_photo and self.google_photo_url:
+            return self.google_photo_url
+        return ""
+
+    @property
+    def needs_onboarding(self) -> bool:
+        return not (self.class_year and self.major)
+
+    @property
+    def rating_text(self) -> str:
+        return f"{self.rating:.1f}" if self.rating is not None else ""
+
+
+class Connection(models.Model):
+    """Students connect (request → accept). Messaging is connections-only (spec §8.3–8.4)."""
+
+    PENDING, ACCEPTED = "pending", "accepted"
+    from_user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="sent_connections")
+    to_user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="received_connections")
+    status = models.CharField(max_length=10, choices=[(PENDING, "Pending"), (ACCEPTED, "Accepted")], default=PENDING)
+    note = models.CharField(max_length=300, blank=True, default="")
+    created_at = models.DateTimeField(default=now)
+    accepted_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["from_user", "to_user"], name="unique_connection_pair")]
+        ordering = ["-created_at"]
+
+    def other(self, me: User) -> User:
+        return self.to_user if self.from_user_id == me.pk else self.from_user
+
+
+class ConnectionRequestLog(models.Model):
+    """Every request sent, for the 20/day anti-spam limit (spec §8.13)."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
+    created_at = models.DateTimeField(default=now)
+
+
+class Notification(models.Model):
+    KIND_CHOICES = [
+        ("connection_request", "Connections"),
+        ("connection_accepted", "Connections"),
+        ("rsvp_to_your_event", "RSVP to your event"),
+        ("event_reminder", "Event reminder"),
+        ("message", "Message"),
+        ("club_update", "Club"),
+        ("market_inquiry", "Market"),
+    ]
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="notifications")
+    kind = models.CharField(max_length=24, choices=KIND_CHOICES)
+    text = models.CharField(max_length=300)
+    meta = models.CharField(max_length=60)  # kind label shown before the time: "Connections"
+    href = models.CharField(max_length=200)
+    actor = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True, related_name="+")
+    club = models.ForeignKey("clubs.Club", on_delete=models.CASCADE, null=True, blank=True, related_name="+")
+    thread = models.ForeignKey("messaging.Thread", on_delete=models.CASCADE, null=True, blank=True, related_name="+")
+    seen = models.BooleanField(default=False)
+    read = models.BooleanField(default=False)
+    created_at = models.DateTimeField(default=now)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class EmailLog(models.Model):
+    """Mock email delivery: one row per email that would have been sent."""
+
+    to = models.EmailField()
+    subject = models.CharField(max_length=300)
+    created_at = models.DateTimeField(default=now)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class Report(models.Model):
+    """Reports go to a moderation queue (spec §8.12)."""
+
+    reporter = models.ForeignKey(User, on_delete=models.CASCADE, related_name="reports_made")
+    target_type = models.CharField(max_length=20)  # user | listing | post | comment | event | club | thread | problem
+    target_id = models.CharField(max_length=60, blank=True, default="")
+    reason = models.CharField(max_length=60)
+    details = models.TextField(blank=True, default="")
+    created_at = models.DateTimeField(default=now)
+
+    class Meta:
+        ordering = ["-created_at"]

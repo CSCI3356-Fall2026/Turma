@@ -1,0 +1,402 @@
+"""Page tests for onboarding steps 2–5, profile, other students' profiles and settings."""
+
+import shutil
+import tempfile
+from io import StringIO
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.management import call_command
+from django.template import TemplateDoesNotExist
+from django.template.loader import get_template
+from django.test import TestCase, override_settings
+
+from accounts import services as svc
+from accounts.models import Connection, Report, User
+from clubs.models import Membership
+
+AJAX = {"HTTP_X_REQUESTED_WITH": "fetch"}
+PNG = (
+    b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00\x1f\x15\xc4\x89"
+    b"\x00\x00\x00\rIDATx\x9cc\xf8\x0f\x00\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82"
+)
+
+
+class SeededTestCase(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("seed", stdout=StringIO())
+
+    def setUp(self):
+        self.jordan = User.objects.get(pk="u_jordan")
+        self.client.force_login(self.jordan)
+
+    def text(self, resp) -> str:
+        return resp.content.decode()
+
+
+# ---------------------------------------------------------------- profile
+
+class ProfileTests(SeededTestCase):
+    def test_profile_both_layouts(self):
+        r = self.client.get("/profile")
+        self.assertEqual(r.status_code, 200)
+        html = self.text(r)
+        # identity
+        self.assertIn("Jordan D. ’29", html)
+        self.assertIn("CS major · Econ minor · Class of 2029", html)
+        self.assertIn("Freshman looking for running buddies and an Econ study group.", html)
+        self.assertIn("14 events attended", html)
+        # mobile tabs
+        self.assertIn("RSVPs · ", html)
+        self.assertIn("Clubs · 3", html)
+        self.assertIn("Listings · ", html)
+        self.assertIn('aria-label="Share profile"', html)
+        self.assertIn("Add all to Google or Apple Calendar", html)
+        self.assertIn("Start another club or group", html)
+        self.assertIn("Post a listing", html)
+        # desktop tabs + rail
+        self.assertIn(">Upcoming<", html)
+        self.assertIn(">Marketplace<", html)
+        self.assertIn("Marketplace · ", html)
+        self.assertIn("Open full calendar →", html)
+        self.assertIn("<b>BC only</b>", html)
+        self.assertIn("All settings →", html)
+        self.assertIn("People you may know", html)
+        self.assertIn("Message locked", html)
+        # following lists
+        self.assertIn("People · 5", html)
+        self.assertIn("Clubs &amp; groups · 3", html)
+        self.assertIn("Unfollow", html)
+        self.assertIn("Running meetup" if "Running meetup" in html else "Weekly meetup", html)
+
+    def test_following_deep_link(self):
+        html = self.text(self.client.get("/profile?tab=following"))
+        self.assertIn('data-tab="m-p-following" data-tab-value="following" class="on"', html)
+        self.assertIn('id="m-p-following" role="tabpanel" class="stack">', html)
+        self.assertIn('id="m-p-rsvps" role="tabpanel" class="stack" hidden>', html)
+
+    def test_edit_query_opens_modal(self):
+        self.assertNotIn("data-open-on-load", self.text(self.client.get("/profile")))
+        self.assertIn('data-dirty-confirm="d-discard" data-open-on-load', self.text(self.client.get("/profile?edit=1")))
+
+    def test_mark_sold_trigger(self):
+        html = self.text(self.client.get("/profile?tab=listings"))
+        self.assertIn("Data Science textbook · $35", html)
+        try:
+            get_template("components/mark_sold.html")
+            self.assertIn('data-open="m-sold-l_textbook"', html)
+            self.assertIn('data-open="d-sold-l_textbook"', html)
+        except TemplateDoesNotExist:  # market engineer's component not merged yet: falls back to the listing page
+            self.assertIn('<a class="btn sm sec" href="/market/l_textbook">Mark sold</a>', html)
+
+    def test_fail_mode_lists_show_error(self):
+        self.client.get("/profile?fail=1")
+        html = self.text(self.client.get("/profile"))
+        self.assertIn("Couldn’t load events.", html)
+        self.assertIn("Couldn’t load listings.", html)
+        self.assertIn(">Retry</a>", html)
+
+    def test_edit_page_and_save(self):
+        r = self.client.get("/profile/edit")
+        self.assertEqual(r.status_code, 200)
+        html = self.text(r)
+        for s in ["Edit profile", "Change photo", "Save changes", "Discard changes?", "Bio &amp; interests visible to",
+                  "Messaging is always limited to your connections.", 'form="m-edit-form"']:
+            self.assertIn(s, html)
+        r = self.client.post("/profile/edit", {
+            "name": "Jordan D.", "class_year": "2029", "major": "Computer Science", "second_major": "",
+            "minor": "Economics", "bio": "New bio.", "interests": ["Running", "Ski"],
+            "privacy_bio_interests": "connections",
+        })
+        self.assertRedirects(r, "/profile", fetch_redirect_response=False)
+        self.jordan.refresh_from_db()
+        self.assertEqual(self.jordan.bio, "New bio.")
+        self.assertEqual(self.jordan.interests, ["Running", "Ski"])
+        self.assertEqual(self.jordan.privacy_bio_interests, "connections")
+
+    def test_edit_validation(self):
+        r = self.client.post("/profile/edit", {
+            "name": "Jordan D.", "class_year": "2029", "major": "Economics", "minor": "Economics",
+        })
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("Pick a different subject than your major.", self.text(r))
+        self.jordan.refresh_from_db()
+        self.assertEqual(self.jordan.major, "Computer Science")
+
+    def test_remove_connection_and_leave_club(self):
+        self.client.post("/people/u_mike/remove", **AJAX)
+        self.assertFalse(svc.are_connected(self.jordan, User.objects.get(pk="u_mike")))
+        self.client.post("/clubs/c_photo/leave", **AJAX)
+        self.assertFalse(Membership.objects.filter(user=self.jordan, club_id="c_photo").exists())
+        self.assertIn("People · 4", self.text(self.client.get("/profile")))
+
+
+@override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+class PhotoTests(SeededTestCase):
+    @classmethod
+    def tearDownClass(cls):
+        from django.conf import settings
+
+        shutil.rmtree(settings.MEDIA_ROOT, ignore_errors=True)
+        super().tearDownClass()
+
+    def test_upload_remove(self):
+        f = SimpleUploadedFile("me.png", PNG, content_type="image/png")
+        r = self.client.post("/profile/photo", {"action": "upload", "photo": f}, **AJAX)
+        self.assertEqual(r.json()["toast"], "Photo updated")
+        self.assertIn("[data-photo-av]", r.json()["replace"])
+        self.jordan.refresh_from_db()
+        self.assertTrue(self.jordan.photo)
+        r = self.client.post("/profile/photo", {"action": "remove"}, **AJAX)
+        self.assertEqual(r.json()["toast"], "Photo removed")
+        self.jordan.refresh_from_db()
+        self.assertFalse(self.jordan.photo)
+        self.assertFalse(self.jordan.use_google_photo)
+
+    def test_rejects_large_and_non_images(self):
+        big = SimpleUploadedFile("big.png", b"0" * (5 * 1024 * 1024 + 1), content_type="image/png")
+        r = self.client.post("/profile/photo", {"action": "upload", "photo": big}, **AJAX)
+        self.assertEqual(r.json()["error"], "Images can be up to 5 MB.")
+        txt = SimpleUploadedFile("a.txt", b"hi", content_type="text/plain")
+        r = self.client.post("/profile/photo", {"action": "upload", "photo": txt}, **AJAX)
+        self.assertFalse(r.json()["ok"])
+
+
+# ---------------------------------------------------------------- other student
+
+class OtherProfileTests(SeededTestCase):
+    def test_self_redirects(self):
+        self.assertRedirects(self.client.get("/u/u_jordan"), "/profile", fetch_redirect_response=False)
+
+    def test_connected(self):
+        html = self.text(self.client.get("/u/u_sarah"))
+        self.assertIn("Sarah K. ’26", html)
+        self.assertIn('<span class="badge ok">Connected</span>', html)
+        self.assertIn("Communication major · Photography Club", html)
+        self.assertIn("<b>4.9</b> · 12 sales", html)
+        self.assertIn("Connected since Oct 3. You can see their bio and clubs.", html)
+        self.assertIn('action="/people/u_sarah/dm"', html)
+        self.assertIn('data-report="user:u_sarah"', html)
+        self.assertIn("Remove connection", html)
+        self.assertIn("Mini-fridge", html)
+        self.assertIn("Listings · ", html)  # desktop tabs
+        self.assertNotIn("Connect to see more", html)
+
+    def test_not_connected_privacy(self):
+        dana = User.objects.get(pk="u_dana")
+        html = self.text(self.client.get("/u/u_dana"))
+        self.assertIn("Not connected", html)
+        self.assertIn("Economics major · Class of 2028", html)
+        self.assertIn("Connect to see more", html)
+        self.assertIn("Dana’s bio, interests, clubs and RSVPs are only visible to connections.", html)
+        self.assertNotIn(dana.bio, html)
+        self.assertIn("Message unlocks after Dana accepts", html)
+        self.assertIn("Message locked", html)
+        # Dana already asked Jordan: Accept + Decline
+        self.assertIn('action="/people/u_dana/accept"', html)
+        self.assertIn('action="/people/u_dana/decline"', html)
+        self.assertIn('data-block="u_dana"', html)
+
+    def test_visible_bio_shrinks_lock_text(self):
+        html = self.text(self.client.get("/u/u_kai"))
+        self.assertIn("Math, miles and photos of both.", html)
+        self.assertIn("Kai’s clubs and RSVPs are only visible to connections.", html)
+        self.assertIn('action="/people/u_kai/connect"', html)
+
+    def test_connect_then_request_sent(self):
+        r = self.client.post("/people/u_kai/connect", **AJAX)
+        self.assertTrue(r.json()["ok"])
+        self.assertIn("Request sent", self.text(self.client.get("/u/u_kai")))
+        self.assertIn("Request sent", self.text(self.client.get("/u/u_nora")))
+
+    def test_market_theme(self):
+        self.assertIn('data-theme="mkt"', self.text(self.client.get("/u/u_sarah?from=market")))
+        self.assertNotIn('data-theme="mkt"', self.text(self.client.get("/u/u_sarah")))
+
+    def test_blocked_and_unknown_404(self):
+        svc.block(self.jordan, User.objects.get(pk="u_kai"))
+        self.assertEqual(self.client.get("/u/u_kai").status_code, 404)
+        self.assertEqual(self.client.get("/u/u_nobody").status_code, 404)
+
+
+# ---------------------------------------------------------------- settings
+
+class SettingsTests(SeededTestCase):
+    def test_settings_both_layouts(self):
+        html = self.text(self.client.get("/settings"))
+        for s in ["Notify me about", "When someone wants to connect, or accepts", "Sent to jdoe27@bc.edu",
+                  "Event reminders", "2 hours before", "Accepted connections only", "Report, block and safety",
+                  "Save changes", "Sign out", "Sign out of Turma?", "Discard changes?", 'data-discard="m-discard"',
+                  "Notification preferences", "Off", "Instant", "Announcements (1 per week max)", "Deliver via",
+                  "In-app · always on", "Safety and verification only", "Couldn’t save. ", "BC students only"]:
+            self.assertIn(s, html)
+        self.assertNotIn("Errors show", html)
+
+    def test_save_preferences(self):
+        r = self.client.post("/settings", {"pref_messages": "0", "pref_email": "0", "privacy_major_minor": "connections"}, **AJAX)
+        self.assertEqual(r.json(), {**r.json(), "ok": True, "toast": "Preferences saved"})
+        self.jordan.refresh_from_db()
+        self.assertFalse(self.jordan.pref_messages)
+        self.assertFalse(self.jordan.pref_email)
+        self.assertTrue(self.jordan.pref_clubs)  # untouched (not on the mobile form)
+        self.assertEqual(self.jordan.privacy_major_minor, "connections")
+        html = self.text(self.client.get("/settings"))
+        self.assertIn('<input type="hidden" id="d-pref_messages" name="pref_messages" value="0">', html)
+
+    def test_save_fails_in_fail_mode(self):
+        self.client.get("/settings?fail=1")
+        r = self.client.post("/settings", {"pref_messages": "0", "_err": "Couldn’t save. Try again."}, **AJAX)
+        self.assertEqual(r.status_code, 503)
+        self.assertFalse(r.json()["ok"])
+        self.jordan.refresh_from_db()
+        self.assertTrue(self.jordan.pref_messages)
+
+    def test_privacy_page(self):
+        html = self.text(self.client.get("/settings/privacy"))
+        self.assertIn("Bio &amp; interests visible to", html)
+        self.assertIn('class="side-link on" href="/settings/privacy"', html)
+        self.client.post("/settings/privacy", {"privacy_bio_interests": "everyone"})
+        self.jordan.refresh_from_db()
+        self.assertEqual(self.jordan.privacy_bio_interests, "everyone")
+
+    def test_verification(self):
+        html = self.text(self.client.get("/settings/verification"))
+        self.assertIn("Verified BC student", html)
+        self.assertIn("Signed in with Google as jdoe27@bc.edu.", html)
+
+    def test_blocked_list_and_unblock(self):
+        self.assertIn("You haven’t blocked anyone.", self.text(self.client.get("/settings/blocked")))
+        svc.block(self.jordan, User.objects.get(pk="u_theo"))
+        html = self.text(self.client.get("/settings/blocked"))
+        self.assertIn("Theo B. ’29", html)
+        self.assertIn('action="/people/u_theo/unblock"', html)
+        self.client.post("/people/u_theo/unblock", **AJAX)
+        self.assertFalse(self.jordan.blocked.exists())
+
+    def test_safety_report_problem(self):
+        html = self.text(self.client.get("/settings/safety"))
+        self.assertIn("Report a problem", html)
+        self.assertIn("Send report", html)
+        self.assertIn('name="target_type" value="problem"', html)
+        r = self.client.post("/report", {"target_type": "problem", "reason": "Something else", "details": "Bug"}, **AJAX)
+        self.assertEqual(r.json()["toast"], "Thanks. We’ll review this within 24 hours.")
+        self.assertTrue(Report.objects.filter(reporter=self.jordan, target_type="problem").exists())
+
+    def test_sign_out(self):
+        self.assertRedirects(self.client.post("/signout"), "/welcome", fetch_redirect_response=False)
+        self.assertRedirects(self.client.get("/settings"), "/welcome?next=/settings", fetch_redirect_response=False)
+
+
+# ---------------------------------------------------------------- onboarding
+
+class OnboardingTests(SeededTestCase):
+    def setUp(self):
+        result = svc.sign_in_with_google_profile("new.student29@bc.edu", True, "bc.edu", "Casey N.")
+        self.me = result.user
+        self.client.force_login(self.me)
+
+    def test_gate_and_step2(self):
+        self.assertRedirects(self.client.get("/profile"), "/onboarding/year-major", fetch_redirect_response=False)
+        r = self.client.get("/onboarding/year-major")
+        self.assertEqual(r.status_code, 200)
+        html = self.text(r)
+        for s in ["Class year and major", "Home stays locked until they’re saved.", "No photo yet", "Choose a major",
+                  "Second major (optional)", "Minor (optional)", "Step 2 of 5 · ", "Your campus,<br>all in one place.",
+                  "Every member is a verified BC student", 'class="ob-desk d-only"', 'class="m-shell no-nav"',
+                  "Upload a new photo"]:
+            self.assertIn(s, html)
+        self.assertIn('data-continue disabled>Continue', html)
+        self.assertNotIn('class="tabbar"', html)
+        self.assertNotIn('class="snav"', html)
+
+    def test_step2_validation_and_save(self):
+        r = self.client.post("/onboarding/year-major", {"class_year": "2029", "major": "Economics", "second_major": "Economics"})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("Pick a different subject than your major.", self.text(r))
+        r = self.client.post("/onboarding/year-major", {"class_year": "2029", "major": "Computer Science", "minor": "Economics"})
+        self.assertRedirects(r, "/onboarding/interests", fetch_redirect_response=False)
+        self.me.refresh_from_db()
+        self.assertEqual((self.me.class_year, self.me.major, self.me.minor), ("2029", "Computer Science", "Economics"))
+
+    def test_step2_back_signs_out_and_keeps_draft(self):
+        r = self.client.post("/onboarding/year-major", {"go": "back", "class_year": "2028", "major": "Biology"})
+        self.assertRedirects(r, "/welcome", fetch_redirect_response=False)
+        self.assertRedirects(self.client.get("/onboarding/year-major"), "/welcome?next=/onboarding/year-major",
+                             fetch_redirect_response=False)
+        self.client.post("/welcome/dev", {"email": "new.student29@bc.edu"})
+        html = self.text(self.client.get("/onboarding/year-major"))
+        self.assertIn('class="chip on" data-value="2028"', html)
+        self.assertIn('<option value="Biology" selected>', html)
+
+    def _complete_step2(self):
+        self.client.post("/onboarding/year-major", {"class_year": "2029", "major": "Computer Science"})
+
+    def test_step3_interests(self):
+        self._complete_step2()
+        html = self.text(self.client.get("/onboarding/interests"))
+        for s in ["Pick a few interests", "Optional. We’ll tune Home, clubs and events to you.", "0 selected",
+                  "Skip for now", "Pick your interests", "Step 3 of 5 · we’ll suggest clubs and people", "Entrepreneurship",
+                  "Data science"]:
+            self.assertIn(s, html)
+        # Back keeps unsaved answers
+        r = self.client.post("/onboarding/interests", {"go": "back", "interests": ["Running"]})
+        self.assertRedirects(r, "/onboarding/year-major", fetch_redirect_response=False)
+        html = self.text(self.client.get("/onboarding/interests"))
+        self.assertIn("1 selected", html)
+        self.assertIn("BC Running Club", html)  # desktop live suggestion
+        # live suggestion endpoint
+        r = self.client.get("/onboarding/interests/suggest?interests=Photography", **AJAX)
+        self.assertIn("Photography Club", r.json()["html"])
+        self.assertEqual(self.client.get("/onboarding/interests/suggest").json()["html"].strip(), "")
+        # Continue saves
+        r = self.client.post("/onboarding/interests", {"interests": ["Running", "Live music"]})
+        self.assertRedirects(r, "/onboarding/clubs", fetch_redirect_response=False)
+        self.me.refresh_from_db()
+        self.assertEqual(self.me.interests, ["Live music", "Running"])
+        # Skip leaves them alone
+        self.client.post("/onboarding/interests", {"go": "skip", "interests": ["Ski"]})
+        self.me.refresh_from_db()
+        self.assertEqual(self.me.interests, ["Live music", "Running"])
+
+    def test_step4_clubs_follow_and_rsvp(self):
+        self._complete_step2()
+        self.client.post("/onboarding/interests", {"interests": ["Running", "Live music"]})
+        html = self.text(self.client.get("/onboarding/clubs"))
+        for s in ["Clubs picked for you", "Based on your major and interests. Follow to fill your feed.", "+ Follow",
+                  "Skip, I’ll follow later from Clubs and Events", "Step 4 of 5", "Acoustic Night", "Tonight 7pm"]:
+            self.assertIn(s, html)
+        self.assertEqual(html.count('class="card"><div class="art') + html.count('<div class="card">\n    <div class="art'), 6)
+        r = self.client.post("/clubs/c_run/follow", {"style": "onboard", "uid": "m"}, **AJAX)
+        self.assertIn("Following", r.json()["replace"]["#follow-m-c_run-onboard"])
+        self.assertTrue(Membership.objects.filter(user=self.me, club_id="c_run").exists())
+        r = self.client.post("/events/e_acoustic/rsvp", {"style": "onboard", "uid": "m"}, **AJAX)
+        self.assertTrue(r.json()["ok"])
+        self.assertIn("Going", self.text(self.client.get("/onboarding/clubs")))
+
+    def test_step5_people_connect_and_done(self):
+        self._complete_step2()
+        r = self.client.get("/onboarding/people")
+        html = self.text(r)
+        for s in ["You’re in, Casey.", "People at BC who match you.", "By year", "By interest", "By club",
+                  "Go to Home", "Skip, I’ll connect with people later", "+ Connect", "Step 5 of 5"]:
+            self.assertIn(s, html)
+        self.assertIn("’29", html)
+        first = r.context["rows"][0][0].user
+        self.client.post(f"/people/{first.pk}/connect", **AJAX)
+        self.assertTrue(Connection.objects.filter(from_user=self.me, to_user=first).exists())
+        html = self.text(self.client.get("/onboarding/people"))
+        self.assertIn(f'action="/people/{first.pk}/cancel"', html)
+        self.assertIn(">Pending<", html)
+        self.assertEqual(self.client.get("/onboarding/people?by=club").status_code, 200)
+        r = self.client.post("/onboarding/done")
+        self.assertRedirects(r, "/", fetch_redirect_response=False)
+        self.me.refresh_from_db()
+        self.assertTrue(self.me.onboarding_complete)
+        self.assertRedirects(self.client.get("/onboarding/people"), "/", fetch_redirect_response=False)
+
+    @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+    def test_onboarding_photo(self):
+        f = SimpleUploadedFile("me.png", PNG, content_type="image/png")
+        r = self.client.post("/onboarding/photo", {"action": "upload", "photo": f}, **AJAX)
+        self.assertTrue(r.json()["ok"])
+        self.assertIn("Using your photo", r.json()["replace"]['[data-photo-row="m"]'])

@@ -1,0 +1,27 @@
+{% comment %}About teaser (spec §4.4): bio clamped to 2 lines + View more → kv rows, officers, Club files.{% endcomment %}
+<details class="about-teaser">
+  <summary><p class="bio">{{ club.bio }}</p><span class="btn ghost sm"><span class="o">View more</span><span class="c">View less</span></span></summary>
+  <div class="more">
+    <div class="kv">
+      <span>{% icon club.icon %}Category</span><b>{{ club.category }}</b>
+      <span>{% icon "users" %}Privacy</span><b>{{ club.privacy_label }}</b>
+      {% if club.location %}<span>{% icon "pin" %}Location</span><b>{{ club.location }}</b>{% endif %}
+      {% if club.meets %}<span>{% icon "cal" %}Meets</span><b>{{ club.meets }}</b>{% endif %}
+      {% if club.contact %}<span>{% icon "mail" %}Contact</span><b>{{ club.contact }}</b>{% endif %}
+      <span>{% icon "ticket" %}Dues</span><b>{{ club.dues }}</b>
+    </div>
+    <div class="h3">Officers · {{ officer_rows|length }}</div>
+    {% for o in officer_rows %}
+      <div class="item">
+        <a href="/u/{{ o.m.user.pk }}" style="display:contents">{% avatar o.m.user %}</a>
+        <div class="grow"><b><a href="/u/{{ o.m.user.pk }}">{{ o.m.user.name_year }}</a></b><span class="xs muted">{{ o.m.title|default:"Officer" }}</span></div>
+        {% if o.rel == "connected" %}
+          <form method="post" action="/people/{{ o.m.user.pk }}/dm" data-ajax style="display:contents">{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t open the chat. Try again."><button class="iconbtn" aria-label="Message {{ o.m.user.first }}">{% icon "chat" %}</button></form>
+        {% elif o.rel != "self" %}
+          <a class="iconbtn" href="/u/{{ o.m.user.pk }}" aria-label="Message {{ o.m.user.first }}">{% icon "chat" %}</a>
+        {% endif %}
+      </div>
+    {% endfor %}
+    <a class="link sm" href="/clubs/{{ club.pk }}/files" style="min-height:44px;display:inline-flex;align-items:center">Club files</a>
+  </div>
+</details>

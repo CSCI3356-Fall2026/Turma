@@ -1,0 +1,11 @@
+<div class="card pad stack"><div class="h2">Safety tips</div>{% include "components/safety_list.html" %}</div>
+<a class="item card pad" href="/settings/blocked">{% avatar icon="x" color="c4" %}<div class="grow"><b>Blocked people</b><span class="xs muted">See and unblock people you’ve blocked</span></div>{% icon "arrow" %}</a>
+<div class="card pad">
+  <form method="post" action="/report" class="stack" style="gap:12px" data-ajax data-reset>
+    {% csrf_token %}<input type="hidden" name="target_type" value="problem"><input type="hidden" name="target_id" value=""><input type="hidden" name="reason" value="Something else">
+    <input type="hidden" name="_err" value="Couldn’t send your report. Try again.">
+    <div class="h2">Report a problem</div>
+    <label class="f">What happened?<textarea name="details" required maxlength="2000" placeholder="Tell us what went wrong"></textarea></label>
+    <button class="btn" style="align-self:flex-start">Send report</button>
+  </form>
+</div>

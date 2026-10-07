@@ -1,0 +1,21 @@
+{% comment %}
+Generic confirm overlay. Pair with <form data-confirm="{{ id }}"> — the [data-confirm-go] button submits that form.
+  id     overlay id ("m-cancel-rsvp")     kind  'sheet' (mobile) | 'modal' (desktop)
+  title  "Cancel your RSVP?"              text  optional body
+  keep   "Keep"                           go    "Cancel RSVP"        danger  True → .btn.danger
+{% endcomment %}
+{% if kind == "modal" %}
+<div class="modal-scrim" id="{{ id }}" hidden>
+  <div class="modal" aria-labelledby="{{ id }}-t">
+    <div class="h2" id="{{ id }}-t">{{ title }}</div>
+    {% if text %}<p class="sm muted" style="margin:0">{{ text }}</p>{% endif %}
+    <div class="row"><button type="button" class="btn ghost sp" data-close data-keep-editing>{{ keep|default:"Cancel" }}</button><button type="button" class="btn {% if danger %}danger{% endif %} sp" data-confirm-go data-discard-go>{{ go }}</button></div>
+  </div>
+</div>
+{% else %}
+<div class="sheet" id="{{ id }}" hidden aria-labelledby="{{ id }}-t">
+  <div class="h2" id="{{ id }}-t">{{ title }}</div>
+  {% if text %}<p class="sm muted" style="margin:0">{{ text }}</p>{% endif %}
+  <div class="row"><button type="button" class="btn ghost sp" data-close data-keep-editing>{{ keep|default:"Cancel" }}</button><button type="button" class="btn {% if danger %}danger{% endif %} sp" data-confirm-go data-discard-go>{{ go }}</button></div>
+</div>
+{% endif %}

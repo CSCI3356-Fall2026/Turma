@@ -1,0 +1,10 @@
+{# "Find people at BC" results (shown in place of the panels): person rows with the right action per relationship. #}
+{% if failed %}
+  {% include "messaging/_error.html" with what="people" %}
+{% else %}
+  {% for r in results %}
+    {% include "components/person_row.html" with u=r.u rel=r.rel reason=r.reason card=True %}
+  {% empty %}
+    <div class="sm muted">No one at BC matches “{{ q }}”.</div>
+  {% endfor %}
+{% endif %}

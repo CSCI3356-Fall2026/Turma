@@ -1,0 +1,8 @@
+{# Desktop step 3 live suggestion row: the top club match for the chosen interests. #}
+{% if suggestion %}
+<div class="card pad row">
+  {% avatar suggestion.club %}
+  <div class="sp"><b>{{ suggestion.club.name }}</b><div class="xs muted">Suggested · {{ suggestion.members|compact_count }} members</div></div>
+  {% include "components/follow_button.html" with club=suggestion.club member=suggestion.member requested=suggestion.requested style="sm" uid="ob" %}
+</div>
+{% endif %}

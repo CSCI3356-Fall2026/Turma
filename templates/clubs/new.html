@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Create a club or group{% endblock %}
+{% block tabbar_state %}off{% endblock %}
+{% block m_class %}no-nav{% endblock %}
+{% block tabbar %}{% endblock %}
+
+{% block m_header %}
+<div class="mhdr"><a class="iconbtn plain" href="/clubs" data-discard="m-discard" data-form="m-club-form" aria-label="Close">{% icon "x" %}</a><div class="ttl sp" style="font-size:17px">Create a club or group</div></div>
+{% endblock %}
+
+{% block mobile %}
+<form method="post" action="/clubs/new" id="m-club-form" data-track novalidate style="display:flex;flex-direction:column;gap:12px;flex:1">
+  {% csrf_token %}<input type="hidden" name="src" value="m">
+  {% include "clubs/_create_fields.html" with p="m" %}
+  <div class="sp"></div>
+  <button class="btn block">Submit for review</button>
+</form>
+{% endblock %}
+
+{% block m_overlays %}
+{% include "components/confirm.html" with id="m-discard" kind="sheet" title="Discard this club?" keep="Keep editing" go="Discard" danger=True %}
+{% endblock %}
+
+{% block desktop %}
+{% include "clubs/_rail.html" %}
+<div class="col">
+  <form method="post" action="/clubs/new" class="card pad stack" style="gap:14px" id="d-club-page-form" novalidate>
+    {% csrf_token %}<input type="hidden" name="src" value="d">
+    <div class="h2">Create a club or group</div>
+    {% include "clubs/_create_fields.html" with p="dp" %}
+    <button class="btn block">Submit for review</button>
+  </form>
+</div>
+<div class="rail"></div>
+{% endblock %}
+
+{% block scripts %}
+{% if not errors %}<script>if (window.matchMedia("(min-width: 768px)").matches) window.location.replace("/clubs?create=1");</script>{% endif %}
+{% endblock %}
+
+{% block d_overlays %}{% include "clubs/_create_modal.html" %}{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "onboarding_base.html" %}
+{% block title %}Class year and major{% endblock %}
+{# Step 2 (spec §11.1). Back signs out to /welcome and keeps the draft; Continue saves and goes to step 3. #}
+{% block m_back %}<button class="iconbtn plain" form="m-ob-form" name="go" value="back" formnovalidate aria-label="Back">{% icon "back" %}</button>{% endblock %}
+{% block m_body_style %}padding:20px;gap:16px{% endblock %}
+{% block mobile %}
+<form method="post" action="/onboarding/year-major" id="m-ob-form" class="stack" style="gap:16px;flex:1" data-ym>
+  {% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again.">
+  <div><h1 class="h1" style="margin:0">Class year and major</h1><p class="muted sm">Google gave us your name and photo, but not your year or major, so we need these two. Home stays locked until they’re saved.</p></div>
+  {% include "accounts/_photo_row.html" with p="m" %}
+  {% include "accounts/_year_chips.html" with p="m" %}
+  {% include "accounts/_major_select.html" %}
+  {% include "accounts/_second_minor.html" %}
+  <div class="sp"></div>
+  <button class="btn block" data-continue{% if not values.class_year or not values.major %} disabled{% endif %}>Continue</button>
+</form>
+{% endblock %}
+{% block m_overlays %}{% include "accounts/_photo_overlay.html" with p="m" photo_action="/onboarding/photo" %}{% endblock %}
+
+{% block desktop %}
+<h1 class="h1" style="font-size:30px;margin:8px 0 0">Class year and major</h1>
+<p class="muted">Step 2 of 5 · Google gave us your name and photo, but not your year or major, so we need these two. Home stays locked until they’re saved.</p>
+<form method="post" action="/onboarding/year-major" id="d-ob-form" class="stack" style="gap:16px" data-ym>
+  {% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again.">
+  {% include "accounts/_photo_row.html" with p="d" %}
+  {% include "accounts/_year_chips.html" with p="d" %}
+  {% include "accounts/_major_select.html" %}
+  {% include "accounts/_second_minor.html" %}
+  <div class="row" style="margin-top:12px"><button class="btn ghost" name="go" value="back" formnovalidate>Back</button><button class="btn sp" data-continue{% if not values.class_year or not values.major %} disabled{% endif %}>Continue</button></div>
+</form>
+{% endblock %}
+{% block d_overlays %}{% include "accounts/_photo_overlay.html" with p="d" photo_action="/onboarding/photo" %}{% endblock %}
+{% block scripts %}{% include "accounts/_scripts.html" %}{% endblock %}

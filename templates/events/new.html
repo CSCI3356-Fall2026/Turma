@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block title %}New event{% endblock %}
+{% block tabbar_state %}off{% endblock %}
+{% block m_class %}no-nav{% endblock %}
+{% block tabbar %}{% endblock %}
+
+{% block m_header %}
+<div class="mhdr"><a class="iconbtn plain" href="/events" data-discard="m-discard" data-form="m-new-form" aria-label="Close">{% icon "x" %}</a><div class="ttl sp" style="font-size:17px">New event</div></div>
+{% endblock %}
+
+{% block mobile %}
+<form method="post" action="/events/new" enctype="multipart/form-data" id="m-new-form" data-track data-new-event novalidate style="display:contents">
+  {% csrf_token %}
+  {% include "events/_new_fields.html" with p="m" %}
+</form>
+{% endblock %}
+
+{% block m_overlays %}
+{% include "components/confirm.html" with id="m-discard" kind="sheet" title="Discard this event?" keep="Keep editing" go="Discard" danger=True %}
+{% endblock %}
+
+{% block d_body_class %}two{% endblock %}
+{% block desktop %}
+<div class="rail">
+  <a class="link" href="/events" data-discard="d-discard" data-form="d-new-form" style="display:flex;align-items:center;gap:6px">{% icon "back" %}Back to overview</a>
+  <div class="card pad" style="background:var(--gold-soft);color:var(--gold-ink)"><p class="sm" style="margin:0">Required: title, date and time, location, description. Price and capacity are optional.</p></div>
+</div>
+<div class="col" style="max-width:520px;width:100%">
+  <div class="h2">New event</div>
+  <form method="post" action="/events/new" enctype="multipart/form-data" id="d-new-form" class="col" data-track data-new-event novalidate>
+    {% csrf_token %}
+    {% include "events/_new_fields.html" with p="d" %}
+  </form>
+</div>
+{% endblock %}
+
+{% block d_overlays %}
+{% include "components/confirm.html" with id="d-discard" kind="modal" title="Discard this event?" keep="Keep editing" go="Discard" danger=True %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* Create event: progress segments, custom When / Other location reveal, submit label, invite count,
+   invite search, and focus on the first invalid field. */
+document.addEventListener("DOMContentLoaded", function () {
+  document.querySelectorAll("form[data-new-event]").forEach(function (f) {
+    var val = function (n) { var el = f.querySelector('[name="' + n + '"]'); return el ? (el.value || "").trim() : ""; };
+    var refresh = function () {
+      var custom = val("when") === "custom", other = val("where") === "other";
+      f.querySelector("[data-custom-when]").hidden = !custom;
+      f.querySelector("[data-other-where]").hidden = !other;
+      var title = val("title");
+      var ok = [title.length > 0 && title.length <= 80,
+                (!custom || !!val("start")) && !!(other ? val("where_other") : val("where")),
+                val("description").length > 0];
+      f.querySelectorAll(".progress i").forEach(function (seg, i) { seg.classList.toggle("on", ok[i]); });
+      var pub = f.querySelector("[data-publish]");
+      if (pub) pub.textContent = val("host") ? "Publish and invite my club" : "Publish event";
+      var n = f.querySelectorAll("input[data-chk-input]").length;
+      var lab = f.querySelector("[data-invite-label]");
+      if (lab) lab.textContent = n ? "Invite people · " + n : "Invite people";
+    };
+    f.addEventListener("input", refresh);
+    f.addEventListener("change", refresh);
+    refresh();
+    var search = f.querySelector("[data-invite-search]");
+    if (search) {
+      search.addEventListener("keydown", function (e) { if (e.key === "Enter") e.preventDefault(); });
+      search.addEventListener("input", function () {
+        var q = search.value.trim().toLowerCase();
+        f.querySelectorAll("[data-search]").forEach(function (row) { row.hidden = q && row.dataset.search.indexOf(q) < 0; });
+      });
+    }
+    var bad = f.querySelector("[aria-invalid=true]");
+    if (bad && f.closest(".m-shell, .d-shell").offsetParent !== null) bad.focus();
+  });
+});
+</script>
+{% endblock %}

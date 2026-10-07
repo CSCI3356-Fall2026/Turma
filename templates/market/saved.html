@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Saved{% endblock %}
+{% block head %}{% include "market/_style.html" %}{% endblock %}
+
+{% block m_header %}
+<div class="mhdr"><a class="iconbtn plain" href="/market" aria-label="Back to Marketplace">{% icon "back" %}</a><div class="ttl sp" style="font-size:18px">Saved</div></div>
+{% endblock %}
+{% block mobile %}
+{% if failed %}
+  {% include "market/_error.html" %}
+{% else %}
+  <div class="xs muted" data-saved-count data-one="{n} saved listing" data-many="{n} saved listings">{{ n }} saved listing{{ n|pluralize }}</div>
+  <div class="tiles" data-saved-grid>{% include "market/_tiles.html" with rows=rows variant="" unsave_toast="Removed from Saved" %}</div>
+  <div class="card pad" style="text-align:center;margin-top:8px" data-saved-empty{% if rows %} hidden{% endif %}><p class="sm muted" style="margin:0">No saves yet? Tap the heart on any listing to keep it here.</p></div>
+{% endif %}
+{% endblock %}
+
+{% block d_body_class %}two{% endblock %}
+{% block desktop %}
+<div class="rail">{% include "market/_back.html" %}</div>
+<div class="col">
+  {% if failed %}
+    <div class="h2">Saved</div>
+    {% include "market/_error.html" %}
+  {% else %}
+    <div class="h2" data-saved-count data-one="Saved · {n}" data-many="Saved · {n}">Saved · {{ n }}</div>
+    <div class="tiles d4" data-saved-grid>{% include "market/_tiles.html" with rows=rows variant="spot" unsave_toast="Removed from Saved" %}</div>
+    <p class="sm muted" data-saved-hint{% if not rows %} hidden{% endif %}>Unsave a listing from its detail page or by tapping the heart again.</p>
+    <p class="sm muted" data-saved-empty{% if rows %} hidden{% endif %}>No saves yet. Tap the heart on any listing to keep it here.</p>
+  {% endif %}
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* Saved: unsaving a heart removes its tile and updates the counts (toast "Removed from Saved" comes from the action). */
+document.addEventListener("turma:done", function (e) {
+  var d = e.detail || {};
+  if (d.saved !== false || !e.target.closest("[data-saved-grid]")) return;
+  var tile = e.target.closest(".tile"), href = tile && tile.dataset.href;
+  document.querySelectorAll("[data-saved-grid] .tile").forEach(function (t) { if (t.dataset.href === href) t.remove(); });
+  var n = document.querySelectorAll(".m-shell [data-saved-grid] .tile").length;
+  document.querySelectorAll("[data-saved-count]").forEach(function (el) {
+    el.textContent = (n === 1 ? el.dataset.one : el.dataset.many).replace("{n}", n);
+  });
+  document.querySelectorAll("[data-saved-empty]").forEach(function (el) { el.hidden = n > 0; });
+  document.querySelectorAll("[data-saved-hint]").forEach(function (el) { el.hidden = n === 0; });
+});
+</script>
+{% endblock %}

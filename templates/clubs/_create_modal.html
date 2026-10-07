@@ -1,0 +1,9 @@
+{# Desktop Create a club or group modal (spec §11.6 [D]). Opens on load for /clubs?create=1 or after a validation error. #}
+<div class="modal-scrim" id="d-create-club" hidden{% if create_open %} data-open-on-load{% endif %}>
+  <form method="post" action="/clubs/new" class="modal" id="d-club-form" aria-labelledby="d-create-club-t" data-track novalidate>
+    {% csrf_token %}<input type="hidden" name="src" value="d">
+    <div class="between row"><div class="h2" id="d-create-club-t">Create a club or group</div><button type="button" class="iconbtn plain" data-close aria-label="Close">{% icon "x" %}</button></div>
+    {% include "clubs/_create_fields.html" with p="d" %}
+    <button class="btn block">Submit for review</button>
+  </form>
+</div>

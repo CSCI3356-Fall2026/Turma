@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Officer dashboard{% endblock %}
+
+{% block m_header %}
+<div class="mhdr"><a class="iconbtn plain" href="/clubs/{{ club.pk }}" data-back aria-label="Back">{% icon "back" %}</a><div class="ttl sp" style="font-size:17px">Officer dashboard</div></div>
+{% endblock %}
+
+{% block mobile %}{% include "clubs/_dashboard.html" with p="m" %}{% endblock %}
+{% block m_overlays %}{% include "clubs/_rsvps.html" with p="m" %}{% endblock %}
+
+{% block desktop %}
+{% include "clubs/_rail.html" %}
+<div class="col" style="max-width:640px">
+  <div class="h2">Officer dashboard</div>
+  {% include "clubs/_dashboard.html" with p="d" %}
+</div>
+<div class="rail">
+  <div class="card pad stack">
+    <div class="h2">Invite link</div>
+    <div class="xs muted" style="overflow-wrap:anywhere">{{ invite_link }}</div>
+    <button type="button" class="btn sm ghost" style="align-self:flex-start" data-copy="{{ invite_link }}" data-copy-toast="Invite link copied">Copy invite link</button>
+  </div>
+</div>
+{% endblock %}
+
+{% block d_overlays %}
+{% include "clubs/_create_modal.html" %}
+{% include "clubs/_rsvps.html" with p="d" %}
+{% endblock %}
+
+{% block scripts %}
+<script>
+/* "Send announcement" stays disabled while the update is empty (or when this week's announcement is used). */
+document.addEventListener("input", function (e) {
+  var f = e.target.closest && e.target.closest("form[data-announce]");
+  if (!f) return;
+  var input = f.querySelector("input[name=text]"), btn = f.querySelector("button");
+  if (input && btn && !input.disabled) btn.disabled = !input.value.trim();
+});
+document.addEventListener("DOMContentLoaded", function () {
+  document.querySelectorAll("form[data-announce]").forEach(function (f) {
+    var input = f.querySelector("input[name=text]"), btn = f.querySelector("button");
+    if (input && btn) btn.disabled = input.disabled || !input.value.trim();
+  });
+});
+</script>
+{% endblock %}

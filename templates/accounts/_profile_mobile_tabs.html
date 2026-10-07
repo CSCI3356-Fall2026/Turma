@@ -1,0 +1,77 @@
+{# [M] Your profile tabs: RSVPs · Clubs · Listings · Following (spec §11.9). ?tab= picks the open one. #}
+<div class="tabs" role="tablist" aria-label="Your profile" data-tabs data-param="tab">
+  <button type="button" role="tab" data-tab="m-p-rsvps" data-tab-value="rsvps" class="{% if tab == 'rsvps' %}on{% endif %}" aria-selected="{% if tab == 'rsvps' %}true{% else %}false{% endif %}">RSVPs · {{ rsvps|length }}</button>
+  <button type="button" role="tab" data-tab="m-p-clubs" data-tab-value="clubs" class="{% if tab == 'clubs' %}on{% endif %}" aria-selected="{% if tab == 'clubs' %}true{% else %}false{% endif %}">Clubs · {{ memberships|length }}</button>
+  <button type="button" role="tab" data-tab="m-p-listings" data-tab-value="listings" class="{% if tab == 'listings' %}on{% endif %}" aria-selected="{% if tab == 'listings' %}true{% else %}false{% endif %}">Listings · {{ active_count }}</button>
+  <button type="button" role="tab" data-tab="m-p-following" data-tab-value="following" class="{% if tab == 'following' %}on{% endif %}" aria-selected="{% if tab == 'following' %}true{% else %}false{% endif %}">Following</button>
+</div>
+<div style="padding:12px">
+  <div id="m-p-rsvps" role="tabpanel" class="stack"{% if tab != 'rsvps' %} hidden{% endif %}>
+    {% if fail_mode %}{% include "accounts/_err.html" with what="events" %}{% else %}
+    {% for ev in rsvps %}
+      <a class="card pad item" href="/events/{{ ev.pk }}">{% include "components/date_tile.html" with dt=ev.start %}<div class="grow"><b>{{ ev.title }}</b><span class="xs muted">{{ ev.start|time_text }} · {{ ev.place }}</span></div><span class="badge ok">Going</span></a>
+    {% empty %}
+      <div class="card pad sm">No RSVPs yet. <a class="link" href="/events">See what’s on tonight</a></div>
+    {% endfor %}
+    {% if rsvps %}<a class="btn ghost block" href="/calendar.ics?only=going" download data-toast="Calendar file downloaded">{% icon "cal" %}Add all to Google or Apple Calendar</a>{% endif %}
+    <a class="link sm" href="/calendar" style="text-align:center">Open full calendar</a>
+    {% endif %}
+  </div>
+  <div id="m-p-clubs" role="tabpanel" class="stack"{% if tab != 'clubs' %} hidden{% endif %}>
+    {% if fail_mode %}{% include "accounts/_err.html" with what="clubs" %}{% else %}
+    {% for m in memberships %}
+      <div class="item card pad">
+        <a href="/clubs/{{ m.club.pk }}" style="display:contents" aria-label="{{ m.club.name }}">{% avatar m.club extra="sq" %}</a>
+        <div class="grow"><a href="/clubs/{{ m.club.pk }}"><b>{{ m.club.name }}</b></a><div class="xs muted">{% if m.is_officer %}Officer{% else %}Member{% endif %} · {{ m.club.member_count|plural_of:"member" }}</div></div>
+        {% if m.club.status == "pending" %}<span class="badge gold">Pending review</span>
+        {% else %}<form method="post" action="/clubs/{{ m.club.pk }}/leave" data-ajax data-confirm="m-leave" data-confirm-name="{{ m.club.name }}">{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again."><button class="btn sm ghost">Leave</button></form>{% endif %}
+      </div>
+    {% empty %}
+      <div class="card pad sm">You’re not in any clubs yet. <a class="link" href="/clubs">Browse clubs</a></div>
+    {% endfor %}
+    <a class="btn ghost block" href="/clubs/new">{% icon "plus" %}Start another club or group</a>
+    {% endif %}
+  </div>
+  <div id="m-p-listings" role="tabpanel" class="stack"{% if tab != 'listings' %} hidden{% endif %}>
+    {% if fail_mode %}{% include "accounts/_err.html" with what="listings" %}{% else %}
+    {% for l in listings %}
+      <div class="item card pad"{% if l.is_sold %} style="opacity:.6"{% endif %}>
+        <div class="art {{ l.gradient }}" style="width:56px;height:56px;border-radius:10px;flex:none" aria-hidden="true">{% with ph=l.photos.first %}{% if ph %}<img class="photo" src="{{ ph.image.url }}" alt="">{% endif %}{% endwith %}{% icon l.icon %}</div>
+        <div class="grow"><a href="/market/{{ l.pk }}"><b>{{ l.title }} · {{ l.price_label }}</b></a><div class="xs muted">{% if l.is_sold %}Sold{% else %}{% with n=l.inquiries %}Active · {{ n }} inquir{{ n|pluralize:"y,ies" }}{% endwith %}{% endif %}</div></div>
+        {% if l.is_sold %}<span class="badge">Sold</span>
+        {% elif has_mark_sold %}<button type="button" class="btn sm sec" data-open="m-sold-{{ l.pk }}" aria-haspopup="dialog">Mark sold</button>
+        {% else %}<a class="btn sm sec" href="/market/{{ l.pk }}">Mark sold</a>{% endif %}
+      </div>
+    {% empty %}
+      <div class="card pad sm muted">You haven’t listed anything yet.</div>
+    {% endfor %}
+    <a class="btn ghost block" href="/market/new">{% icon "plus" %}Post a listing</a>
+    {% endif %}
+  </div>
+  <div id="m-p-following" role="tabpanel" class="stack"{% if tab != 'following' %} hidden{% endif %}>
+    {% if fail_mode %}{% include "accounts/_err.html" with what="connections" %}{% else %}
+    <div class="h3">People · {{ people|length }}</div>
+    {% for u in people %}
+      <div class="item card pad">
+        <a href="/u/{{ u.pk }}" style="display:contents" aria-label="{{ u.name }}">{% avatar u %}</a>
+        <div class="grow"><a href="/u/{{ u.pk }}"><b>{{ u.name_year }}</b></a><div class="xs muted">Connected</div></div>
+        <form method="post" action="/people/{{ u.pk }}/dm" data-ajax>{% csrf_token %}<button class="iconbtn" aria-label="Message">{% icon "chat" %}</button></form>
+        <form method="post" action="/people/{{ u.pk }}/remove" data-ajax data-reload data-confirm="m-remove" data-confirm-name="{{ u.name }}">{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again."><button class="btn sm ghost">Remove</button></form>
+      </div>
+    {% empty %}
+      <div class="card pad sm">No connections yet. <a class="link" href="/connections">Find people at BC</a></div>
+    {% endfor %}
+    <div class="h3" style="margin-top:10px">Clubs &amp; groups · {{ memberships|length }}</div>
+    {% for m in memberships %}
+      <div class="item card pad">
+        <a href="/clubs/{{ m.club.pk }}" style="display:contents" aria-label="{{ m.club.name }}">{% avatar m.club extra="sq" %}</a>
+        <div class="grow"><a href="/clubs/{{ m.club.pk }}"><b>{{ m.club.name }}</b></a><div class="xs muted">{{ m.club.privacy_label }}</div></div>
+        {% if m.club.status == "pending" %}<span class="badge gold">Pending review</span>
+        {% else %}<form method="post" action="/clubs/{{ m.club.pk }}/leave" data-ajax data-confirm="m-leave" data-confirm-name="{{ m.club.name }}">{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again."><button class="btn sm ghost">Unfollow</button></form>{% endif %}
+      </div>
+    {% empty %}
+      <div class="card pad sm">You’re not following any clubs yet. <a class="link" href="/clubs">Browse clubs</a></div>
+    {% endfor %}
+    {% endif %}
+  </div>
+</div>

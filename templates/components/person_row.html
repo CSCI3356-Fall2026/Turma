@@ -1,0 +1,20 @@
+{% comment %}
+Person row with the right connection action for the relationship (spec §11.8).
+  u       User        rel  'connected' | 'sent' | 'received' | 'none' | 'self'
+  reason  .xs.muted line ("Economics · 2 mutual friends")
+  card    True → `.item.card.pad`, else `.item`
+Actions post to /people/<id>/… with fetch and reload the page so every list, count and badge updates.
+{% endcomment %}
+<div class="item{% if card %} card pad{% endif %}">
+  <a href="/u/{{ u.pk }}" style="display:contents">{% avatar u %}</a>
+  <div class="grow"><a href="/u/{{ u.pk }}"><b>{{ u.name_year }} {% vt %}</b></a><div class="xs muted">{{ reason }}</div></div>
+  {% if rel == "connected" %}
+    <form method="post" action="/people/{{ u.pk }}/dm" data-ajax>{% csrf_token %}<button class="btn sm sec">Message</button></form>
+  {% elif rel == "sent" %}
+    <form method="post" action="/people/{{ u.pk }}/cancel" data-ajax data-reload>{% csrf_token %}<button class="btn sm ghost">Pending</button></form>
+  {% elif rel == "received" %}
+    <form method="post" action="/people/{{ u.pk }}/accept" data-ajax data-reload>{% csrf_token %}<button class="btn sm">Accept</button></form>
+  {% elif rel == "none" %}
+    <form method="post" action="/people/{{ u.pk }}/connect" data-ajax data-reload>{% csrf_token %}<button class="btn sm sec">{% icon "plus" %}Connect</button></form>
+  {% endif %}
+</div>

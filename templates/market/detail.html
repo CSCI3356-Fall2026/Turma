@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}{{ item.title }}{% endblock %}
+{% block head %}{% include "market/_style.html" %}{% endblock %}
+
+{% block m_body_attrs %}style="padding:0 0 calc(66px + env(safe-area-inset-bottom));gap:0"{% endblock %}
+{% block mobile %}
+<div class="art {{ item.gradient }} mkt-hero" style="aspect-ratio:1;flex:none">
+  {% if photos %}
+  <div class="gallery" data-gallery style="position:absolute;inset:0;z-index:1">
+    {% for ph in photos %}<img src="{{ ph.image.url }}" alt="{{ item.title }}{% if photos|length > 1 %}, photo {{ forloop.counter }}{% endif %}" style="width:100%;height:100%;object-fit:cover">{% endfor %}
+  </div>
+  {% else %}{% icon item.icon %}{% endif %}
+  <div class="row" style="position:absolute;top:12px;left:12px;right:12px;justify-content:space-between;z-index:2">
+    <a class="iconbtn" href="/market" data-back style="background:rgba(255,255,255,.9)" aria-label="Back">{% icon "back" %}</a>
+    <span class="row">
+      <button type="button" class="iconbtn" style="background:rgba(255,255,255,.9)" data-share data-title="{{ item.title }}" data-url="/market/{{ item.pk }}" aria-label="Share listing">{% icon "share" %}</button>
+      {% if not own %}
+      <form method="post" action="/market/{{ item.pk }}/save" data-ajax="save" style="display:contents">{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again.">
+        <button type="submit" class="iconbtn save{% if saved %} on{% endif %}" style="background:rgba(255,255,255,.9);position:static" aria-label="Save listing" aria-pressed="{% if saved %}true{% else %}false{% endif %}">{% icon "heart" %}</button>
+      </form>
+      {% endif %}
+    </span>
+  </div>
+  {% if total > 1 %}<span class="glass" style="position:absolute;bottom:12px;right:12px;z-index:2" data-gallery-count>1 / {{ total }}</span>{% endif %}
+</div>
+<div class="stack" style="padding:16px;gap:12px">
+  <div>
+    <div class="h1">{{ item.price_label }}{% if item.price_suffix %} <span class="sm muted" style="font-weight:500">{{ item.price_suffix }}</span>{% endif %}</div>
+    <div style="font-size:17px">{{ item.title }}</div>
+    <div class="xs muted">Listed {{ item.created_at|rel_long }} ago in {{ item.area|area_campus }}</div>
+  </div>
+  {% if item.is_sold %}<span class="badge" style="align-self:flex-start">Sold</span>{% else %}<span class="badge ok" style="align-self:flex-start">Available</span>{% endif %}
+  <div class="item card pad">
+    {% avatar item.seller %}
+    <div class="grow"><b>{{ item.seller.name_year }} {% vt %}</b><span class="xs muted">{{ seller_line }}{% if item.seller.rating is not None %} <span style="display:inline-block;width:12px;height:12px;vertical-align:-2px;font-size:12px">{% icon "star" %}</span>{% endif %}</span></div>
+    <a class="btn sm sec" href="/u/{{ item.seller.pk }}?from=market">Profile</a>
+  </div>
+  <div class="sm" style="white-space:pre-line">{{ item.description }}</div>
+  <div class="safe">{% icon "shield" %}<div>Meet at <b>{{ item.meetup_spot }}</b>, a well-lit campus spot. Your number stays private in chat.</div></div>
+  <a class="mapbox" style="height:110px" href="{{ maps_url }}" target="_blank" rel="noopener" aria-label="Open {{ item.meetup_spot }} in Google Maps"><span style="position:absolute;left:46%;top:30%">{% icon "pin" %}</span></a>
+  <div class="xs muted row between">
+    <button type="button" class="link" style="color:var(--muted)" data-report="listing:{{ item.pk }}" data-report-title="Report listing">Report listing</button>
+    <button type="button" class="link" style="color:var(--muted)" data-safety>Safety tips</button>
+  </div>
+</div>
+<div class="cta" style="margin:auto 0 0;flex-direction:column;align-items:stretch">
+  {% if cta == "connected" %}
+  <form method="post" action="/market/{{ item.pk }}/message" data-ajax>{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t open the chat. Try again."><button type="submit" class="btn block">{% icon "chat" %}Message seller</button></form>
+  {% elif cta == "none" %}
+  <div class="stack">
+    <form method="post" action="/market/{{ item.pk }}/connect" data-ajax>{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t send the request. Try again."><button type="submit" class="btn block">{% icon "users" %}Connect to message</button></form>
+    <div class="xs muted row">{% icon "lock" %}<span>Messaging opens once {{ item.seller.first }} accepts. Your question about the {{ item.title|lower }} goes with the request.</span></div>
+  </div>
+  {% elif cta == "pending" %}
+  <button type="button" class="btn ghost block" disabled>Request sent</button>
+  {% elif cta == "own" %}
+  <button type="button" class="btn gold block" data-open="m-sold-{{ item.pk }}" aria-haspopup="dialog" aria-expanded="false">{% icon "check" %}Mark as sold</button>
+  <a class="btn ghost block" href="/market/{{ item.pk }}/edit">Edit listing</a>
+  {% else %}
+  <button type="button" class="btn ghost block" disabled>Sold</button>
+  {% endif %}
+</div>
+{% endblock %}
+{% block m_overlays %}{% if cta == "own" %}{% include "components/mark_sold.html" with item=item p="m" %}{% endif %}{% endblock %}
+
+{% block d_body_class %}two{% endblock %}
+{% block desktop %}
+<div class="rail">
+  {% include "market/_back.html" %}
+  <div class="card">
+    <div class="art {{ item.gradient }}" style="height:220px">
+      {% if photos %}
+      <div class="gallery" data-gallery style="position:absolute;inset:0;z-index:1">
+        {% for ph in photos %}<img src="{{ ph.image.url }}" alt="{{ item.title }}{% if photos|length > 1 %}, photo {{ forloop.counter }}{% endif %}" style="width:100%;height:100%;object-fit:cover">{% endfor %}
+      </div>
+      {% if photos|length > 1 %}
+      <div class="row" style="position:absolute;left:8px;right:8px;top:50%;transform:translateY(-50%);justify-content:space-between;z-index:2">
+        <button type="button" class="iconbtn" style="background:rgba(255,255,255,.9)" data-gallery-step="-1" aria-label="Previous photo">{% icon "back" %}</button>
+        <button type="button" class="iconbtn" style="background:rgba(255,255,255,.9)" data-gallery-step="1" aria-label="Next photo">{% icon "arrow" %}</button>
+      </div>
+      <span class="glass" style="position:absolute;bottom:12px;right:12px;z-index:2" data-gallery-count>1 / {{ total }}</span>
+      {% endif %}
+      {% else %}{% icon item.icon %}{% endif %}
+    </div>
+  </div>
+  <div class="card pad stack">
+    <div class="h3">Seller</div>
+    <div class="item">{% avatar item.seller %}<div class="grow"><b class="sm">{{ item.seller.name_year }} {% vt %}</b><span class="xs muted">{{ seller_line }}</span></div></div>
+    <a class="btn sm ghost" style="align-self:flex-start" href="/u/{{ item.seller.pk }}?from=market">View profile</a>
+  </div>
+</div>
+<div class="col" style="max-width:640px">
+  <div class="row between">
+    <div class="h1">{{ item.price_label }} · {{ item.title }}</div>
+    {% if item.is_sold %}<span class="badge">Sold</span>{% else %}<span class="badge ok">Available</span>{% endif %}
+  </div>
+  <div class="xs muted">Listed {{ item.created_at|rel_long }} ago in {{ item.area|area_campus }}</div>
+  <p class="sm" style="margin:4px 0;white-space:pre-line">{{ item.description }}</p>
+  <div class="safe">{% icon "shield" %}<div>Meet at <b>{{ item.meetup_spot }}</b>, a well-lit campus spot. Your number stays private in chat.</div></div>
+  <a class="mapbox" style="height:150px" href="{{ maps_url }}" target="_blank" rel="noopener" aria-label="Open {{ item.meetup_spot }} in Google Maps"><span style="position:absolute;left:46%;top:30%">{% icon "pin" %}</span></a>
+  {% include "market/_d_actions.html" with item=item cta=cta saved=saved lock=True %}
+  <div class="xs muted row between">
+    <button type="button" class="link" style="color:var(--muted)" data-report="listing:{{ item.pk }}" data-report-title="Report listing">Report listing</button>
+    <button type="button" class="link" style="color:var(--muted)" data-safety>Safety tips</button>
+  </div>
+</div>
+{% endblock %}
+{% block d_overlays %}{% if cta == "own" %}{% include "components/mark_sold.html" with item=item p="d" %}{% endif %}{% endblock %}
+
+{% block scripts %}
+{% if photos|length > 1 %}
+<script>
+/* Listing gallery: "{i} / {n}" counter on swipe + desktop arrows. */
+document.querySelectorAll("[data-gallery]").forEach(function (g) {
+  var n = g.children.length, box = g.parentNode, count = box.querySelector("[data-gallery-count]");
+  function idx() { return Math.round(g.scrollLeft / (g.clientWidth || 1)); }
+  g.addEventListener("scroll", function () { if (count) count.textContent = (idx() + 1) + " / " + n; }, { passive: true });
+  box.querySelectorAll("[data-gallery-step]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var i = Math.max(0, Math.min(n - 1, idx() + Number(b.dataset.galleryStep)));
+      g.scrollTo({ left: i * g.clientWidth, behavior: "smooth" });
+    });
+  });
+});
+</script>
+{% endif %}
+{% endblock %}

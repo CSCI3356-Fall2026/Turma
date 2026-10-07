@@ -1,0 +1,11 @@
+{# [D] Settings rail (spec §11.10): section links + Sign out. Leaving with unsaved changes asks first. #}
+<div class="rail">
+  <div class="card pad stack">
+    <div class="h2">Settings</div>
+    <a class="side-link{% if section == 'notifications' %} on{% endif %}" href="/settings"{% if section == 'notifications' %} aria-current="page"{% endif %}{% if track_form %} data-discard="d-discard" data-form="d-{{ track_form }}"{% endif %}>{% icon "bell" %}Notifications</a>
+    <a class="side-link{% if section == 'privacy' %} on{% endif %}" href="/settings/privacy"{% if section == 'privacy' %} aria-current="page"{% endif %}{% if track_form %} data-discard="d-discard" data-form="d-{{ track_form }}"{% endif %}>{% icon "lock" %}Privacy</a>
+    <a class="side-link{% if section == 'verification' %} on{% endif %}" href="/settings/verification"{% if section == 'verification' %} aria-current="page"{% endif %}{% if track_form %} data-discard="d-discard" data-form="d-{{ track_form }}"{% endif %}>{% icon "shield" %}Verification</a>
+    <a class="side-link{% if section == 'blocked' %} on{% endif %}" href="/settings/blocked"{% if section == 'blocked' %} aria-current="page"{% endif %}{% if track_form %} data-discard="d-discard" data-form="d-{{ track_form }}"{% endif %}>{% icon "x" %}Blocked</a>
+  </div>
+  <form method="post" action="/signout" data-confirm="d-signout">{% csrf_token %}<button class="btn danger block">Sign out</button></form>
+</div>

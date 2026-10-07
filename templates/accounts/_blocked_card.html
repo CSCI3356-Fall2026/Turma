@@ -1,0 +1,12 @@
+<div class="card pad stack">
+  <div class="h2">Blocked</div>
+  {% if fail_mode %}{% include "accounts/_err.html" with what="blocked people" %}{% else %}
+  {% for u in blocked_people %}
+    <div class="item">{% avatar u %}<div class="grow"><b class="sm">{{ u.name_year }}</b></div>
+      <form method="post" action="/people/{{ u.pk }}/unblock" data-ajax data-reload>{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again."><button class="btn sm ghost">Unblock</button></form>
+    </div>
+  {% empty %}
+    <p class="sm muted" style="margin:0">You haven’t blocked anyone.</p>
+  {% endfor %}
+  {% endif %}
+</div>

@@ -1,0 +1,75 @@
+{# Small page behaviors the turma.js data-attribute API doesn't cover (onboarding, profile, settings). #}
+<script>
+(function () {
+  "use strict";
+  var all = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+  // Year + major forms: Continue needs both; second major and minor must differ (spec §8.2).
+  function checkYM(f) {
+    var val = function (n) { var el = f.elements.namedItem(n); return el && el.value ? el.value : ""; };
+    var major = val("major"), second = val("second_major"), minor = val("minor");
+    var bad = { second_major: !!second && second === major, minor: !!minor && (minor === major || minor === second) };
+    Object.keys(bad).forEach(function (n) {
+      var err = f.querySelector('[data-err-for="' + n + '"]'), el = f.elements.namedItem(n);
+      if (err) err.hidden = !bad[n];
+      if (el && el.setAttribute) { if (bad[n]) el.setAttribute("aria-invalid", "true"); else el.removeAttribute("aria-invalid"); }
+    });
+    var go = f.querySelector("[data-continue]");
+    if (go) go.disabled = !(val("class_year") && major) || bad.second_major || bad.minor;
+  }
+  all("form[data-ym]").forEach(function (f) { f.addEventListener("change", function () { checkYM(f); }); checkYM(f); });
+
+  // Interests: live "{n} selected" counter and the desktop live suggestion row.
+  all("form[data-interests]").forEach(function (f) {
+    var timer = null;
+    f.addEventListener("change", function () {
+      var picked = all('input[name="interests"]', f).map(function (i) { return i.value; });
+      var count = f.querySelector("[data-count]");
+      if (count) count.textContent = picked.length + " selected";
+      var box = f.dataset.suggest && document.getElementById(f.dataset.suggest);
+      if (!box) return;
+      clearTimeout(timer);
+      timer = setTimeout(function () {
+        var q = new URLSearchParams();
+        picked.forEach(function (p) { q.append("interests", p); });
+        fetch("/onboarding/interests/suggest?" + q.toString(), { headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })
+          .then(function (r) { return r.json(); })
+          .then(function (d) { if (d && d.ok !== false) box.innerHTML = d.html || ""; })
+          .catch(function () { /* keep the last suggestion */ });
+      }, 200);
+    });
+  });
+
+  // Privacy pickers: radios live in sheets (form="…"); show the choice on the row, then close the sheet.
+  document.addEventListener("change", function (e) {
+    var r = e.target;
+    if (!r.matches || !r.matches("input[type=radio][data-pick-label]")) return;
+    var label = document.getElementById(r.dataset.pickLabel);
+    if (label) label.textContent = r.dataset.label;
+    setTimeout(function () { if (window.Turma) window.Turma.close(); }, 120);
+  });
+
+  // Off / Instant segmented controls bound to a hidden input (desktop Settings).
+  document.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest(".seg[data-pref] button");
+    if (!b) return;
+    var seg = b.closest(".seg");
+    all("button", seg).forEach(function (x) { var on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-pressed", on ? "true" : "false"); });
+    var input = document.getElementById(seg.dataset.pref);
+    if (input) { input.value = b.dataset.v; input.dispatchEvent(new Event("change", { bubbles: true })); }
+  });
+
+  // Save forms with an inline "Couldn’t save. Retry" banner (spec §11.10).
+  all("form[data-err-banner]").forEach(function (f) {
+    var box = document.getElementById(f.dataset.errBanner);
+    f.addEventListener("turma:error", function () { if (box) box.hidden = false; });
+    f.addEventListener("turma:done", function () { if (box) box.hidden = true; delete f.dataset.initial; });
+  });
+  document.addEventListener("click", function (e) {
+    var r = e.target.closest && e.target.closest("[data-retry]");
+    if (!r) return;
+    var f = document.getElementById(r.dataset.retry);
+    if (f) { if (f.requestSubmit) f.requestSubmit(); else f.submit(); }
+  });
+})();
+</script>
