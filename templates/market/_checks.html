@@ -1,0 +1,3 @@
+{# Filter checkboxes + their hidden inputs (rendered server-side so every group submits on first change). #}
+{% for v in options %}<button type="button" class="chk{% if selected|has:v %} on{% endif %}" role="checkbox" data-name="{{ name }}" data-value="{{ v }}">{{ v }}</button>{% endfor %}
+{% for v in selected %}<input type="hidden" name="{{ name }}" value="{{ v }}" data-chk-input="{{ name }}">{% endfor %}

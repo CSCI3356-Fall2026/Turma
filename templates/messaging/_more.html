@@ -1,0 +1,16 @@
+{% comment %}
+Thread "more" menu (aria-label "Report or block"): View profile / View club, Mark as sold (seller),
+Mute / Unmute (club & group chats), Report, Block (people), Cancel. p = "m" → sheet, "d" → modal.
+{% endcomment %}
+{% if p == "m" %}<div class="sheet" id="m-thread-more" hidden aria-labelledby="m-thread-more-t">{% else %}<div class="modal-scrim" id="d-thread-more" hidden><div class="modal" aria-labelledby="d-thread-more-t">{% endif %}
+  <div class="between row"><div class="h2" id="{{ p }}-thread-more-t">{{ row.title }}</div>{% if p == "d" %}<button type="button" class="iconbtn plain" data-close aria-label="Close">{% icon "x" %}</button>{% endif %}</div>
+  <div class="list card msg-menu">
+    {% if other %}<a class="item" href="/u/{{ other.pk }}">{% icon "user" %}View profile</a>
+    {% elif t.club_id %}<a class="item" href="/clubs/{{ t.club_id }}">{% icon "users" %}View club</a>{% endif %}
+    {% if show_mark_sold %}<button type="button" class="item" data-open="{{ p }}-sold-{{ listing.pk }}">{% icon "check" %}Mark as sold</button>{% endif %}
+    {% if is_group %}<form method="post" action="/messages/{{ t.pk }}/mute">{% csrf_token %}<input type="hidden" name="muted" value="{% if muted %}0{% else %}1{% endif %}"><button class="item">{% icon "bell" %}{% if muted %}Unmute{% else %}Mute{% endif %}</button></form>{% endif %}
+    <button type="button" class="item" data-report="thread:{{ t.pk }}">{% icon "shield" %}Report</button>
+    {% if other %}<button type="button" class="item" data-block="{{ other.pk }}" data-block-name="{{ other.name }}" data-block-next="/messages" style="color:var(--danger)">{% icon "x" %}Block</button>{% endif %}
+  </div>
+  <button type="button" class="btn ghost block" data-close>Cancel</button>
+{% if p == "m" %}</div>{% else %}</div></div>{% endif %}

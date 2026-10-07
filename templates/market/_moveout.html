@@ -1,0 +1,14 @@
+{% comment %}
+Move-out mode switch. Banner (mobile Browse), sheet row (Filters sheet) and rail row (desktop) share one
+state (User.move_out_mode): the switch posts to /market/moveout, which toasts and reloads.
+  kind  banner | sheet | rail
+{% endcomment %}
+<form method="post" action="/market/moveout" data-ajax data-autosubmit
+  {% if kind == "banner" %}class="card pad row" style="background:var(--gold-soft);color:var(--gold-ink);border:0"{% elif kind == "sheet" %}class="row sm" style="align-items:center"{% else %}class="row"{% endif %}>
+  {% csrf_token %}<input type="hidden" name="_err" value="Couldn’t update Move-out mode. Try again.">
+  {% icon "moon" %}
+  {% if kind == "banner" %}<div class="sp"><b class="sm">Move-out mode</b><div class="xs">Bulk listings + free curb alerts</div></div>
+  {% elif kind == "sheet" %}<span class="sp b">Move-out mode</span>
+  {% else %}<span class="sp sm b">Move-out mode</span>{% endif %}
+  <button type="button" class="switch{% if me.move_out_mode %} on{% endif %}" data-name="on" aria-label="Move-out mode"></button>
+</form>

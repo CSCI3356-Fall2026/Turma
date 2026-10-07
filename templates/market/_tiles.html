@@ -1,0 +1,2 @@
+{# Listing tiles for Browse / Saved and the infinite-scroll page endpoint. rows, saved_ids, variant, unsave_toast #}
+{% for x in rows %}{% include "components/tile.html" with item=x saved=saved_ids|has:x.pk variant=variant unsave_toast=unsave_toast %}{% endfor %}

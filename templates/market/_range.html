@@ -1,0 +1,7 @@
+{# Dual-thumb price range ($0–$500, step 5) over the .range look; labels "$0" / "${max}". #}
+<div class="range-dual" data-range>
+  <div class="range"></div>
+  <input type="range" name="min" min="0" max="{{ price_max }}" step="5" value="{{ f.price_min }}" aria-label="Minimum price">
+  <input type="range" name="max" min="0" max="{{ price_max }}" step="5" value="{{ f.price_max }}" aria-label="Maximum price">
+</div>
+<div class="row between xs muted"><span data-range-min>${{ f.price_min }}</span><span data-range-max>${{ f.price_max }}</span></div>

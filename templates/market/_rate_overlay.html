@@ -1,0 +1,21 @@
+{% comment %}
+"How was the sale with {name}?" — five 44px stars + Submit + Skip → POST /market/<id>/rate (to = buyer).
+Rendered generically inside components/mark_sold.html; /market/<id>/sold re-renders it with the buyer (`to`).
+{% endcomment %}
+{% if p == "d" %}
+<div class="modal-scrim" id="d-rate-{{ item.pk }}" hidden>
+  <form method="post" action="/market/{{ item.pk }}/rate" class="modal" aria-labelledby="d-rate-{{ item.pk }}-t" data-ajax data-close-on-success>
+{% else %}
+<div class="sheet" id="m-rate-{{ item.pk }}" hidden aria-labelledby="m-rate-{{ item.pk }}-t">
+  <form method="post" action="/market/{{ item.pk }}/rate" class="stack" style="gap:14px" data-ajax data-close-on-success>
+{% endif %}
+    {% csrf_token %}<input type="hidden" name="to" value="{{ to.pk|default:'' }}"><input type="hidden" name="stars" value="">
+    <input type="hidden" name="_err" value="Couldn’t save your rating. Try again.">
+    <div class="h2" id="{{ p }}-rate-{{ item.pk }}-t">How was the sale with {{ to.name|default:"the buyer" }}?</div>
+    <div class="stars" data-stars data-name="stars" role="group" aria-label="Rating">
+      {% for v in "12345" %}<button type="button" data-v="{{ v }}" aria-label="{{ v }} star{{ v|pluralize }}" aria-pressed="false">{% icon "star" %}</button>{% endfor %}
+    </div>
+    <button type="submit" class="btn block" disabled>Submit</button>
+    <a class="link" href="" style="align-self:center">Skip</a>
+  </form>
+</div>
