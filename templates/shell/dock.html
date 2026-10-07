@@ -1,0 +1,15 @@
+{# Desktop message dock (spec §5.5): every page except /messages and /connections. #}
+<div class="dock" data-fscope>
+  <div class="dock-panel" hidden id="dock-panel">
+    <div class="dh"><b class="sp h2">Messages</b><button type="button" class="iconbtn plain" data-dock aria-label="Close" aria-controls="dock-panel">{% icon "x" %}</button></div>
+    <div class="seg" role="group" aria-label="Filter messages"><button type="button" class="on" data-f="all">All</button><button type="button" data-f="market">Market</button><button type="button" data-f="club">Clubs</button></div>
+    <div class="list">
+      {% for r in shell.dock_rows %}
+        <a class="item" data-k="{{ r.filter_kind }}" href="{{ r.href }}">{% avatar initials=r.initials color=r.color %}<div class="grow"><b>{{ r.title }}</b><span class="xs muted">{{ r.preview }}</span></div>{% if r.unread %}<span class="unread" aria-label="Unread"></span>{% endif %}</a>
+      {% empty %}
+        <div class="xs muted" style="text-align:center">No conversations yet.</div>
+      {% endfor %}
+    </div>
+  </div>
+  <button type="button" class="dock-pill" data-dock aria-controls="dock-panel" aria-expanded="false">{% icon "chat" %}Messages{% if shell.unread_threads %}<span class="badge gold">{{ shell.unread_threads }}</span>{% endif %}</button>
+</div>
