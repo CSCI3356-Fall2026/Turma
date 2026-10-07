@@ -1,0 +1,16 @@
+{% comment %}Desktop left rail on every clubs route (spec §11.6 [D]). rail = "browse" | "mine" | "officer".{% endcomment %}
+<div class="rail">
+  <div class="card pad stack">
+    <div class="h2">Clubs</div>
+    <a class="side-link{% if rail == 'browse' %} on{% endif %}" href="/clubs"{% if rail == 'browse' %} aria-current="page"{% endif %}>{% icon "users" %}Browse clubs</a>
+    <a class="side-link{% if rail == 'mine' %} on{% endif %}" href="/clubs?tab=mine"{% if rail == 'mine' %} aria-current="page"{% endif %}>{% icon "star" %}My clubs</a>
+    <a class="side-link{% if rail == 'officer' %} on{% endif %}" href="/clubs/officer"{% if rail == 'officer' %} aria-current="page"{% endif %}>{% icon "gear" %}Officer tools</a>
+  </div>
+  <button type="button" class="btn block" data-open="d-create-club" aria-haspopup="dialog" aria-expanded="false">{% icon "plus" %}Create a club or group</button>
+  <div class="card pad stack">
+    <div class="h3">Categories</div>
+    <div class="chips wrap">
+      {% for cat in rail_categories %}<a class="chip{% if cat == category %} on{% endif %}" href="/clubs?{% if rail == 'mine' %}tab=browse&amp;{% endif %}{% if cat != category %}category={{ cat }}{% endif %}" aria-pressed="{% if cat == category %}true{% else %}false{% endif %}">{{ cat }}</a>{% endfor %}
+    </div>
+  </div>
+</div>

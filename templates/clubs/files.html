@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Club files · {{ club.name }}{% endblock %}
+
+{% block m_header %}
+<div class="mhdr"><a class="iconbtn plain" href="/clubs/{{ club.pk }}" data-back aria-label="Back">{% icon "back" %}</a><div class="ttl sp" style="font-size:17px">Club files</div></div>
+{% endblock %}
+
+{% block mobile %}{% include "clubs/_files.html" with p="m" %}{% endblock %}
+
+{% block desktop %}
+{% include "clubs/_rail.html" %}
+<div class="col">
+  <div class="row"><a class="iconbtn plain" href="/clubs/{{ club.pk }}" aria-label="Back to {{ club.name }}">{% icon "back" %}</a><div class="h2 sp">Club files</div></div>
+  {% include "clubs/_files.html" with p="d" %}
+</div>
+<div class="rail"></div>
+{% endblock %}
+
+{% block d_overlays %}{% include "clubs/_create_modal.html" %}{% endblock %}

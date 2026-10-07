@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}{{ club.name }}{% endblock %}
+{% block m_class %}club-page{% endblock %}
+{% block m_body_attrs %}style="padding:0;gap:0"{% endblock %}
+
+{% block mobile %}
+<div class="club-cover {{ club.gradient }} pattern">
+  {% icon club.icon "wm" %}
+  <a class="iconbtn" href="/clubs" data-back aria-label="Back" style="position:absolute;top:12px;left:12px;width:40px;min-width:40px;height:40px;min-height:40px;background:rgba(255,255,255,.9);color:var(--text)">{% icon "back" %}</a>
+  {% avatar club "lg" %}
+  <div><div class="h1">{{ club.name }}{% if club.verified %} {% vt %}{% endif %}</div><div class="xs" style="opacity:.92">{{ club.category }}{% if club.place %} · {{ club.place }}{% endif %}</div></div>
+</div>
+<div class="club-meta">
+  {% if is_pending_club %}<span class="badge gold" style="align-self:flex-start">Pending review</span>{% endif %}
+  <div class="row">{% if preview %}<span class="faces">{% for u in preview %}{% avatar u "s" %}{% endfor %}</span>{% endif %}<span class="sm"><b>{{ st.member_count|plural_of:"member" }}</b>{% if st.friend_count %} · {{ st.friend_count|plural_of:"friend" }}{% endif %}</span></div>
+  {% include "clubs/_about.html" %}
+</div>
+<div class="club-actions">{% include "clubs/_actions.html" with p="m" %}</div>
+{% if locked %}
+  <div style="padding:12px">{% include "clubs/_lock.html" %}</div>
+{% else %}
+  <div class="tabs" data-tabs role="tablist" aria-label="{{ club.name }}">
+    <button type="button" role="tab" class="on" aria-selected="true" data-tab="m-ct-posts">Posts</button>
+    <button type="button" role="tab" aria-selected="false" data-tab="m-ct-events">Events</button>
+  </div>
+  <div id="m-clubtabs" style="padding:12px">{% include "clubs/_panels.html" with p="m" %}</div>
+{% endif %}
+{% endblock %}
+
+{% block desktop %}
+{% include "clubs/_rail.html" %}
+<div class="col club-page">
+  <div class="card">
+    <div class="club-cover {{ club.gradient }} pattern" style="min-height:170px;padding:20px 24px">
+      {% icon club.icon "wm" %}
+      {% avatar club "lg" %}
+      <div><div class="h1">{{ club.name }}{% if club.verified %} {% vt %}{% endif %}</div><div class="xs" style="opacity:.92">{{ club.category }}{% if club.place %} · {{ club.place }}{% endif %}</div></div>
+    </div>
+    <div class="row" style="padding:16px 24px;align-items:flex-start;gap:20px;flex-wrap:wrap">
+      <div class="sp stack" style="gap:12px;min-width:min(100%,240px)">
+        {% if is_pending_club %}<span class="badge gold" style="align-self:flex-start">Pending review</span>{% endif %}
+        <div class="row">{% if preview %}<span class="faces">{% for u in preview %}{% avatar u "s" %}{% endfor %}</span>{% endif %}<span class="sm"><b>{{ st.member_count|plural_of:"member" }}</b>{% if st.friend_count %} · {{ st.friend_count|plural_of:"friend" }}{% endif %}</span></div>
+        {% include "clubs/_about.html" %}
+      </div>
+      <div class="row" style="margin-left:auto">{% include "clubs/_actions.html" with p="d" %}</div>
+    </div>
+    {% if not locked %}
+    <div class="tabs" data-tabs role="tablist" aria-label="{{ club.name }}">
+      <button type="button" role="tab" class="on" aria-selected="true" data-tab="d-ct-posts">Posts</button>
+      <button type="button" role="tab" aria-selected="false" data-tab="d-ct-events">Events · {{ events|length }}</button>
+    </div>
+    {% endif %}
+  </div>
+  {% if locked %}
+    {% include "clubs/_lock.html" %}
+  {% else %}
+    <div id="d-clubtabs">{% include "clubs/_panels.html" with p="d" %}</div>
+  {% endif %}
+</div>
+<div class="rail">
+  {% if st.is_officer %}
+  <div class="card pad stack" style="background:var(--gold-soft);color:var(--gold-ink)">
+    <b>Officer view</b>
+    <div class="xs">Invite link · member list · RSVP export · announcements (1/week).</div>
+    <a class="btn gold sm" href="/events/new?host={{ club.pk }}">Post event in 60s</a>
+  </div>
+  {% endif %}
+  {% if similar %}
+  <div class="card pad stack">
+    <div class="h2">Similar clubs</div>
+    {% for c in similar %}
+      <div class="item">
+        <a href="/clubs/{{ c.pk }}" style="display:contents">{% avatar c %}</a>
+        <div class="grow"><b class="sm"><a href="/clubs/{{ c.pk }}">{{ c.short_name }}</a></b><span class="xs muted">{{ c.member_count|plural_of:"member" }}</span></div>
+        {% include "components/follow_button.html" with club=c member=False requested=False style="sm" uid="d" %}
+      </div>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <div class="card pad stack">
+    <div class="h2">Members</div>
+    {% if st.is_member %}
+      <button type="button" class="item" data-open="d-members" aria-haspopup="dialog" aria-expanded="false" style="flex-direction:column;align-items:flex-start;gap:8px;padding:0" aria-label="See all members">
+        <span class="faces">{% for u in faces %}{% avatar u %}{% endfor %}</span>
+        {% if others %}<span class="sm muted">and {{ others }} others</span>{% endif %}
+      </button>
+    {% else %}
+      <span class="faces">{% for u in faces %}{% avatar u %}{% endfor %}</span>
+      {% if others %}<div class="sm muted">and {{ others }} others</div>{% endif %}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+
+{% block d_overlays %}
+{% include "clubs/_create_modal.html" %}
+{% if st.is_member %}
+<div class="modal-scrim" id="d-members" hidden>
+  <div class="modal" aria-labelledby="d-members-t">
+    <div class="between row"><div class="h2" id="d-members-t">Members · {{ st.member_count }}</div><button type="button" class="iconbtn plain" data-close aria-label="Close">{% icon "x" %}</button></div>
+    <div class="list" style="margin:0 -14px">
+      {% for m in members %}
+        <a class="item" href="{% if m.user.pk == me.pk %}/profile{% else %}/u/{{ m.user.pk }}{% endif %}">{% avatar m.user %}<div class="grow"><b class="sm">{{ m.user.name_year }}</b><span class="xs muted">{% if m.is_officer %}{{ m.title|default:"Officer" }}{% else %}Member{% endif %}</span></div></a>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}
+{% endblock %}

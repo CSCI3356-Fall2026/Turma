@@ -1,0 +1,3 @@
+{# List error state (spec §12): .state.err + Retry. what = "clubs" / "files" #}
+<div class="state err" role="alert">{% icon "x" %}Couldn’t load {{ what }}.</div>
+<a class="btn sec block" href="{{ request.get_full_path }}">Retry</a>
