@@ -53,14 +53,21 @@ verified `@bc.edu` accounts get in. This page explains the flow, the code and th
 | `@bc.edu` + `email_verified` + `hd == "bc.edu"` checked on the server | Non-BC accounts. The `hd=bc.edu` in the login link is only a hint anyone could remove |
 | Blocked accounts aren't saved | Keeping data about people who can't use Turma |
 | `login()` starts a new session | Session fixation |
-| Secret lives in `.env`, which Git ignores | The secret ending up on GitHub |
+
+**About the committed secret.** `.env` (Client ID and secret) is committed on purpose. Turma runs locally
+for a class, and the grader has to be able to clone it and sign in. The secret only lets someone run
+*a copy of Turma*; it gives no access to anyone's Google account, and every check above still applies.
+If the repo ever becomes public, create a new client and stop committing `.env`.
 
 ## Setup
 
-1. Google Cloud Console → **Google Auth Platform**: app name Turma, audience **External**, status
-   **Testing**, and add every tester's `@bc.edu` email under **Test users**.
+1. Google Cloud Console → **Google Auth Platform**: app name Turma, audience **External**, publishing
+   status **In production** (Audience → Publish app). Turma only asks for `openid email profile`, so
+   Google needs no review. Don't leave it in **Testing**: then only listed test users can sign in.
+   Google can't restrict sign-in to bc.edu for us (that's the *Internal* audience, which needs a BC-owned
+   project), so the `@bc.edu` check happens in `accounts/services.py`.
 2. **Clients → Create client → Web application**, with these Authorized redirect URIs:
    `http://localhost:8000/auth/google/callback` and `http://127.0.0.1:8000/auth/google/callback`.
-3. Copy `.env.example` to `.env` and paste the Client ID and Client secret.
+3. Paste the Client ID and Client secret into `.env` and commit it.
 4. Optional, for demos: `python manage.py seed --as you@bc.edu --name "Your N."` gives the demo
    student's clubs, RSVPs, connections and messages to your account.

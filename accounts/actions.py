@@ -1,6 +1,8 @@
 """Shared account actions used from many pages: connections, blocking, reports, notifications,
 and sign-in / sign-out. Every view finishes with core.http.done() (JSON for fetch, redirect for forms)."""
 
+import logging
+
 from django.contrib.auth import login, logout
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
@@ -11,6 +13,8 @@ from core.http import done, safe_next
 from . import google
 from . import services as svc
 from .models import Connection, User
+
+log = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------- connections
@@ -126,7 +130,7 @@ def notification_open(request: HttpRequest, notification_id: int) -> HttpRespons
 # The rules (verified @bc.edu only, nothing stored for anyone else) live in
 # services.sign_in_with_google_profile(). See accounts/google.py and docs/google-auth.md.
 
-GOOGLE_ERROR_KEY = "google_error"
+GOOGLE_ERROR_KEY = "google_error"  # "config" (no client ID/secret in .env) or "network"
 
 
 def _landing_context(request: HttpRequest, **extra) -> dict:
@@ -149,7 +153,7 @@ def google_login(request: HttpRequest) -> HttpResponse:
     if nxt:
         request.session["next"] = nxt
     if not google.is_configured():
-        request.session[GOOGLE_ERROR_KEY] = True
+        request.session[GOOGLE_ERROR_KEY] = "config"
         return HttpResponseRedirect("/welcome")
     return HttpResponseRedirect(google.build_login_url(request))
 
@@ -172,7 +176,9 @@ def google_callback(request: HttpRequest) -> HttpResponse:
         token = google.exchange_code(request, code)
         claims = google.verify(token, nonce)
     except google.GoogleError:
-        request.session[GOOGLE_ERROR_KEY] = True  # "Couldn’t reach Google…" banner
+        # The real cause (wrong secret, redirect_uri mismatch, network…) goes to the server console.
+        log.warning("Google sign-in failed", exc_info=True)
+        request.session[GOOGLE_ERROR_KEY] = "network"  # "Couldn’t reach Google…" banner
         return HttpResponseRedirect("/welcome")
 
     result = svc.sign_in_with_google_profile(
