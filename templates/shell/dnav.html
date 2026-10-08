@@ -1,4 +1,4 @@
-{# Desktop top bar (spec §5.3) + notifications dropdown. #}
+{# Desktop top bar (spec §5.3) + notifications and account dropdowns. #}
 <div class="dnav">
   <form class="search" action="/search" method="get" role="search">
     {% icon "search" %}<input name="q" placeholder="Search events, clubs, listings" aria-label="Search" value="{% if request.path == '/search' %}{{ request.GET.q }}{% endif %}">
@@ -7,8 +7,9 @@
   <span class="sp"></span>
   <button type="button" class="iconbtn" data-open="d-notifs" aria-label="Notifications" aria-haspopup="dialog" aria-expanded="false">{% icon "bell" %}{% if shell.has_unseen %}<span class="dot bell-dot"></span>{% endif %}</button>
   <a class="iconbtn" href="/settings" aria-label="Settings">{% icon "gear" %}</a>
-  <a href="/profile" aria-label="Your profile" style="display:inline-flex">{% avatar me %}</a>
+  <button type="button" class="iconbtn plain" data-open="d-account" aria-label="Account menu" aria-haspopup="menu" aria-expanded="false" style="padding:0">{% avatar me %}</button>
 </div>
+<div class="ndrop" id="d-account" hidden style="width:240px">{% include "shell/account_menu.html" %}</div>
 <div class="ndrop notif-panel" id="d-notifs" hidden aria-labelledby="d-notifs-t">
   <div class="between row" style="padding:12px 14px 4px"><b class="h2" id="d-notifs-t">Notifications</b><button type="button" class="link sm" data-close>Close</button></div>
   <div class="list">{% include "shell/notif_rows.html" with mobile=False %}</div>

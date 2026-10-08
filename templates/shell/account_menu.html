@@ -1,0 +1,10 @@
+{# Account menu contents, opened by tapping your profile photo: desktop dropdown (dnav) and mobile sheet.
+   Sign out only ends the session; the account and everything set up stays, so signing back in lands on Home. #}
+<div style="padding:12px 14px 6px"><b>{{ me.name }}</b><div class="xs muted">{{ me.email }}</div></div>
+<div class="stack" style="padding:4px 8px 10px">
+  <a class="side-link" href="/profile">{% icon "user" %}<span>View profile</span></a>
+  <a class="side-link" href="/settings">{% icon "gear" %}<span>Settings</span></a>
+  <form method="post" action="/signout">{% csrf_token %}
+    <button class="side-link" style="width:100%;background:none;border:0;font:inherit;font-weight:600;color:var(--danger)">{% icon "arrow" %}<span>Sign out</span></button>
+  </form>
+</div>

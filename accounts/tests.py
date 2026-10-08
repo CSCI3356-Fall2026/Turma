@@ -11,7 +11,7 @@ from django.template.loader import get_template
 from django.test import TestCase, override_settings
 
 from accounts import services as svc
-from accounts.testing import google_sign_in
+from accounts.testing import FAKE_GOOGLE, google_sign_in
 from accounts.models import Connection, Report, User
 from clubs.models import Membership
 
@@ -286,6 +286,26 @@ class SettingsTests(SeededTestCase):
     def test_sign_out(self):
         self.assertRedirects(self.client.post("/signout"), "/welcome", fetch_redirect_response=False)
         self.assertRedirects(self.client.get("/settings"), "/welcome?next=/settings", fetch_redirect_response=False)
+
+    def test_account_menu_from_profile_photo(self):
+        html = self.text(self.client.get("/"))
+        self.assertIn('data-open="d-account"', html)  # desktop top-right photo
+        self.assertIn('data-open="m-account"', html)  # mobile Home header photo
+        self.assertIn('id="d-account"', html)
+        self.assertIn('id="m-account"', html)
+        self.assertEqual(html.count('action="/signout"'), 2)
+
+    @override_settings(**FAKE_GOOGLE)
+    def test_sign_out_and_back_in_keeps_everything(self):
+        clubs = set(Membership.objects.filter(user=self.jordan).values_list("club_id", flat=True))
+        self.assertTrue(clubs)
+        self.client.post("/signout")
+        r = google_sign_in(self.client, self.jordan.email)
+        self.assertRedirects(r, "/", fetch_redirect_response=False)  # Home, not onboarding
+        me = User.objects.get(pk="u_jordan")
+        self.assertFalse(me.needs_onboarding)
+        self.assertEqual((me.name, me.major, me.bio), (self.jordan.name, self.jordan.major, self.jordan.bio))
+        self.assertEqual(set(Membership.objects.filter(user=me).values_list("club_id", flat=True)), clubs)
 
 
 # ---------------------------------------------------------------- onboarding
