@@ -6,7 +6,7 @@ Directory club card (spec §11.6): banner art → name + check → faces + "214 
 The card body opens the club; the Follow form stops propagation.
 {% endcomment %}
 <div class="card" data-href="/clubs/{{ c.pk }}" role="link" tabindex="0" aria-label="{{ c.name }}">
-  <div class="art {{ c.gradient }} banner">{% icon c.icon %}</div>
+  <div class="art {{ c.gradient }} banner">{% if c.cover_url %}<img class="photo" src="{{ c.cover_url }}" alt="" loading="lazy">{% endif %}{% icon c.icon %}</div>
   <div class="pad stack">
     <div class="row"><b class="sp">{{ c.name }}{% if c.verified %} {% vt %}{% endif %}</b>{% if is_pending %}<span class="badge gold">Pending review</span>{% endif %}</div>
     <div class="row xs muted">{% if st.friends %}<span class="faces">{% for u in st.friends|slice:":2" %}{% avatar u "s" %}{% endfor %}</span>{% endif %}{{ st.member_count|plural_of:"member" }}{% if st.friend_count %} · {{ st.friend_count|plural_of:"friend" }}{% endif %}</div>

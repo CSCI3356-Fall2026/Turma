@@ -6,7 +6,7 @@ Listing tile (spec §4.4). Whole tile opens the listing; the heart saves without
 {% endcomment %}
 <div class="tile" data-href="/market/{{ item.pk }}" role="link" tabindex="0" aria-label="{{ item.title }}, {{ item.price_label }}">
   <div class="art {{ item.gradient }}">
-    {% with photo=item.photos.first %}{% if photo %}<img class="photo" src="{{ photo.image.url }}" alt="{{ item.title }}">{% endif %}{% endwith %}
+    {% if item.photo_url %}<img class="photo" src="{{ item.photo_url }}" alt="{{ item.title }}" loading="lazy">{% endif %}
     {% if variant != "compact" and not item.is_sold and item.seller_id != me.pk %}
     <form method="post" action="/market/{{ item.pk }}/save" data-ajax="save" data-stop style="position:absolute;top:8px;right:8px;z-index:2">
       {% csrf_token %}{% if unsave_toast %}<input type="hidden" name="_ok_off" value="{{ unsave_toast }}">{% endif %}

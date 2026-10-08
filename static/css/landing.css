@@ -43,7 +43,7 @@
 /* ---------- buttons ---------- */
 .lp-btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
-  min-height: 48px; padding: 0 22px; border: 1px solid var(--maroon); border-radius: 0;
+  min-height: 48px; padding: 0 22px; border: 1px solid var(--maroon); border-radius: 6px;
   background: var(--maroon); color: #fff; font: 600 15px/1 var(--font); letter-spacing: .01em;
   text-decoration: none; cursor: pointer; transition: background .15s, color .15s, border-color .15s;
 }
@@ -57,7 +57,7 @@
 .lp-google {
   text-decoration: none;
   display: flex; align-items: center; justify-content: center; gap: 12px; width: 100%;
-  min-height: 52px; padding: 0 18px; border: 1px solid #C9C3BC; border-radius: 0; background: #fff;
+  min-height: 52px; padding: 0 18px; border: 1px solid #C9C3BC; border-radius: 6px; background: #fff;
   color: var(--ink); font: 600 15px/1.2 var(--font); cursor: pointer; transition: border-color .15s, box-shadow .15s;
 }
 .lp-google:hover { border-color: var(--ink); box-shadow: 0 1px 0 var(--ink); }
@@ -118,7 +118,8 @@
   .lp-hero-inner { position: relative; z-index: 2; width: 100%; display: grid; grid-template-columns: minmax(0,1fr) 440px; gap: 56px; align-items: end; padding-top: 140px; padding-bottom: 72px; pointer-events: none; }
   .lp-hero-inner > * { pointer-events: auto; }
   .lp-signin { grid-column: 2; }
-  .lp-hero-copy { bottom: 72px; margin: 0 auto; padding-right: 536px; }
+  .lp-hero-copy { bottom: 88px; margin: 0 auto; }
+  .lp-hero-copy > * { max-width: 760px; }
   .lp-hero-copy .lp-lede { display: block; }
   .lp-signin { padding: 36px; box-shadow: 0 30px 60px rgba(10,4,6,.35); }
   .lp-caption { right: 40px; bottom: 18px; }
@@ -248,3 +249,8 @@
 @media (min-width: 400px) { .lp-google { white-space: nowrap; } }
 .lp h1, .lp h2, .lp h3 { text-wrap: balance; }
 .lp-hero-media img, .lp-feature figure img, .lp-band figure img { filter: saturate(1.08) contrast(1.03); }
+
+/* sign-in pop-up */
+.lp-signin-modal { border-top: 3px solid var(--maroon); }
+.lp-signin-modal h2 { font-size: 26px; }
+.lp-signin-modal .lp-sub { color: var(--ink-2); font-size: 15px; }

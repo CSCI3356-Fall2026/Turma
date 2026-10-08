@@ -8,4 +8,5 @@
     <a class="side-link{% if section == 'blocked' %} on{% endif %}" href="/settings/blocked"{% if section == 'blocked' %} aria-current="page"{% endif %}{% if track_form %} data-discard="d-discard" data-form="d-{{ track_form }}"{% endif %}>{% icon "x" %}Blocked</a>
   </div>
   <form method="post" action="/signout" data-confirm="d-signout">{% csrf_token %}<button class="btn danger block">Sign out</button></form>
+  <a class="link sm" href="/credits" style="text-align:center;padding:6px">Photo credits</a>
 </div>

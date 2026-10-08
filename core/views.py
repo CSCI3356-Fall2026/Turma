@@ -66,7 +66,23 @@ def search(request: HttpRequest) -> HttpResponse:
     return render(request, "core/search.html", ctx)
 
 
+def credits(request: HttpRequest) -> HttpResponse:
+    """Photo credits for every photo in the app (their licenses require attribution). Public."""
+    import json
+
+    from accounts.landing import PHOTO_CREDITS
+    from core.seed_images import SEED_DIR
+
+    groups = [("Landing page", PHOTO_CREDITS)]
+    for name, title in [("credits_events_clubs.json", "Events and clubs"), ("credits_listings.json", "Marketplace")]:
+        path = SEED_DIR / name
+        if path.exists():
+            groups.append((title, json.loads(path.read_text())))
+    return render(request, "core/credits.html", {"groups": groups, "credits": PHOTO_CREDITS})
+
+
 urlpatterns: list = [
+    path("credits", credits, name="credits"),
     path("calendar", calendar, name="calendar"),
     path("search", search, name="search"),
 ]

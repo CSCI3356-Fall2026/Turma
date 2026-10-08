@@ -46,6 +46,13 @@ class Event(models.Model):
         return self.host_club.name if self.host_club_id else (self.host_user.name if self.host_user else "")
 
     @property
+    def photo_url(self) -> str:
+        """Uploaded flyer, else the demo photo, else "" (the page shows the gradient art)."""
+        from core.seed_images import seed_image
+
+        return self.flyer.url if self.flyer else seed_image("events", self.pk)
+
+    @property
     def going_count(self) -> int:
         return self.going_count_base + self.rsvps.count()
 

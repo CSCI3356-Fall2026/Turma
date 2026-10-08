@@ -1,0 +1,27 @@
+{% extends "accounts/_landing_base.html" %}
+{# /credits — attribution for every photo in Turma. All are from Wikimedia Commons under free licenses. #}
+{% block title %}Photo credits · Turma{% endblock %}
+{% block page %}
+<header class="lp-top solid">
+  <div class="lp-wrap">
+    <a class="lp-brand" href="/" aria-label="Turma home"><i aria-hidden="true">t</i>turma</a>
+  </div>
+</header>
+<main id="main" class="lp-section">
+  <div class="lp-wrap" style="max-width:860px">
+    <div class="lp-section-head">
+      <p class="lp-eyebrow">Photo credits</p>
+      <h1 style="font-size:clamp(32px,4vw,44px);line-height:1.1">The photographers behind Turma</h1>
+      <p class="lp-lede">Every photo in Turma comes from Wikimedia Commons and is used under its free license. Thank you to the photographers who shared them.</p>
+    </div>
+    {% for title, items in groups %}
+      <h2 style="font-size:24px;margin:40px 0 8px">{{ title }}</h2>
+      <dl class="lp-list">
+        {% for c in items %}
+          <div>{% icon "image" %}<dt>{{ c.subject }}</dt><dd><a href="{{ c.source }}" target="_blank" rel="noopener">{{ c.artist }}</a> · <a href="{{ c.license_url }}" target="_blank" rel="noopener">{{ c.license }}</a></dd></div>
+        {% endfor %}
+      </dl>
+    {% endfor %}
+  </div>
+</main>
+{% endblock %}

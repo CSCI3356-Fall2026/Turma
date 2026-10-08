@@ -92,7 +92,7 @@
   {% if preview and not failed %}
   <div class="card pad row" style="gap:20px;cursor:pointer" data-href="/market/{{ preview.pk }}" role="link" tabindex="0" aria-label="{{ preview.title }}, {{ preview.price_label }}">
     <div class="art {{ preview.gradient }}" style="width:180px;height:180px;border-radius:0;flex:none">
-      {% with photo=preview.photos.first %}{% if photo %}<img class="photo" src="{{ photo.image.url }}" alt="{{ preview.title }}">{% endif %}{% endwith %}{% icon preview.icon %}
+      {% if preview.photo_url %}<img class="photo" src="{{ preview.photo_url }}" alt="{{ preview.title }}" loading="lazy">{% endif %}{% icon preview.icon %}
     </div>
     <div class="sp stack">
       <div class="h1">{{ preview.price_label }} · {{ preview.title }}</div>

@@ -407,6 +407,9 @@ def sign_in_with_google_profile(email: str, email_verified: bool, hd: str, name:
         return SignInResult(blocked_email=email)
     user = User.objects.filter(email__iexact=email).first()
     if user:
+        if picture and picture != user.google_photo_url:  # keep the Google photo current
+            user.google_photo_url = picture
+            user.save(update_fields=["google_photo_url"])
         return SignInResult(user=user, is_new=False)
     parts = name.split()
     display = f"{parts[0]} {parts[-1][0]}." if len(parts) > 1 else (parts[0] if parts else email.split("@")[0])

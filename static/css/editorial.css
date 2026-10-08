@@ -72,3 +72,30 @@ input:focus, select:focus, textarea:focus { border-color: var(--text); }
 .ob-brand:after { display: none; }
 .ob-desk > .dbody.two { border-radius: 0; }
 .ob-display { font-family: var(--serif) !important; font-weight: 600 !important; letter-spacing: -0.015em !important; }
+
+/* ---------- avatars on banners: keep them above the banner art ---------- */
+.profcard .in, .art.banner + .stack, .art.banner + .in, .card > .art.banner ~ .stack { position: relative; z-index: 1; }
+
+/* ---------- smoother controls: a small radius and soft transitions (cards and photos stay square) ---------- */
+.btn, .chip, .seg, .seg button, .iconbtn, input, select, textarea, .composer .fake, .dnav .search,
+.dock-pill, .tabbar .plus span, .tile .save, .side-link, .stars button, .glass, .price, .date { border-radius: 6px; }
+.badge { border-radius: 4px; }
+.switch { border-radius: 999px; }
+.switch:after { border-radius: 50%; }
+.btn, .chip, .iconbtn, .side-link, .seg button, .tile .save, .dock-pill {
+  transition: background-color .18s ease, border-color .18s ease, color .18s ease, box-shadow .18s ease, transform .08s ease;
+}
+.btn:active, .chip:active, .iconbtn:active { transform: translateY(1px); }
+.btn.sec:hover { background: var(--maroon); color: #fff; }
+.btn.ghost:hover { background: var(--hover); border-color: var(--line); }
+.btn.gold:hover { filter: brightness(1.05); }
+.chip:hover:not(.on) { border-color: var(--text); }
+.iconbtn:hover { background: var(--hover); }
+.iconbtn.plain:hover { background: var(--chip); }
+.side-link:hover:not(.on) { background: var(--hover); }
+@media (prefers-reduced-motion: reduce) { .btn, .chip, .iconbtn, .side-link, .seg button, .tile .save, .dock-pill { transition: none; } }
+
+/* ---------- real photos on club covers ---------- */
+.club-cover > img.cover-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
+.club-cover.has-photo .wm, .club-cover.has-photo.pattern:before { display: none; }
+.club-cover.has-photo:after { background: linear-gradient(rgba(10,4,6,.15) 0%, rgba(10,4,6,.2) 35%, rgba(10,4,6,.72)); }

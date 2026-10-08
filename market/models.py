@@ -52,6 +52,14 @@ class Listing(models.Model):
         n = self.photos.count()
         return n or self.photo_count
 
+    @property
+    def photo_url(self) -> str:
+        """First uploaded photo, else the demo photo, else "" (the page shows the gradient art)."""
+        from core.seed_images import seed_image
+
+        first = self.photos.first()
+        return first.image.url if first else seed_image("listings", self.pk)
+
 
 class ListingPhoto(models.Model):
     listing = models.ForeignKey(Listing, on_delete=models.CASCADE, related_name="photos")

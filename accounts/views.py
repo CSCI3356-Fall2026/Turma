@@ -134,22 +134,25 @@ def year_major(request: HttpRequest) -> HttpResponse:
 
 # ---------------------------------------------------------------- step 3: interests
 
-def _top_club(request: HttpRequest, interests: list[str]):
-    """Live suggestion row (desktop): the top club match for these (possibly unsaved) interests."""
+def _club_matches(request: HttpRequest, interests: list[str]) -> list[dict]:
+    """Live suggestion list (desktop step 3): every club matching the chosen (possibly unsaved)
+    interests, best match first. It grows as more interests are picked."""
     from clubs.services import state, suggest_clubs
 
     if not interests:
-        return None
+        return []
     probe = copy.copy(request.user)
     probe.interests = list(interests)
     picked = set(interests)
-    # Ranked by the clubs service; the row must match a chosen interest so it follows the chips.
-    top = next((s.club for s in suggest_clubs(probe, only_matches=True)
-                if picked & set(s.club.interests or CATEGORY_INTERESTS.get(s.club.category, []))), None)
-    if top is None:
-        return None
-    st = state(request.user, top)
-    return {"club": top, "member": st.is_member, "requested": st.requested, "members": st.member_count}
+    out = []
+    for s in suggest_clubs(probe, include_member=True, only_matches=True):
+        club = s.club
+        if not picked & set(club.interests or CATEGORY_INTERESTS.get(club.category, [])):
+            continue  # matched only through the major: not about these chips
+        st = state(request.user, club)
+        out.append({"club": club, "member": st.is_member, "requested": st.requested, "members": st.member_count,
+                    "because": ", ".join(i for i in interests if i in (club.interests or []))})
+    return out
 
 
 def interests(request: HttpRequest) -> HttpResponse:
@@ -171,13 +174,13 @@ def interests(request: HttpRequest) -> HttpResponse:
     selected = draft.get("interests", me.interests)
     return render(request, "accounts/onboarding_interests.html", {
         "step": 3, "chips": _interest_chips(selected), "count": len(selected),
-        "suggestion": _top_club(request, selected),
+        "suggestions": _club_matches(request, selected),
     })
 
 
 def interests_suggest(request: HttpRequest) -> HttpResponse:
     picked = clean_interests(request.GET)
-    html = render_to_string("accounts/_ob_suggest.html", {"suggestion": _top_club(request, picked)}, request=request)
+    html = render_to_string("accounts/_ob_suggest.html", {"suggestions": _club_matches(request, picked)}, request=request)
     return JsonResponse({"ok": True, "html": html})
 
 

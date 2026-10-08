@@ -113,7 +113,7 @@
 
   {% if sel %}{% with ev=sel.ev %}
   <div class="card pad row" style="gap:16px;cursor:pointer" data-href="/events/{{ ev.pk }}" role="link" tabindex="0" aria-label="{{ ev.title }}">
-    <div class="art {{ ev.gradient }}" style="width:120px;height:120px;border-radius:0;flex:none" aria-hidden="true">{% if ev.flyer %}<img class="photo" src="{{ ev.flyer.url }}" alt="">{% endif %}{% icon ev.icon %}</div>
+    <div class="art {{ ev.gradient }}" style="width:120px;height:120px;border-radius:0;flex:none" aria-hidden="true">{% if ev.photo_url %}<img class="photo" src="{{ ev.photo_url }}" alt="" loading="lazy">{% endif %}{% icon ev.icon %}</div>
     <div class="sp stack"><div class="h2">{{ ev.title }}</div><div class="sm muted">{{ ev.start|long_date:ev.end }} · {{ sel_where }} · Hosted by {{ ev.host_name }}</div><div class="going">{% if sel.faces %}<span class="faces">{% for u in sel.faces %}{% avatar u "s" %}{% endfor %}</span>{% endif %}{{ sel_line }}</div></div>
     <div class="stack">
       {% include "components/rsvp_button.html" with ev=ev state=sel.state style="desk" uid="d" %}

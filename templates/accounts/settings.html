@@ -30,6 +30,7 @@
   <button class="btn block">Save changes</button>
 </form>
 <form method="post" action="/signout" data-confirm="m-signout">{% csrf_token %}<button class="btn danger block">Sign out</button></form>
+<a class="link sm" href="/credits" style="display:block;text-align:center;padding:10px">Photo credits</a>
 {% endblock %}
 {% block m_extra %}
 {% include "accounts/_privacy_picker.html" with id="m-pick-bio" title="Bio &amp; interests visible to" field="privacy_bio_interests" current=me.privacy_bio_interests form="m-settings-form" labels=privacy_labels %}
