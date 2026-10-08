@@ -3,7 +3,7 @@
 
 {% block m_header %}
 <div class="mhdr">
-  <a href="/profile" aria-label="Your profile" style="display:inline-flex">{% avatar me %}</a>
+  <button type="button" class="iconbtn plain" data-open="m-account" aria-label="Account menu" aria-haspopup="menu" aria-expanded="false" style="padding:0">{% avatar me %}</button>
   <a class="row sp" href="/search" style="background:var(--chip);border-radius:0;padding:0 14px;min-height:40px;color:var(--muted)">{% icon "search" %}Search Turma</a>
   <a class="iconbtn" href="/messages" aria-label="Messages">{% icon "chat" %}{% if shell.unread_threads %}<span class="dot"></span>{% endif %}</a>
   <button type="button" class="iconbtn" data-open="m-notifs" aria-label="Notifications" aria-haspopup="dialog" aria-expanded="false">{% icon "bell" %}{% if shell.has_unseen %}<span class="dot bell-dot"></span>{% endif %}</button>
