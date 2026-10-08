@@ -61,6 +61,13 @@ class Club(models.Model):
         """'Running Club' for 'BC Running Club'."""
         return self.name.removeprefix("BC ")
 
+    @property
+    def cover_url(self) -> str:
+        """Demo cover photo, else "" (the page shows the gradient cover)."""
+        from core.seed_images import seed_image
+
+        return seed_image("clubs", self.pk)
+
 
 class Membership(models.Model):
     """'Follow' = join (role member); officers manage the club."""

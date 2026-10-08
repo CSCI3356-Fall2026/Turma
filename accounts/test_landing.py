@@ -33,7 +33,8 @@ class LandingPageTests(TestCase):
         self.assertContains(r, "<h1", count=1)  # exactly one page heading
 
     def test_photos_exist_and_are_credited(self) -> None:
-        r = self.client.get("/welcome")
+        self.assertContains(self.client.get("/welcome"), 'href="/credits"')
+        r = self.client.get("/credits")  # public: works signed out
         folder = Path(settings.BASE_DIR) / "static" / "img" / "landing"
         for c in PHOTO_CREDITS:
             self.assertTrue((folder / c["file"]).exists(), c["file"])

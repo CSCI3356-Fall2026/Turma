@@ -52,6 +52,24 @@ class Post(models.Model):
     def has_media(self) -> bool:
         return bool(self.media_gradient or self.media_file)
 
+    @property
+    def media_url(self) -> str:
+        """Uploaded image, else (for posts with a picture) the photo of what the post is about."""
+        from core.seed_images import POST_PHOTOS, seed_image
+
+        if self.media_file:
+            return self.media_file.url
+        if not self.media_gradient:
+            return ""
+        if self.pk in POST_PHOTOS:
+            return seed_image(*POST_PHOTOS[self.pk])
+        if self.event_id:
+            url = self.event.photo_url
+            if url:
+                return url
+        club_id = self.author_club_id or self.club_id
+        return seed_image("clubs", club_id) if club_id else ""
+
 
 class PostComment(models.Model):
     post = models.ForeignKey(Post, on_delete=models.CASCADE, related_name="comments")

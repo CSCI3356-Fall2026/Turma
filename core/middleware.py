@@ -5,7 +5,7 @@ from urllib.parse import quote
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.contrib import messages
 
-PUBLIC_PREFIXES = ("/welcome", "/auth/", "/static/", "/media/", "/admin", "/favicon")
+PUBLIC_PREFIXES = ("/welcome", "/auth/", "/credits", "/static/", "/media/", "/admin", "/favicon")
 
 
 class DemoModesMiddleware:

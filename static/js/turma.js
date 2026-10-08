@@ -718,7 +718,7 @@
         if (last) toast(last.text, { error: last.level === "error" });
       } catch (_) { /* ignore */ }
     }
-    const auto = $$("[data-open-on-load]").filter((el) => el.offsetParent !== null || el.closest(isDesk() ? ".d-shell" : ".m-shell"));
+    const auto = $$("[data-open-on-load]").filter((el) => el.offsetParent !== null || el.closest(isDesk() ? ".d-shell" : ".m-shell") || el.closest(".lp"));
     if (auto[0]) open(auto[0], null);
     // Notifications: opening marks all as seen and clears the bell dots.
     $$(".notif-panel").forEach((panel) => panel.addEventListener("turma:open", () => {
