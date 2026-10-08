@@ -106,6 +106,14 @@ class GoogleSignInTests(TestCase):
         self.assertRedirects(r, "/welcome", fetch_redirect_response=False)
         self.assertContains(self.client.get("/welcome"), "Couldn’t reach Google. Check your connection and try again.")
 
+    @override_settings(GOOGLE_CLIENT_ID="", GOOGLE_CLIENT_SECRET="")
+    def test_missing_credentials_say_so_instead_of_blaming_the_network(self) -> None:
+        r = self.client.get("/auth/google/login")
+        self.assertRedirects(r, "/welcome", fetch_redirect_response=False)
+        page = self.client.get("/welcome")
+        self.assertContains(page, "Google sign-in isn’t set up on this server")
+        self.assertNotContains(page, "Couldn’t reach Google")
+
     def test_invalid_token_signature_is_rejected(self) -> None:
         r = self.client.get("/auth/google/login")
         state = parse_qs(urlparse(r["Location"]).query)["state"][0]

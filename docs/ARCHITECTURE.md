@@ -8,8 +8,8 @@ mockups. `static/css/turma.css` is the mockups' stylesheet **verbatim**, and the
 
 ## Run it
 
-See `README.md`. Sign-in is real Google sign-in (`docs/google-auth.md`), so you need the Client ID and
-secret in `.env`, and your `@bc.edu` email listed as a test user in Google Cloud Console.
+See `README.md`. Sign-in is real Google sign-in (`docs/google-auth.md`). The Client ID and secret are
+committed in `.env`, so any verified `@bc.edu` Google account can sign in to a fresh clone.
 
 **Demo clock.** The app believes it is **Fri Oct 17, 2025, 5:30pm ET**. The clock advances in real time from server start, so "tonight" and "this week" match the mockups. Set `DEMO_CLOCK=off` to use the real time.
 

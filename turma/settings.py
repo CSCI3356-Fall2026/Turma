@@ -2,7 +2,7 @@
 Django settings for Turma — the verified social platform for Boston College students.
 
 Local development defaults live here. Anything secret or environment-specific is read
-from environment variables (see .env.example).
+from environment variables (see .env).
 """
 
 import os
@@ -12,7 +12,7 @@ from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# Secrets and machine-specific settings live in .env (never committed). See .env.example.
+# The shared Google sign-in client and optional settings live in .env (committed so a fresh clone works).
 load_dotenv(BASE_DIR / ".env")
 
 SECRET_KEY = os.environ.get(

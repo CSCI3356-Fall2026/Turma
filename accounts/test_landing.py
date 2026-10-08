@@ -46,11 +46,11 @@ class LandingPageTests(TestCase):
         self.assertNotContains(r, "/welcome/dev")
         self.assertNotContains(r, "jdoe27@bc.edu")  # no fake test accounts
 
-    def test_couldnt_reach_google_banner(self) -> None:
+    def test_not_configured_banner(self) -> None:
         with override_settings(GOOGLE_CLIENT_ID="", GOOGLE_CLIENT_SECRET=""):
             self.client.get("/auth/google/login")
-        self.assertContains(self.client.get("/welcome"), "Couldn’t reach Google. Check your connection and try again.")
-        self.assertNotContains(self.client.get("/welcome"), "Couldn’t reach Google")  # shown once
+        self.assertContains(self.client.get("/welcome"), "Google sign-in isn’t set up on this server")
+        self.assertNotContains(self.client.get("/welcome"), "isn’t set up")  # shown once
 
     def test_blocked_page_needs_an_email(self) -> None:
         self.assertRedirects(self.client.get("/welcome/blocked"), "/welcome", fetch_redirect_response=False)
