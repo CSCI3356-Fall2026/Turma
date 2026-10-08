@@ -1,0 +1,8 @@
+{# Report reasons (spec §14) — radio rows, optional details, submit. #}
+<div class="stack" role="radiogroup" aria-label="Reason">
+  {% for r in report_reasons %}
+    <label class="radio-row"><input type="radio" name="reason" value="{{ r }}"{% if forloop.first %} required{% endif %}>{{ r }}</label>
+  {% endfor %}
+</div>
+<label class="f">Details (optional)<textarea name="details" placeholder="Anything that helps us review this"></textarea></label>
+<button class="btn block">Submit report</button>

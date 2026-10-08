@@ -1,0 +1,24 @@
+{% comment %}
+Listing tile (spec §4.4). Whole tile opens the listing; the heart saves without navigating.
+  item     Listing         saved   bool
+  variant  'full' (default: "Walsh · 2m ago") | 'spot' (desktop browse: "Walsh") | 'compact' (art + price only)
+  unsave_toast  optional toast when unsaving (Saved page: "Removed from Saved")
+{% endcomment %}
+<div class="tile" data-href="/market/{{ item.pk }}" role="link" tabindex="0" aria-label="{{ item.title }}, {{ item.price_label }}">
+  <div class="art {{ item.gradient }}">
+    {% if item.photo_url %}<img class="photo" src="{{ item.photo_url }}" alt="{{ item.title }}" loading="lazy">{% endif %}
+    {% if variant != "compact" and not item.is_sold and item.seller_id != me.pk %}
+    <form method="post" action="/market/{{ item.pk }}/save" data-ajax="save" data-stop style="position:absolute;top:8px;right:8px;z-index:2">
+      {% csrf_token %}{% if unsave_toast %}<input type="hidden" name="_ok_off" value="{{ unsave_toast }}">{% endif %}
+      <button class="save{% if saved %} on{% endif %}" style="position:static" aria-label="Save listing" aria-pressed="{% if saved %}true{% else %}false{% endif %}">{% icon "heart" %}</button>
+    </form>
+    {% endif %}
+    {% icon item.icon %}
+    {% if item.is_sold %}<span class="badge">Sold</span>{% elif item.badge and variant != "compact" %}<span class="badge">{{ item.badge }}</span>{% endif %}
+  </div>
+  <div class="pr">{{ item.price_label }}{% if item.price_suffix %}<s>{{ item.price_suffix }}</s>{% endif %}</div>
+  {% if variant != "compact" %}
+    <div class="tt">{{ item.title }}</div>
+    <div class="lo">{% if variant == "spot" %}{{ item.spot }}{% else %}{{ item.spot }} · {{ item.created_at|rel_ago }}{% endif %}</div>
+  {% endif %}
+</div>

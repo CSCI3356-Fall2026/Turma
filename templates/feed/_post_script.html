@@ -1,0 +1,23 @@
+<script>
+/* New post: "Pick a date and time…" / "Other location…" reveal their inputs; the mobile header
+   "Post" link is muted while there's nothing to post. */
+(function () {
+  document.addEventListener("change", function (e) {
+    var s = e.target.closest && e.target.closest("select[data-reveal]");
+    if (!s) return;
+    var box = document.getElementById(s.dataset.reveal);
+    if (!box) return;
+    box.hidden = s.value !== s.dataset.revealOn;
+    if (!box.hidden) box.focus();
+  });
+  function paint() {
+    var link = document.querySelector("[data-post-link]");
+    var form = document.getElementById("m-post-form");
+    if (!link || !form) return;
+    var empty = !form.elements.body.value.trim() && !form.elements.link.value.trim();
+    link.style.color = empty ? "var(--muted)" : "";
+  }
+  document.addEventListener("input", paint);
+  document.addEventListener("turma:done", paint);
+})();
+</script>

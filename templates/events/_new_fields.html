@@ -1,0 +1,71 @@
+{% comment %}
+Create-event fields (spec §11.5), shared by the mobile and desktop forms.
+  p  "m" / "d" (id prefix)   v  entered values   errors  {field: message}
+{% endcomment %}
+<div class="progress" aria-hidden="true"><i></i><i></i><i></i></div>
+
+{% if officer_clubs %}
+<div class="stack"><div class="h3">Host</div>
+  <div class="chips" data-chips="single" data-name="host" role="group" aria-label="Host">
+    <button type="button" class="chip{% if not v.host %} on{% endif %}" data-value="">{{ me.first }} (you)</button>
+    {% for c in officer_clubs %}<button type="button" class="chip{% if v.host == c.pk %} on{% endif %}" data-value="{{ c.pk }}">{{ c.name }}</button>{% endfor %}
+  </div>
+  {% if errors.host %}<div class="f"><span class="err" role="alert">{{ errors.host }}</span></div>{% endif %}
+</div>
+{% endif %}
+
+<label class="art g6" id="{{ p }}-flyer-box" style="height:150px;border-radius:0;border:2px dashed var(--line);cursor:pointer">
+  <input type="file" name="flyer" accept="image/*" class="sr-only" data-preview="{{ p }}-flyer-box" aria-label="Add a flyer"{% if errors.flyer %} aria-invalid="true"{% endif %}>
+  <span class="row b" style="z-index:2" data-preview-hide>{% icon "image" %}Add a flyer</span>
+  <span class="glass" data-preview-show hidden>Change</span>
+</label>
+{% if errors.flyer %}<div class="f"><span class="err" role="alert">{{ errors.flyer }}</span></div>{% endif %}
+
+<label class="f">Title<input name="title" value="{{ v.title }}" placeholder="Study break: pancakes at late night" maxlength="80"{% if errors.title %} aria-invalid="true" aria-describedby="{{ p }}-err-title"{% endif %}>{% if errors.title %}<span class="err" id="{{ p }}-err-title">{{ errors.title }}</span>{% endif %}</label>
+
+<div class="stack"><div class="h3">Type</div>
+  <div class="chips" data-chips="single" data-name="type" role="group" aria-label="Type">{% for t in types %}<button type="button" class="chip{% if v.type == t %} on{% endif %}" data-value="{{ t }}">{{ t }}</button>{% endfor %}</div>
+</div>
+
+<label class="f">When<select name="when"{% if errors.when and v.when != "custom" %} aria-invalid="true" aria-describedby="{{ p }}-err-when"{% endif %}>{% for val, label in when_options %}<option value="{{ val }}"{% if v.when == val %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% if errors.when and v.when != "custom" %}<span class="err" id="{{ p }}-err-when">{{ errors.when }}</span>{% endif %}</label>
+<div class="stack" data-custom-when{% if v.when != "custom" %} hidden{% endif %}>
+  <div class="row" style="align-items:flex-start">
+    <label class="f sp">Start<input type="datetime-local" name="start" value="{{ v.start }}"{% if errors.when and v.when == "custom" %} aria-invalid="true" aria-describedby="{{ p }}-err-start"{% endif %}></label>
+    <label class="f sp">End<input type="time" name="end" value="{{ v.end }}"></label>
+  </div>
+  {% if errors.when and v.when == "custom" %}<div class="f"><span class="err" id="{{ p }}-err-start">{{ errors.when }}</span></div>{% endif %}
+</div>
+
+<label class="f">Where<select name="where"{% if errors.where and v.where != "other" %} aria-invalid="true" aria-describedby="{{ p }}-err-where"{% endif %}>{% for pl in places %}<option value="{{ pl }}"{% if v.where == pl %} selected{% endif %}>{{ pl }}</option>{% endfor %}<option value="other"{% if v.where == "other" %} selected{% endif %}>Other location…</option></select>{% if errors.where and v.where != "other" %}<span class="err" id="{{ p }}-err-where">{{ errors.where }}</span>{% endif %}</label>
+<label class="f" data-other-where{% if v.where != "other" %} hidden{% endif %}>Other location<input name="where_other" value="{{ v.where_other }}" maxlength="80" placeholder="Where is it?"{% if errors.where and v.where == "other" %} aria-invalid="true" aria-describedby="{{ p }}-err-other"{% endif %}>{% if errors.where and v.where == "other" %}<span class="err" id="{{ p }}-err-other">{{ errors.where }}</span>{% endif %}</label>
+
+<label class="f">Short description<textarea name="description" rows="3" maxlength="500" placeholder="What should people know? Two or three lines is plenty."{% if errors.description %} aria-invalid="true" aria-describedby="{{ p }}-err-description"{% endif %}>{{ v.description }}</textarea>{% if errors.description %}<span class="err" id="{{ p }}-err-description">{{ errors.description }}</span>{% endif %}</label>
+
+<div class="row" style="align-items:flex-start">
+  <label class="f sp">Price (optional)<input name="price" value="{{ v.price }}" placeholder="Free" inputmode="decimal"{% if errors.price %} aria-invalid="true" aria-describedby="{{ p }}-err-price"{% endif %}>{% if errors.price %}<span class="err" id="{{ p }}-err-price">{{ errors.price }}</span>{% endif %}</label>
+  <label class="f sp">Capacity (optional)<input name="capacity" value="{{ v.capacity }}" placeholder="Leave blank for no limit" inputmode="numeric"{% if errors.capacity %} aria-invalid="true" aria-describedby="{{ p }}-err-capacity"{% endif %}>{% if errors.capacity %}<span class="err" id="{{ p }}-err-capacity">{{ errors.capacity }}</span>{% endif %}</label>
+</div>
+
+<input type="hidden" name="visibility" value="{{ v.visibility }}">
+<div class="stack"><div class="h3">Who can see this</div>
+  <div class="chips" data-chips="single" data-bind="visibility" role="group" aria-label="Who can see this"><button type="button" class="chip{% if v.visibility != 'invite' %} on{% endif %}" data-value="public">{% icon "users" %}Public</button><button type="button" class="chip{% if v.visibility == 'invite' %} on{% endif %}" data-value="invite">{% icon "lock" %}Invite-only</button></div>
+</div>
+<div class="card pad row" style="align-items:center">{% icon "lock" %}<div class="sp"><b class="sm">Invite-only event</b><div class="xs muted">Only people you invite can see this and RSVP</div></div><button type="button" class="switch{% if v.visibility == 'invite' %} on{% endif %}" data-bind="visibility" data-on="invite" data-off="public" aria-label="Invite-only event"></button></div>
+
+<button type="button" class="btn ghost sm" style="align-self:flex-start" data-open="{{ p }}-invite" aria-haspopup="dialog">{% icon "plus" %}<span data-invite-label>Invite people{% if invite_n %} · {{ invite_n }}{% endif %}</span></button>
+
+<div class="xs muted row">{% icon "lock" %}Required: title, date and time, location, description.{% if officer_clubs %} Posting as {{ officer_clubs.0.name }}? Switch the host under your name.{% endif %}</div>
+<div class="sp"></div>
+<button class="btn block" data-publish>{% if is_club_host %}Publish and invite my club{% else %}Publish event{% endif %}</button>
+
+{% if p == "m" %}<div class="sheet" id="m-invite" hidden aria-labelledby="m-invite-t">{% else %}<div class="modal-scrim" id="d-invite" hidden><div class="modal" aria-labelledby="d-invite-t">{% endif %}
+  <div class="between row"><div class="h2" id="{{ p }}-invite-t">Invite people</div><button type="button" class="link" data-close>Close</button></div>
+  <input type="search" placeholder="Search connections and clubs" aria-label="Search connections and clubs" data-invite-search>
+  <div class="stack" style="gap:2px">
+    <div class="h3">Connections</div>
+    {% for u in connections %}<button type="button" class="chk{% if v.invite_user|has:u.pk %} on{% endif %}" role="checkbox" data-name="invite_user" data-value="{{ u.pk }}" data-search="{{ u.name|lower }}">{% avatar u "s" %}{{ u.name_year }}</button>{% empty %}<p class="xs muted" style="margin:0">No connections yet.</p>{% endfor %}
+    {% if my_clubs %}<div class="h3" style="margin-top:10px">Your clubs</div>
+    {% for c in my_clubs %}<button type="button" class="chk{% if v.invite_club|has:c.pk %} on{% endif %}" role="checkbox" data-name="invite_club" data-value="{{ c.pk }}" data-search="{{ c.name|lower }}">{% avatar c "s" %}{{ c.name }}</button>{% endfor %}{% endif %}
+  </div>
+  <button type="button" class="btn block" data-close>Done</button>
+{% if p == "m" %}</div>{% else %}</div></div>{% endif %}

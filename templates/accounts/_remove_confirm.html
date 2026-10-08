@@ -1,0 +1,16 @@
+{# "Remove {name}?" confirm for <form data-confirm="{p}-remove" data-confirm-name="…"> (spec §11.8). #}
+{% if p == "m" %}
+<div class="sheet" id="m-remove" hidden aria-labelledby="m-remove-t">
+  <div class="h2" id="m-remove-t">Remove <span data-confirm-name>this connection</span>?</div>
+  <p class="sm muted" style="margin:0">You won’t be able to message each other until you reconnect.</p>
+  <div class="row"><button type="button" class="btn ghost sp" data-close>Cancel</button><button type="button" class="btn danger sp" data-confirm-go>Remove</button></div>
+</div>
+{% else %}
+<div class="modal-scrim" id="d-remove" hidden>
+  <div class="modal" aria-labelledby="d-remove-t">
+    <div class="h2" id="d-remove-t">Remove <span data-confirm-name>this connection</span>?</div>
+    <p class="sm muted" style="margin:0">You won’t be able to message each other until you reconnect.</p>
+    <div class="row"><button type="button" class="btn ghost sp" data-close>Cancel</button><button type="button" class="btn danger sp" data-confirm-go>Remove</button></div>
+  </div>
+</div>
+{% endif %}

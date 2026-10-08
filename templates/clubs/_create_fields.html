@@ -1,0 +1,39 @@
+{% comment %}
+Create a club or group fields (spec §11.6). p = "m" (page: Privacy chips, full note) or "d" (modal: Privacy select, short note).
+  f  form values (type, name, category, bio, privacy, group_chat)      errors  {field: message}
+{% endcomment %}
+<div class="stack">
+  <div class="h3" id="{{ p }}-cc-type">Type</div>
+  <div class="chips" data-chips="single" data-name="type" role="group" aria-labelledby="{{ p }}-cc-type">
+    <button type="button" class="chip{% if f.type != 'group' %} on{% endif %}" data-value="club">{% icon "users" %}Club</button>
+    <button type="button" class="chip{% if f.type == 'group' %} on{% endif %}" data-value="group">Group</button>
+    <input type="hidden" name="type" value="{{ f.type }}" data-chip-input="type">
+  </div>
+  <p class="xs muted" style="margin:0">Clubs are public and listed in Browse. Groups are smaller and can be kept invite-only.</p>
+</div>
+<label class="f">Name<input name="name" value="{{ f.name }}" placeholder="e.g. BC Climbing Club" maxlength="60" aria-required="true"{% if errors.name %} aria-invalid="true" aria-describedby="{{ p }}-cc-name-err"{% endif %}>{% if errors.name %}<span class="err" id="{{ p }}-cc-name-err">{{ errors.name }}</span>{% endif %}</label>
+{% if p == "d" %}
+<div class="row" style="align-items:flex-start">
+  <label class="f sp">Category<select name="category"{% if errors.category %} aria-invalid="true"{% endif %}>{% for c in categories %}<option{% if c == f.category %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>{% if errors.category %}<span class="err">{{ errors.category }}</span>{% endif %}</label>
+  <label class="f sp">Privacy<select name="privacy"><option value="public"{% if f.privacy != 'private' %} selected{% endif %}>Public</option><option value="private"{% if f.privacy == 'private' %} selected{% endif %}>Private (invite only)</option></select></label>
+</div>
+{% else %}
+<label class="f">Category<select name="category"{% if errors.category %} aria-invalid="true"{% endif %}>{% for c in categories %}<option{% if c == f.category %} selected{% endif %}>{{ c }}</option>{% endfor %}</select>{% if errors.category %}<span class="err">{{ errors.category }}</span>{% endif %}</label>
+{% endif %}
+<label class="f">Description<textarea name="bio" placeholder="What is this club or group about?" maxlength="2000" aria-required="true"{% if errors.bio %} aria-invalid="true" aria-describedby="{{ p }}-cc-bio-err"{% endif %}>{{ f.bio }}</textarea>{% if errors.bio %}<span class="err" id="{{ p }}-cc-bio-err">{{ errors.bio }}</span>{% endif %}</label>
+{% if p != "d" %}
+<div class="stack">
+  <div class="h3" id="{{ p }}-cc-privacy">Privacy</div>
+  <div class="chips" data-chips="single" data-name="privacy" role="group" aria-labelledby="{{ p }}-cc-privacy">
+    <button type="button" class="chip{% if f.privacy != 'private' %} on{% endif %}" data-value="public">Public</button>
+    <button type="button" class="chip{% if f.privacy == 'private' %} on{% endif %}" data-value="private">Private (invite only)</button>
+    <input type="hidden" name="privacy" value="{{ f.privacy }}" data-chip-input="privacy">
+  </div>
+</div>
+{% endif %}
+<div class="card pad row">{% icon "chat" %}<div class="sp"><b class="sm">Create a group chat for members</b><div class="xs muted">Everyone who joins is added automatically</div></div><button type="button" class="switch{% if f.group_chat %} on{% endif %}" role="switch" aria-checked="{% if f.group_chat %}true{% else %}false{% endif %}" data-name="group_chat" aria-label="Create a group chat for members"></button><input type="hidden" name="group_chat" value="{% if f.group_chat %}1{% else %}0{% endif %}" data-switch-input></div>
+{% if p == "d" %}
+<div class="note open"><b>Verification — open decision</b>New clubs are reviewed before they’re listed publicly. Recognized-org officers can auto-approve; everyone else waits ~2 business days for a manual check. To be finalised with Student Programs.</div>
+{% else %}
+<div class="note open"><b>Verification — open decision</b>New clubs go to a review queue before they’re listed publicly (shown as “Pending review” on your profile and the directory). Officer-submitted clubs tied to a recognized BC org can auto-approve; anything else waits for a manual check, target ~2 business days. Exact process to be finalised with Student Programs.</div>
+{% endif %}

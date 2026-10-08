@@ -1,0 +1,17 @@
+{% comment %}
+Directory club card (spec §11.6): banner art → name + check → faces + "214 members · 2 friends" → meets → Follow.
+  c        Club            st      clubs.services.ClubState
+  style    follow_button style ("first" / "card")             uid   "m" / "d"
+  role     True → "Officer" / "Member" line (My clubs)         is_pending  True → gold "Pending review" badge
+The card body opens the club; the Follow form stops propagation.
+{% endcomment %}
+<div class="card" data-href="/clubs/{{ c.pk }}" role="link" tabindex="0" aria-label="{{ c.name }}">
+  <div class="art {{ c.gradient }} banner">{% if c.cover_url %}<img class="photo" src="{{ c.cover_url }}" alt="" loading="lazy">{% endif %}{% icon c.icon %}</div>
+  <div class="pad stack">
+    <div class="row"><b class="sp">{{ c.name }}{% if c.verified %} {% vt %}{% endif %}</b>{% if is_pending %}<span class="badge gold">Pending review</span>{% endif %}</div>
+    <div class="row xs muted">{% if st.friends %}<span class="faces">{% for u in st.friends|slice:":2" %}{% avatar u "s" %}{% endfor %}</span>{% endif %}{{ st.member_count|plural_of:"member" }}{% if st.friend_count %} · {{ st.friend_count|plural_of:"friend" }}{% endif %}</div>
+    {% if role %}<div class="xs muted">{% if st.is_officer %}Officer{% else %}Member{% endif %}</div>{% endif %}
+    {% if c.meets_short %}<div class="xs muted">{{ c.meets_short }}</div>{% endif %}
+    {% include "components/follow_button.html" with club=c member=st.is_member requested=st.requested style=style uid=uid %}
+  </div>
+</div>

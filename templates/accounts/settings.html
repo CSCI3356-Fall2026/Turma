@@ -1,0 +1,70 @@
+{% extends "accounts/settings_base.html" %}
+{# Settings · Notifications (spec §11.10). Switches / Off-Instant change local state; Save commits. #}
+{% block m_back_href %}/profile{% endblock %}
+{% block mobile %}
+<form method="post" action="/settings" id="m-settings-form" class="stack" style="gap:12px" data-ajax data-track data-err-banner="m-settings-err">
+  {% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again.">
+  <div class="h3">Notify me about</div>
+  <div class="card list">
+    {% include "accounts/_switch_row.html" with title="Connection requests" desc="When someone wants to connect, or accepts" name="pref_connection_requests" on=me.pref_connection_requests %}
+    {% include "accounts/_switch_row.html" with title="RSVPs to my events" desc="When someone RSVPs to an event you posted" name="pref_rsvps" on=me.pref_rsvps %}
+    {% include "accounts/_switch_row.html" with title="New messages" desc="Direct messages from your connections" name="pref_messages" on=me.pref_messages %}
+  </div>
+  <div class="h3">Delivery</div>
+  <div class="card list">
+    <div class="item"><div class="grow"><b>In-app</b><span class="xs muted">Bell icon, always on</span></div><span class="badge">Always on</span></div>
+    {% with sent_to="Sent to "|add:me.email %}{% include "accounts/_switch_row.html" with title="Email" desc=sent_to name="pref_email" on=me.pref_email label="Email notifications" %}{% endwith %}
+  </div>
+  <div class="h3">Reminders</div>
+  <div class="card list">
+    {% include "accounts/_switch_row.html" with title="Event reminders" desc="2 hours before" name="pref_event_reminders" on=me.pref_event_reminders %}
+  </div>
+  <div class="h3">Privacy</div>
+  <div class="card list">
+    <button type="button" class="item" data-open="m-pick-bio" aria-haspopup="dialog" style="border-bottom:1px solid var(--line)"><div class="grow"><b>Bio &amp; interests visible to</b><span class="xs muted" id="m-pick-bio-v">{{ privacy_long.privacy_bio_interests }}</span></div>{% icon "arrow" %}</button>
+    <button type="button" class="item" data-open="m-pick-major" aria-haspopup="dialog" style="border-bottom:1px solid var(--line)"><div class="grow"><b>Major &amp; minor visible to</b><span class="xs muted" id="m-pick-major-v">{{ privacy_long.privacy_major_minor }}</span></div>{% icon "arrow" %}</button>
+    <button type="button" class="item" data-open="m-pick-dm" aria-haspopup="dialog"><div class="grow"><b>Who can message me</b><span class="xs muted">Accepted connections only</span></div>{% icon "arrow" %}</button>
+  </div>
+  <a class="btn ghost block" href="/settings/safety" data-discard="m-discard" data-form="m-settings-form">{% icon "shield" %}Report, block and safety</a>
+  <div class="state err" id="m-settings-err" hidden>{% icon "x" %}<div>Couldn’t save. <button type="button" class="link" data-retry="m-settings-form">Retry</button></div></div>
+  <button class="btn block">Save changes</button>
+</form>
+<form method="post" action="/signout" data-confirm="m-signout">{% csrf_token %}<button class="btn danger block">Sign out</button></form>
+<a class="link sm" href="/credits" style="display:block;text-align:center;padding:10px">Photo credits</a>
+{% endblock %}
+{% block m_extra %}
+{% include "accounts/_privacy_picker.html" with id="m-pick-bio" title="Bio &amp; interests visible to" field="privacy_bio_interests" current=me.privacy_bio_interests form="m-settings-form" labels=privacy_labels %}
+{% include "accounts/_privacy_picker.html" with id="m-pick-major" title="Major &amp; minor visible to" field="privacy_major_minor" current=me.privacy_major_minor form="m-settings-form" labels=privacy_labels %}
+{% include "accounts/_privacy_picker.html" with id="m-pick-dm" title="Who can message me" dm=True %}
+{% endblock %}
+
+{% block d_main %}
+<div class="card">
+  <form method="post" action="/settings" id="d-settings-form" data-ajax data-track data-err-banner="d-settings-err">
+    {% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again.">
+    <div class="pad h2">Notification preferences</div>
+    <div class="list">
+      {% for p in prefs %}
+      <div class="item">
+        {% avatar icon=p.icon color=p.color %}
+        <div class="grow"><b>{{ p.title }}</b><span class="xs muted">{{ p.desc }}</span></div>
+        <div class="seg" style="width:220px" role="group" aria-label="{{ p.title }}" data-pref="d-{{ p.field }}">
+          <button type="button" data-v="0" class="{% if not p.on %}on{% endif %}" aria-pressed="{% if p.on %}false{% else %}true{% endif %}">Off</button>
+          <button type="button" data-v="1" class="{% if p.on %}on{% endif %}" aria-pressed="{% if p.on %}true{% else %}false{% endif %}">Instant</button>
+        </div>
+        <input type="hidden" id="d-{{ p.field }}" name="{{ p.field }}" value="{% if p.on %}1{% else %}0{% endif %}">
+      </div>
+      {% endfor %}
+      <div class="item">{% avatar icon="shield" color="c5" %}<div class="grow"><b>System</b><span class="xs muted">Safety and verification only</span></div><span class="badge">Always on</span></div>
+    </div>
+    <div class="pad row" style="border-top:1px solid var(--line)">
+      <b class="sm sp">Deliver via</b><span class="badge">In-app · always on</span>
+      <span class="row sm"><span>Email</span><button type="button" class="switch{% if me.pref_email %} on{% endif %}" role="switch" aria-checked="{% if me.pref_email %}true{% else %}false{% endif %}" data-name="pref_email" aria-label="Email notifications"></button><input type="hidden" name="pref_email" value="{% if me.pref_email %}1{% else %}0{% endif %}" data-switch-input></span>
+    </div>
+    <div class="pad row">
+      <button class="btn">Save</button>
+      <div class="state err" id="d-settings-err" hidden>{% icon "x" %}<div>Couldn’t save. <button type="button" class="link" data-retry="d-settings-form">Retry</button></div></div>
+    </div>
+  </form>
+</div>
+{% endblock %}

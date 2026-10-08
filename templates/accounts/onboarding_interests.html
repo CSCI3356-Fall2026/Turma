@@ -1,0 +1,28 @@
+{% extends "onboarding_base.html" %}
+{% block title %}Pick a few interests{% endblock %}
+{# Step 3 (spec §11.1). Optional: Continue saves (even with 0), Skip keeps interests as they are. #}
+{% block m_back %}<button class="iconbtn plain" form="m-ob-form" name="go" value="back" aria-label="Back">{% icon "back" %}</button>{% endblock %}
+{% block m_body_style %}padding:20px;gap:18px{% endblock %}
+{% block mobile %}
+<form method="post" action="/onboarding/interests" id="m-ob-form" class="stack" style="gap:18px;flex:1" data-interests>
+  {% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again.">
+  <div><h1 class="h1" style="margin:0">Pick a few interests</h1><p class="muted sm">Optional. We’ll tune Home, clubs and events to you.</p></div>
+  {% include "accounts/_interest_chips.html" with style="gap:10px" %}
+  <div class="sp"></div>
+  <div class="xs muted" style="text-align:center" data-count aria-live="polite">{{ count }} selected</div>
+  <button class="btn block">Continue</button>
+  <button class="link" name="go" value="skip" style="text-align:center">Skip for now</button>
+</form>
+{% endblock %}
+
+{% block desktop %}
+<h1 class="h1" style="font-size:30px;margin:8px 0 0">Pick your interests</h1>
+<p class="muted">Step 3 of 5 · we’ll suggest clubs and people</p>
+<form method="post" action="/onboarding/interests" id="d-ob-form" data-interests data-suggest="d-ob-suggest">
+  {% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again.">
+  {% include "accounts/_interest_chips.html" with style="gap:10px;margin:8px 0" %}
+</form>
+<div id="d-ob-suggest" aria-live="polite">{% include "accounts/_ob_suggest.html" %}</div>
+<div class="row" style="margin-top:12px"><button class="btn ghost" form="d-ob-form" name="go" value="back">Back</button><button class="btn sp" form="d-ob-form">Continue</button></div>
+{% endblock %}
+{% block scripts %}{% include "accounts/_scripts.html" %}{% endblock %}

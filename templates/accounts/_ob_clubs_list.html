@@ -1,0 +1,21 @@
+{# Step 4 cards: up to 2 clubs + 1 event (spec §11.1). p = "m" / "d". #}
+{% if fail_mode %}
+  {% include "accounts/_err.html" with what="clubs" %}
+{% else %}
+  {% for c in cards %}
+  <div class="card">
+    <div class="art {{ c.club.gradient }} banner" aria-hidden="true">{% if c.club.cover_url %}<img class="photo" src="{{ c.club.cover_url }}" alt="" loading="lazy">{% endif %}{% icon c.club.icon %}</div>
+    <div class="pad stack"><b>{{ c.club.name }}</b><div class="xs muted">{{ c.members }} members · {{ c.reason }}</div>
+      {% include "components/follow_button.html" with club=c.club member=c.member requested=c.requested style="onboard" uid=p %}
+    </div>
+  </div>
+  {% endfor %}
+  {% if event %}{% with ev=event.ev %}
+  <div class="card">
+    <div class="art {{ ev.gradient }} banner" aria-hidden="true">{% if ev.photo_url %}<img class="photo" src="{{ ev.photo_url }}" alt="" loading="lazy">{% endif %}{% icon ev.icon %}</div>
+    <div class="pad stack"><b>{{ ev.title }}</b><div class="xs muted">{{ ev.start|when_short }} · {{ ev.going_count }} going · {{ event.price }}</div>
+      {% include "components/rsvp_button.html" with ev=ev state=event.state style="onboard" uid=p %}
+    </div>
+  </div>
+  {% endwith %}{% endif %}
+{% endif %}

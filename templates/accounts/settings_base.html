@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{# Settings shell (spec §11.10): mobile back header; desktop .dbody.two with the settings rail. #}
+{% block m_header %}
+<div class="mhdr">
+  <a class="iconbtn plain" href="{% block m_back_href %}/settings{% endblock %}" aria-label="Back" data-back{% if track_form %} data-discard="m-discard" data-form="m-{{ track_form }}"{% endif %}>{% icon "back" %}</a>
+  <div class="ttl sp" style="font-size:20px">{% block m_title %}Settings{% endblock %}</div>
+</div>
+{% endblock %}
+{% block m_overlays %}
+{% block m_extra %}{% endblock %}
+{% include "components/confirm.html" with id="m-signout" kind="sheet" title="Sign out of Turma?" text="You can sign back in anytime with your BC Google account." keep="Cancel" go="Sign out" danger=True %}
+{% include "components/confirm.html" with id="m-discard" kind="sheet" title="Discard changes?" text="Your changes haven’t been saved." keep="Keep editing" go="Discard" danger=True %}
+{% endblock %}
+{% block d_body_class %}two{% endblock %}
+{% block desktop %}
+{% include "accounts/_settings_rail.html" %}
+<div class="col">{% block d_main %}{% endblock %}</div>
+{% endblock %}
+{% block d_overlays %}
+{% include "components/confirm.html" with id="d-signout" kind="modal" title="Sign out of Turma?" text="You can sign back in anytime with your BC Google account." keep="Cancel" go="Sign out" danger=True %}
+{% include "components/confirm.html" with id="d-discard" kind="modal" title="Discard changes?" text="Your changes haven’t been saved." keep="Keep editing" go="Discard" danger=True %}
+{% endblock %}
+{% block scripts %}{% include "accounts/_scripts.html" %}{% endblock %}

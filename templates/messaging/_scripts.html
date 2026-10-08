@@ -1,0 +1,157 @@
+{# Messages page behaviors not covered by turma.js: inbox filter tabs, New chat rules, optimistic sending, desktop auto-read. #}
+<script>
+document.addEventListener("DOMContentLoaded", function () {
+  "use strict";
+  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+  var csrfOf = function (form) { var i = form.querySelector("[name=csrfmiddlewaretoken]"); return i ? i.value : ""; };
+
+  // Inbox filter tabs (mobile): instant filtering; the form still works as ?filter= without JS.
+  $$("form[data-msg-filter]").forEach(function (form) {
+    $$("button[name=filter]", form).forEach(function (b) {
+      b.addEventListener("click", function (e) {
+        e.preventDefault();
+        var f = b.value;
+        $$("button[name=filter]", form).forEach(function (x) { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", String(x === b)); });
+        $$("#m-thread-list [data-k]").forEach(function (row) { row.hidden = f !== "all" && row.dataset.k !== f; });
+        var url = new URL(window.location.href);
+        if (f === "all") url.searchParams.delete("filter"); else url.searchParams.set("filter", f);
+        history.replaceState(null, "", url);
+      });
+    });
+  });
+
+  // New chat: DM = exactly one connection; Group = 2+ connections and a name.
+  $$("form[data-newchat]").forEach(function (form) {
+    var kind = form.querySelector("[name=kind]");
+    var name = form.querySelector("[name=name]");
+    var go = form.querySelector("[data-newchat-go]");
+    var q = form.querySelector("[data-newchat-q]");
+    var none = form.querySelector("[data-newchat-none]");
+    var boxes = $$("input[name=users]", form);
+    var last = null;
+    var valid = function () {
+      var n = boxes.filter(function (b) { return b.checked; }).length;
+      return kind.value === "dm" ? n === 1 : n >= 2 && name.value.trim() !== "";
+    };
+    var refresh = function () { go.disabled = !valid(); };
+    $$("[data-kind]", form).forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        kind.value = btn.dataset.kind;
+        $$("[data-kind]", form).forEach(function (x) { x.classList.toggle("on", x === btn); x.setAttribute("aria-pressed", String(x === btn)); });
+        var group = kind.value === "group";
+        name.disabled = !group;
+        name.required = group;
+        if (!group) {
+          var checked = boxes.filter(function (b) { return b.checked; });
+          var keep = last && last.checked ? last : checked[0];
+          checked.forEach(function (b) { if (b !== keep) b.checked = false; });
+        }
+        refresh();
+      });
+    });
+    boxes.forEach(function (b) {
+      b.addEventListener("change", function () {
+        if (b.checked) {
+          last = b;
+          if (kind.value === "dm") boxes.forEach(function (o) { if (o !== b) o.checked = false; });
+        }
+        refresh();
+      });
+    });
+    name.addEventListener("input", refresh);
+    if (q) {
+      q.addEventListener("keydown", function (e) { if (e.key === "Enter") e.preventDefault(); });
+      q.addEventListener("input", function () {
+        var s = q.value.trim().toLowerCase();
+        var shown = 0;
+        $$("[data-person]", form).forEach(function (row) { var m = !s || row.dataset.person.indexOf(s) !== -1; row.hidden = !m; if (m) shown++; });
+        if (none) none.hidden = shown > 0;
+      });
+    }
+    form.addEventListener("submit", function (e) { if (!valid()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+    refresh();
+  });
+
+  // Composer: Enter sends, empty can't send, optimistic bubble, "Not sent. Tap to retry." on failure.
+  $$("form[data-msg-send]").forEach(function (form) {
+    var input = form.querySelector("input[name=text]");
+    var btn = form.querySelector("button[type=submit]");
+    var list = document.getElementById(form.dataset.list);
+    var sync = function () { btn.disabled = !input.value.trim(); };
+    input.addEventListener("input", sync);
+    sync();
+
+    function failed(bubble, text, error) {
+      var note = document.createElement("button");
+      note.type = "button";
+      note.className = "xs";
+      note.dataset.retry = "";
+      note.textContent = "Not sent. Tap to retry.";
+      note.style.cssText = "align-self:flex-end;color:var(--danger);background:none;border:0;padding:0;margin-top:-8px;font-weight:600;cursor:pointer";
+      note.addEventListener("click", function () { post(text, bubble); });
+      bubble.after(note);
+      bubble.style.opacity = ".6";
+      window.scrollTo(0, document.body.scrollHeight);
+      if (error && window.Turma) window.Turma.toast(error, { error: true });
+    }
+
+    function post(text, bubble) {
+      if (bubble) {
+        var old = bubble.nextElementSibling;
+        if (old && old.hasAttribute("data-retry")) old.remove();
+        bubble.style.opacity = "";
+      } else {
+        bubble = document.createElement("div");
+        bubble.className = "bubble me";
+        bubble.textContent = text;
+        list.appendChild(bubble);
+        window.scrollTo(0, document.body.scrollHeight);
+      }
+      bubble.setAttribute("aria-busy", "true");
+      var fd = new FormData(form);
+      fd.set("text", text);
+      fetch(form.action, {
+        method: "POST", body: fd, credentials: "same-origin",
+        headers: { "X-Requested-With": "fetch", "X-CSRFToken": csrfOf(form) },
+      }).then(function (res) {
+        return res.json().catch(function () { return { ok: false }; });
+      }).then(function (data) {
+        bubble.removeAttribute("aria-busy");
+        if (!data || !data.ok) { failed(bubble, text, data && data.error); return; }
+        var prefill = form.querySelector("[name=prefill]");
+        if (prefill) prefill.remove();
+        bubble.insertAdjacentHTML("afterend", data.html || "");
+        bubble.remove();
+        Object.keys(data.append || {}).forEach(function (sel) {
+          if (sel === "#" + list.id) return;
+          $$(sel).forEach(function (n) { n.insertAdjacentHTML("beforeend", data.append[sel]); });
+        });
+        window.scrollTo(0, document.body.scrollHeight);
+        if (data.toast && window.Turma) window.Turma.toast(data.toast);
+      }).catch(function () {
+        bubble.removeAttribute("aria-busy");
+        failed(bubble, text, null);
+      });
+    }
+
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var text = input.value.trim();
+      if (!text) return;
+      input.value = "";
+      sync();
+      post(text, null);
+    });
+  });
+
+  // Desktop /messages auto-selects the most recent thread: mark it read only when it is actually shown.
+  var auto = document.querySelector("[data-auto-read]");
+  if (auto && window.matchMedia("(min-width: 768px)").matches) {
+    var tok = document.querySelector("input[name=csrfmiddlewaretoken]");
+    fetch(auto.dataset.autoRead, {
+      method: "POST", credentials: "same-origin",
+      headers: { "X-Requested-With": "fetch", "X-CSRFToken": tok ? tok.value : "" },
+    }).catch(function () {});
+  }
+});
+</script>

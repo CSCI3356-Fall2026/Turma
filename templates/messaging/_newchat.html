@@ -1,0 +1,30 @@
+{% comment %}
+New chat (spec §11.8): p = "m" → bottom sheet, "d" → modal. Only accepted connections (most recently
+messaged first). Direct message = exactly one person; Group chat = 2+ people and a name.
+The checkbox/segment rules run in messaging/_scripts.html; the server re-checks everything (start_chat).
+{% endcomment %}
+{% if p == "m" %}<div class="sheet" id="m-newchat" hidden aria-labelledby="m-newchat-t"{% if open_new %} data-open-on-load{% endif %}>{% else %}<div class="modal-scrim" id="d-newchat" hidden{% if open_new %} data-open-on-load{% endif %}>{% endif %}
+<form method="post" action="/messages/new" {% if p == "d" %}class="modal" aria-labelledby="d-newchat-t"{% else %}class="stack" style="gap:14px"{% endif %} data-ajax data-newchat>
+  {% csrf_token %}<input type="hidden" name="kind" value="dm"><input type="hidden" name="_err" value="Couldn’t start the chat. Try again.">
+  <div class="between row"><div class="h2" id="{{ p }}-newchat-t">New chat</div>{% if p == "m" %}<button type="button" class="link" data-close>Close</button>{% else %}<button type="button" class="iconbtn plain" data-close aria-label="Close">{% icon "x" %}</button>{% endif %}</div>
+  <div class="seg" role="group" aria-label="Chat type"><button type="button" class="on" data-kind="dm" aria-pressed="true">Direct message</button><button type="button" data-kind="group" aria-pressed="false">Group chat</button></div>
+  <label class="f">To<input placeholder="Search your connections" autocomplete="off" data-newchat-q{% if not contacts %} disabled{% endif %}></label>
+  {% if contacts %}
+  <div class="stack"><div class="h3">Suggested connections</div>
+    {% for u in contacts %}
+      <label class="row" data-person="{{ u.name|lower }}"><input type="checkbox" name="users" value="{{ u.pk }}" style="width:18px;min-height:18px">{% avatar u "s" %}<span class="sp sm">{{ u.name_year }}</span></label>
+    {% endfor %}
+    <div class="xs muted" hidden data-newchat-none>No connections match.</div>
+  </div>
+  {% else %}
+  <div class="sm muted">You don’t have any connections yet. <a class="link" href="/connections">Find people</a></div>
+  {% endif %}
+  <label class="f">Group name (group chats only)<input name="name" placeholder="e.g. Reservoir crew" maxlength="80" autocomplete="off" disabled></label>
+  {% if p == "m" %}
+  <div class="xs muted row">{% icon "shield" %}<span>You can only message accepted connections — see <a class="link" href="/profile?tab=following">Following</a> to manage who that is.</span></div>
+  {% else %}
+  <div class="xs muted row">{% icon "shield" %}You can only message accepted connections.</div>
+  {% endif %}
+  <button class="btn block" type="submit" disabled data-newchat-go>Start chat</button>
+</form>
+</div>

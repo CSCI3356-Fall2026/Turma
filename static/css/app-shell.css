@@ -1,0 +1,109 @@
+/* Turma app shell — the only CSS beyond turma.css (spec §3.4 and every [ADD] rule).
+   turma.css is the design system verbatim; nothing here restyles it. */
+
+/* Server-rendered pages carry both layouts; the viewport picks one (spec §3.2). */
+@media (min-width:768px){.m-shell,.m-only{display:none!important}}
+@media (max-width:767.98px){.d-shell,.d-only{display:none!important}}
+body{background:var(--bg)}
+body[data-theme=mkt]{background:#fff}
+
+/* Mobile shell: replaces the .phone mockup frame */
+.m-shell{min-height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--text)}
+.m-shell>.mhdr{position:sticky;top:0;z-index:6}
+.m-shell>.pbody{flex:1;overflow:visible;padding-bottom:calc(12px + 66px + env(safe-area-inset-bottom))}
+.m-shell.no-nav>.pbody{padding-bottom:calc(12px + env(safe-area-inset-bottom))}
+.m-shell>.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:7;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.m-shell .cta{position:sticky;bottom:calc(66px + env(safe-area-inset-bottom))}
+.m-shell.no-nav .cta{bottom:0}
+.m-shell .scrim,.m-shell .sheet{position:fixed}
+.m-shell .sheet{max-width:100%}
+/* Desktop shell: replaces the .desk mockup frame */
+.d-shell{min-height:100vh;display:grid;grid-template-columns:200px minmax(0,1fr);grid-template-rows:auto 1fr;background:var(--bg);color:var(--text)}
+.d-shell>.snav{grid-row:1/3;position:sticky;top:0;height:100vh;border-right:1px solid var(--line);background:var(--card);padding:16px 12px;display:flex;flex-direction:column;gap:2px}
+.d-shell>.dnav{position:sticky;top:0;z-index:15}
+.d-shell>.dbody{max-width:1080px;width:100%;padding-bottom:76px}
+.d-shell .dock,.d-shell .modal-scrim{position:fixed}
+.d-shell .ndrop{position:fixed;top:64px}
+@media(max-width:1000px){.d-shell{grid-template-columns:64px minmax(0,1fr)}}
+/* Toasts as a global layer */
+.toast{position:fixed}
+.toast.d{left:50%;right:auto;bottom:24px;transform:translateX(-50%);width:min(440px,calc(100vw - 32px))}
+.m-shell.no-nav ~ .toast,.toast.m-nonav{bottom:24px}
+/* Disabled buttons (mockup uses opacity .6 inline) */
+.btn:disabled,.btn[aria-disabled=true]{opacity:.6;cursor:not-allowed;filter:none;transform:none}
+/* Form validation */
+.f .err{color:var(--danger);font-weight:600;font-size:12.5px}
+input[aria-invalid=true],select[aria-invalid=true],textarea[aria-invalid=true]{border-color:var(--danger)}
+/* Pressed bell / toggled icon buttons */
+.iconbtn[aria-pressed=true]{background:var(--gold-soft);color:var(--maroon)}
+
+/* ---- [ADD] rules, each built only from existing tokens ---- */
+
+/* Onboarding: no shell chrome. Desktop = 260px brand panel + step panel; tablet = centered card. */
+.ob-desk{min-height:100vh;display:grid;place-items:center;padding:24px;background:var(--bg)}
+.ob-desk>.dbody.two{width:100%;max-width:1080px;min-height:560px;padding:0;gap:0;background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+@media(max-width:1000px){
+  .ob-desk>.dbody.two{max-width:520px;grid-template-columns:1fr}
+  .ob-desk .ob-brand{min-height:200px!important;padding:24px!important}
+  .ob-desk .ob-brand .ob-display{font-size:30px!important}
+  .ob-desk .ob-brand .col{display:none}
+  .ob-desk .ob-step{padding:32px!important}
+}
+
+/* Top-bar search becomes an icon button at tablet width */
+.dnav .search-btn{display:none}
+@media(max-width:1000px){.dnav .search-btn{display:inline-grid}}
+
+/* "Community Guidelines" and other inline links: underline on hover/focus */
+.link.u:hover,.link.u:focus-visible{text-decoration:underline}
+
+/* Dual-thumb price range over the .range look */
+.range-dual{position:relative;height:24px;margin:6px 4px}
+.range-dual .range{position:absolute;left:0;right:0;top:9px;margin:0}
+.range-dual input[type=range]{position:absolute;inset:0;width:100%;min-height:0;height:24px;margin:0;padding:0;border:0;background:none;pointer-events:none;-webkit-appearance:none;appearance:none}
+.range-dual input[type=range]::-webkit-slider-thumb{pointer-events:auto;-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid var(--accent);cursor:pointer}
+.range-dual input[type=range]::-moz-range-thumb{pointer-events:auto;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid var(--accent);cursor:pointer}
+.range-dual input[type=range]::-webkit-slider-runnable-track{background:none}
+.range-dual input[type=range]::-moz-range-track{background:none}
+
+/* Chips / checks / radios rendered as buttons keep the design look */
+button.chip{font:inherit;font-size:13px;font-weight:600;color:inherit}
+button.chip.on{color:var(--bg)}
+button.chk{background:none;border:0;padding:0;cursor:pointer;color:inherit;font:inherit;font-size:13.5px;text-align:left;width:100%}
+button.item{background:none;border:0;font:inherit;color:inherit;text-align:left;width:100%;cursor:pointer}
+.radio-row{display:flex;align-items:center;gap:10px;min-height:44px;font-size:13.5px;cursor:pointer}
+.radio-row input{width:18px;height:18px;min-height:0;margin:0;accent-color:var(--accent);flex:none}
+label.row input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;accent-color:var(--accent);flex:none}
+
+/* Clickable cards */
+[data-href]{cursor:pointer}
+
+/* Star rating buttons (44px, gold when selected) */
+.stars{display:flex;gap:6px}
+.stars button{width:44px;height:44px;border-radius:50%;border:0;background:var(--chip);color:var(--muted);font-size:22px;display:grid;place-items:center;cursor:pointer}
+.stars button.on{background:var(--gold-soft);color:var(--gold)}
+.stars button.on .ic svg path{fill:currentColor}
+
+/* Real photos inside avatars and art boxes */
+.av img{width:100%;height:100%;border-radius:inherit;object-fit:cover}
+.art>img.photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+.gallery{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
+.gallery::-webkit-scrollbar{display:none}
+.gallery>*{flex:0 0 100%;scroll-snap-align:start}
+
+/* Offline bar under the header / top bar */
+.offline-bar{border-radius:0;padding:8px 14px;font-size:12.5px}
+
+/* Comment rows */
+.cmt{font-size:12.5px}.cmt .link.xs{margin-left:6px;color:var(--muted);font-weight:600;font-size:11.5px}
+
+/* Visually hidden (labels for icon-only inputs) */
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);border:0}
+
+@media (prefers-reduced-motion:reduce){.skel{animation:none}.switch:after{transition:none}}
+
+/* Row dividers for button rows inside lists (button.item resets borders) */
+.list>button.item{border-bottom:1px solid var(--line)}
+.list>button.item:last-child{border-bottom:0}
+/* Modals on onboarding pages (no .d-shell there) */
+.ob-desk .modal-scrim,.m-shell .modal-scrim{position:fixed}

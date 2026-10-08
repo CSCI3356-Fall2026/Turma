@@ -1,0 +1,513 @@
+"""Connections, privacy, blocking, notifications and sign-in (spec §8.1–8.5, §8.11–8.13).
+
+Views call these functions instead of touching models directly, so every rule lives in one place.
+"""
+
+from dataclasses import dataclass
+from datetime import timedelta
+
+from django.db import transaction
+from django.db.models import Q, QuerySet
+
+from core.clock import now
+from core.fmt import and_list, plural
+
+from .models import Connection, ConnectionRequestLog, EmailLog, Notification, Report, User
+
+DAILY_REQUEST_LIMIT = 20
+
+
+class ServiceError(Exception):
+    """A rule was broken. The message is user-facing copy for an error toast."""
+
+
+# ---------------------------------------------------------------- blocking
+
+def blocked_ids(me: User) -> set[str]:
+    """Everyone hidden from me: people I blocked and people who blocked me."""
+    mine = set(me.blocked.values_list("pk", flat=True))
+    theirs = set(User.objects.filter(blocked=me).values_list("pk", flat=True))
+    return mine | theirs
+
+
+def visible_users(me: User) -> QuerySet[User]:
+    return User.objects.exclude(pk__in=blocked_ids(me)).filter(is_staff=False)
+
+
+def block(me: User, other: User) -> None:
+    """Block: removes any connection or request and hides each from the other."""
+    with transaction.atomic():
+        me.blocked.add(other)
+        Connection.objects.filter(
+            Q(from_user=me, to_user=other) | Q(from_user=other, to_user=me)
+        ).delete()
+
+
+def unblock(me: User, other: User) -> None:
+    me.blocked.remove(other)
+
+
+# ---------------------------------------------------------------- connections
+
+def _pair(me: User, other: User) -> Connection | None:
+    return Connection.objects.filter(
+        Q(from_user=me, to_user=other) | Q(from_user=other, to_user=me)
+    ).first()
+
+
+def relation(me: User, other: User) -> str:
+    """'self' | 'connected' | 'sent' | 'received' | 'none' | 'blocked'."""
+    if me.pk == other.pk:
+        return "self"
+    if other.pk in blocked_ids(me):
+        return "blocked"
+    c = _pair(me, other)
+    if c is None:
+        return "none"
+    if c.status == Connection.ACCEPTED:
+        return "connected"
+    return "sent" if c.from_user_id == me.pk else "received"
+
+
+def connection_with(me: User, other: User) -> Connection | None:
+    return _pair(me, other)
+
+
+def connected_ids(user: User) -> set[str]:
+    rows = Connection.objects.filter(
+        Q(from_user=user) | Q(to_user=user), status=Connection.ACCEPTED
+    ).values_list("from_user_id", "to_user_id")
+    return {b if a == user.pk else a for a, b in rows}
+
+
+def are_connected(a: User, b: User) -> bool:
+    return Connection.objects.filter(
+        Q(from_user=a, to_user=b) | Q(from_user=b, to_user=a), status=Connection.ACCEPTED
+    ).exists()
+
+
+def friends(me: User) -> QuerySet[User]:
+    """Accepted connections, minus blocks."""
+    return User.objects.filter(pk__in=connected_ids(me) - blocked_ids(me))
+
+
+def request_connection(me: User, other: User, note: str = "") -> Connection:
+    rel = relation(me, other)
+    if rel in ("self", "blocked"):
+        raise ServiceError("You can’t connect with this person.")
+    if rel == "connected":
+        raise ServiceError(f"You’re already connected with {other.name}.")
+    if rel == "received":  # they already asked: accept instead
+        c = _pair(me, other)
+        assert c is not None
+        accept_connection(me, c)
+        return c
+    if rel == "sent":
+        c = _pair(me, other)
+        assert c is not None
+        return c
+    since = now() - timedelta(days=1)
+    if ConnectionRequestLog.objects.filter(user=me, created_at__gte=since).count() >= DAILY_REQUEST_LIMIT:
+        raise ServiceError("You’ve sent a lot of requests today. Try again tomorrow.")
+    with transaction.atomic():
+        c = Connection.objects.create(from_user=me, to_user=other, note=note.strip()[:300])
+        ConnectionRequestLog.objects.create(user=me)
+        notify(
+            other, "connection_request", f"{me.name} sent you a connection request",
+            href="/connections", actor=me,
+        )
+    return c
+
+
+def accept_connection(me: User, c: Connection) -> None:
+    if c.to_user_id != me.pk or c.status != Connection.PENDING:
+        raise ServiceError("That request isn’t available anymore.")
+    c.status = Connection.ACCEPTED
+    c.accepted_at = now()
+    c.save(update_fields=["status", "accepted_at"])
+    notify(
+        c.from_user, "connection_accepted", f"{me.name} accepted your connection request",
+        href=f"/u/{me.pk}", actor=me,
+    )
+
+
+def decline_connection(me: User, c: Connection) -> None:
+    """Silent: the requester isn't told, and it disappears from their Sent list too."""
+    if c.to_user_id != me.pk or c.status != Connection.PENDING:
+        raise ServiceError("That request isn’t available anymore.")
+    c.delete()
+
+
+def cancel_connection(me: User, c: Connection) -> None:
+    if c.from_user_id != me.pk or c.status != Connection.PENDING:
+        raise ServiceError("That request isn’t available anymore.")
+    c.delete()
+
+
+def remove_connection(me: User, other: User) -> None:
+    """Ends the connection. Existing DMs become read-only (enforced in messaging.services)."""
+    Connection.objects.filter(
+        Q(from_user=me, to_user=other) | Q(from_user=other, to_user=me), status=Connection.ACCEPTED
+    ).delete()
+
+
+def received_requests(me: User) -> QuerySet[Connection]:
+    return (
+        Connection.objects.filter(to_user=me, status=Connection.PENDING)
+        .exclude(from_user__in=blocked_ids(me))
+        .select_related("from_user")
+    )
+
+
+def sent_requests(me: User) -> QuerySet[Connection]:
+    return (
+        Connection.objects.filter(from_user=me, status=Connection.PENDING)
+        .exclude(to_user__in=blocked_ids(me))
+        .select_related("to_user")
+    )
+
+
+def accepted_connections(me: User) -> list[Connection]:
+    hidden = blocked_ids(me)
+    rows = (
+        Connection.objects.filter(Q(from_user=me) | Q(to_user=me), status=Connection.ACCEPTED)
+        .select_related("from_user", "to_user")
+        .order_by("-accepted_at")
+    )
+    return [c for c in rows if c.other(me).pk not in hidden]
+
+
+def requests_banner_text(me: User) -> str:
+    """'Dana L. and Theo B. want to connect' / 'A wants to connect' / 'A, B and 3 others want to connect'."""
+    names = [c.from_user.name for c in received_requests(me).order_by("-created_at")]
+    if not names:
+        return ""
+    if len(names) == 1:
+        return f"{names[0]} wants to connect"
+    if len(names) == 2:
+        return f"{and_list(names)} want to connect"
+    return f"{names[0]}, {names[1]} and {len(names) - 2} others want to connect"
+
+
+# ---------------------------------------------------------------- reasons & suggestions
+
+def _club_ids(user: User) -> set[str]:
+    return set(user.memberships.values_list("club_id", flat=True))
+
+
+def mutual_friend_count(me: User, other: User) -> int:
+    return len(connected_ids(me) & connected_ids(other))
+
+
+def reason_line(me: User, other: User) -> str:
+    """Why this person (spec §11.8): shared clubs, mutual connections, shared interest, else major."""
+    from clubs.models import Club
+
+    shared = _club_ids(me) & _club_ids(other)
+    if len(shared) == 1:
+        return f"also in {Club.objects.get(pk=next(iter(shared))).name}"
+    if len(shared) > 1:
+        return f"{len(shared)} mutual clubs"
+    mutual = mutual_friend_count(me, other)
+    if mutual:
+        major = f"{other.major} · " if other.major and can_see_major(me, other) else ""
+        return f"{major}{plural(mutual, 'mutual friend')}"
+    common = [i for i in other.interests if i in me.interests]
+    if common and can_see_bio(me, other):
+        return ", ".join(common[:2])
+    return other.major if other.major and can_see_major(me, other) else "BC student"
+
+
+def connected_reason(me: User, other: User) -> str:
+    """'2 mutual clubs' | 'Data Science Society' | 'Live music' | 'Market seller'."""
+    from clubs.models import Club
+
+    shared = _club_ids(me) & _club_ids(other)
+    if len(shared) > 1:
+        return f"{len(shared)} mutual clubs"
+    if shared:
+        return Club.objects.get(pk=next(iter(shared))).name
+    common = [i for i in other.interests if i in me.interests]
+    if common:
+        return common[0]
+    if other.listings.exists():
+        return "Market seller"
+    return other.major or "BC student"
+
+
+@dataclass
+class PersonSuggestion:
+    user: User
+    reason: str
+    score: int
+
+
+def suggest_people(me: User, by: str = "all", limit: int = 3) -> list[PersonSuggestion]:
+    """People you may know: not connected, no pending request, not blocked.
+    by = 'year' | 'interest' | 'club' | 'all' (onboarding step 5 re-ranks/filters)."""
+    exclude = connected_ids(me) | blocked_ids(me) | {me.pk}
+    pending = Connection.objects.filter(Q(from_user=me) | Q(to_user=me), status=Connection.PENDING)
+    exclude |= {c.other(me).pk for c in pending.select_related("from_user", "to_user")}
+    mine = _club_ids(me)
+    out: list[PersonSuggestion] = []
+    for u in User.objects.exclude(pk__in=exclude).filter(onboarding_complete=True, is_staff=False):
+        shared_clubs = len(mine & _club_ids(u))
+        shared_interests = len(set(me.interests) & set(u.interests))
+        same_year = bool(me.class_year) and me.class_year == u.class_year
+        mutual = mutual_friend_count(me, u)
+        if by == "year" and not same_year:
+            continue
+        if by == "interest" and not shared_interests:
+            continue
+        if by == "club" and not shared_clubs:
+            continue
+        score = shared_clubs * 5 + mutual * 3 + shared_interests * 2 + (2 if same_year else 0) + (1 if u.major == me.major else 0)
+        if by == "all" and score == 0:
+            continue
+        out.append(PersonSuggestion(u, onboarding_reason(me, u, by), score))
+    out.sort(key=lambda s: (-s.score, s.user.name))
+    return out[:limit]
+
+
+def onboarding_reason(me: User, other: User, by: str) -> str:
+    """'CS major · Also in Data Science Society', 'Running · 2 mutual clubs', 'Undeclared · Live music, CS'."""
+    from clubs.models import Club
+    from core.fmt import major_short
+
+    major = major_short(other.major)
+    shared = _club_ids(me) & _club_ids(other)
+    common = [i for i in other.interests if i in me.interests]
+    if by == "club" or (by != "interest" and shared):
+        if len(shared) == 1:
+            return f"{major + ' major · ' if major else ''}Also in {Club.objects.get(pk=next(iter(shared))).name}"
+        if shared:
+            lead = common[0] if common else major
+            return f"{lead} · {len(shared)} mutual clubs"
+    if common:
+        return f"{major} · {', '.join(common[:2])}" if major else ", ".join(common[:2])
+    if by == "all":
+        return reason_line(me, other)
+    return f"{major} major" if major else "BC student"
+
+
+# ---------------------------------------------------------------- privacy
+
+def _visible(level: str, me: User, other: User) -> bool:
+    if me.pk == other.pk or level in ("everyone", "bc"):
+        return True  # every signed-in user is a BC student
+    return are_connected(me, other)
+
+
+def can_see_bio(me: User, other: User) -> bool:
+    return _visible(other.privacy_bio_interests, me, other)
+
+
+def can_see_major(me: User, other: User) -> bool:
+    return _visible(other.privacy_major_minor, me, other)
+
+
+def can_see_connection_details(me: User, other: User) -> bool:
+    """Clubs and RSVPs on a profile are connections-only."""
+    return me.pk == other.pk or are_connected(me, other)
+
+
+# ---------------------------------------------------------------- notifications
+
+PREF_FOR_KIND = {
+    "connection_request": "pref_connection_requests",
+    "connection_accepted": "pref_connection_requests",
+    "rsvp_to_your_event": "pref_rsvps",
+    "event_reminder": "pref_event_reminders",
+    "message": "pref_messages",
+    "club_update": "pref_clubs",
+    "market_inquiry": "pref_market",
+}
+META_FOR_KIND = {
+    "connection_request": "Connections",
+    "connection_accepted": "Connections",
+    "rsvp_to_your_event": "RSVP to your event",
+    "event_reminder": "Event reminder",
+    "message": "Message",
+    "club_update": "Club",
+    "market_inquiry": "Market message",
+}
+
+
+def notify(
+    user: User, kind: str, text: str, *, href: str, actor: User | None = None,
+    club=None, thread=None, meta: str | None = None,
+) -> Notification | None:
+    """Deliver a notification if the matching pref is on. In-app is always on when it's
+    delivered; email is logged only if the user's email pref is on (spec §8.11)."""
+    if actor is not None and actor.pk == user.pk:
+        return None
+    if actor is not None and actor.pk in blocked_ids(user):
+        return None
+    if not getattr(user, PREF_FOR_KIND[kind]):
+        return None
+    n = Notification.objects.create(
+        user=user, kind=kind, text=text, meta=meta or META_FOR_KIND[kind], href=href,
+        actor=actor, club=club, thread=thread,
+    )
+    if user.pref_email:
+        EmailLog.objects.create(to=user.email, subject=text)
+    return n
+
+
+def has_unseen_notifications(me: User) -> bool:
+    return me.notifications.filter(seen=False).exists()
+
+
+def recent_notifications(me: User, limit: int = 20) -> list[Notification]:
+    hidden = blocked_ids(me)
+    rows = me.notifications.select_related("actor", "club")[: limit + 10]
+    return [n for n in rows if n.actor_id is None or n.actor_id not in hidden][:limit]
+
+
+def mark_all_seen(me: User) -> None:
+    me.notifications.filter(seen=False).update(seen=True)
+
+
+def mark_read(me: User, notification_id: int) -> Notification | None:
+    n = me.notifications.filter(pk=notification_id).first()
+    if n:
+        n.read = True
+        n.seen = True
+        n.save(update_fields=["read", "seen"])
+    return n
+
+
+# ---------------------------------------------------------------- safety
+
+def report(me: User, target_type: str, target_id: str, reason: str, details: str = "") -> Report:
+    if not reason:
+        raise ServiceError("Pick a reason for the report.")
+    return Report.objects.create(
+        reporter=me, target_type=target_type, target_id=target_id, reason=reason, details=details.strip()[:2000],
+    )
+
+
+# ---------------------------------------------------------------- sign-in
+
+@dataclass
+class SignInResult:
+    user: User | None = None
+    is_new: bool = False
+    blocked_email: str = ""
+
+
+def sign_in_with_google_profile(email: str, email_verified: bool, hd: str, name: str, picture: str = "") -> SignInResult:
+    """Only verified @bc.edu Google accounts get in. Anything else is blocked and nothing is stored.
+
+    This is the single entry point the real Google sign-in (accounts.google) should call after it
+    has verified the ID token. The dev picker calls it with the same arguments.
+    """
+    email = email.strip().lower()
+    if not (email.endswith("@bc.edu") and email_verified and hd == "bc.edu"):
+        return SignInResult(blocked_email=email)
+    user = User.objects.filter(email__iexact=email).first()
+    if user:
+        if picture and picture != user.google_photo_url:  # keep the Google photo current
+            user.google_photo_url = picture
+            user.save(update_fields=["google_photo_url"])
+        return SignInResult(user=user, is_new=False)
+    parts = name.split()
+    display = f"{parts[0]} {parts[-1][0]}." if len(parts) > 1 else (parts[0] if parts else email.split("@")[0])
+    initials = "".join(p[0] for p in parts[:2]).upper() if parts else email[:2].upper()
+    user = User.objects.create(
+        username=email, email=email, name=display, initials=initials, color="c2",
+        google_photo_url=picture, onboarding_complete=False, gradient="g2",
+    )
+    return SignInResult(user=user, is_new=True)
+
+
+# ---------------------------------------------------------------- onboarding, profile & settings helpers
+
+PRIVACY_SHORT = {"everyone": "Everyone", "bc": "BC only", "connections": "Connections"}
+PRIVACY_LONG = {"everyone": "Everyone", "bc": "BC students only", "connections": "Connections only"}
+PREF_FIELDS = [
+    "pref_connection_requests", "pref_messages", "pref_rsvps", "pref_event_reminders",
+    "pref_clubs", "pref_market", "pref_email",
+]
+
+
+def onboarding_people(me: User, by: str = "year", limit: int = 3) -> list[tuple[PersonSuggestion, str]]:
+    """Onboarding step 5: like suggest_people(), but people I've just sent a request to stay in the
+    list (shown as "Pending") so the list doesn't reshuffle after each tap. Returns (suggestion, rel)."""
+    exclude = connected_ids(me) | blocked_ids(me) | {me.pk}
+    received = Connection.objects.filter(to_user=me, status=Connection.PENDING).values_list("from_user_id", flat=True)
+    exclude |= set(received)
+    sent = set(Connection.objects.filter(from_user=me, status=Connection.PENDING).values_list("to_user_id", flat=True))
+    mine = _club_ids(me)
+    rows: list[PersonSuggestion] = []
+    for u in User.objects.exclude(pk__in=exclude).filter(onboarding_complete=True, is_staff=False):
+        shared_clubs = len(mine & _club_ids(u))
+        shared_interests = len(set(me.interests) & set(u.interests))
+        same_year = bool(me.class_year) and me.class_year == u.class_year
+        if by == "year" and not same_year:
+            continue
+        if by == "interest" and not shared_interests:
+            continue
+        if by == "club" and not shared_clubs:
+            continue
+        mutual = mutual_friend_count(me, u)
+        score = shared_clubs * 5 + mutual * 3 + shared_interests * 2 + (2 if same_year else 0) + (1 if u.major == me.major else 0)
+        rows.append(PersonSuggestion(u, onboarding_reason(me, u, by), score))
+    rows.sort(key=lambda s: (-s.score, s.user.name))
+    return [(s, "sent" if s.user.pk in sent else "none") for s in rows[:limit]]
+
+
+def onboarding_event(me: User):
+    """Onboarding step 4: one upcoming public event matched to my interests (and major), soonest first."""
+    from clubs.services import MAJOR_INTERESTS
+    from core.constants import CATEGORY_INTERESTS
+    from events.services import visible_events
+
+    mine = set(me.interests) | set(MAJOR_INTERESTS.get(me.major or "", []))
+    horizon = now() + timedelta(days=14)
+    best, best_key = None, None
+    for ev in visible_events(me):
+        if ev.visibility != "public" or ev.host_user_id == me.pk or ev.start > horizon or ev.start < now():
+            continue
+        tags = set(ev.host_club.interests or CATEGORY_INTERESTS.get(ev.host_club.category, [])) if ev.host_club_id else set()
+        # Any interest/major match first, then the soonest (so tonight's matching event leads).
+        key = (not (mine & tags), ev.start)
+        if best_key is None or key < best_key:
+            best, best_key = ev, key
+    return best
+
+
+def major_line(user: User, *, short: bool = True, year: bool = True) -> str:
+    """'CS major · Econ minor · Class of 2029' (missing parts omitted)."""
+    from core.fmt import major_profile_short
+
+    f = major_profile_short if short else (lambda m: m or "")
+    parts = []
+    if user.major and user.second_major:
+        parts.append(f"{f(user.major)} and {f(user.second_major)} majors")
+    elif user.major:
+        parts.append(f"{f(user.major)} major")
+    if user.minor:
+        parts.append(f"{f(user.minor)} minor")
+    if year and user.class_year:
+        parts.append("Grad student" if user.class_year == "Grad" else f"Class of {user.class_year}")
+    return " · ".join(parts)
+
+
+def save_preferences(me: User, data) -> None:
+    """Notification prefs ('1'/'0') and privacy levels. Only keys present in `data` change."""
+    fields = []
+    for key in PREF_FIELDS:
+        if key in data:
+            setattr(me, key, data.get(key) == "1")
+            fields.append(key)
+    for key in ("privacy_bio_interests", "privacy_major_minor"):
+        if data.get(key) in PRIVACY_LONG:
+            setattr(me, key, data.get(key))
+            fields.append(key)
+    if fields:
+        me.save(update_fields=fields)
+
+
+def blocked_people(me: User) -> QuerySet[User]:
+    return me.blocked.all().order_by("name")

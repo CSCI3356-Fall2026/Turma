@@ -1,0 +1,52 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#8A1F2F">
+  <title>{% block title %}Turma{% endblock %} · Turma</title>
+  <link rel="stylesheet" href="{% static 'css/turma.css' %}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&display=swap">
+  <link rel="stylesheet" href="{% static 'css/app-shell.css' %}">
+  <link rel="stylesheet" href="{% static 'css/editorial.css' %}">
+  {% block head %}{% endblock %}
+</head>
+{# Every page renders a mobile shell (< 768px) and a desktop shell (≥ 768px); CSS shows one. #}
+<body data-tabbar="{% block tabbar_state %}on{% endblock %}"{% if shell.theme %} data-theme="{{ shell.theme }}"{% endif %}>
+{% csrf_token %}
+{% block shells %}
+<div class="m-shell {% block m_class %}{% endblock %}"{% if shell.theme %} data-theme="{{ shell.theme }}"{% endif %}>
+  {% block m_header %}{% endblock %}
+  {% if offline %}<div class="state warn offline-bar">{% icon "clock" %}You’re offline. Changes will sync when you’re back.</div>{% endif %}
+  {% block m_under_header %}{% endblock %}
+  <main class="pbody" {% block m_body_attrs %}{% endblock %}>
+    {% block mobile %}{% endblock %}
+  </main>
+  {% block tabbar %}{% include "shell/tabbar.html" %}{% endblock %}
+  {% include "shell/create_sheet.html" %}
+  {% include "shell/notif_sheet.html" %}
+  {% include "shell/account_sheet.html" %}
+  {% include "components/shared_overlays.html" with p="m" %}
+  {% block m_overlays %}{% endblock %}
+</div>
+
+<div class="d-shell {% block d_class %}{% endblock %}"{% if shell.theme %} data-theme="{{ shell.theme }}"{% endif %}>
+  {% include "shell/snav.html" %}
+  {% include "shell/dnav.html" %}
+  <main class="dbody {% block d_body_class %}{% endblock %}" {% block d_body_attrs %}{% endblock %}>
+    {% if offline %}<div class="state warn offline-bar" style="grid-column:1/-1">{% icon "clock" %}You’re offline. Changes will sync when you’re back.</div>{% endif %}
+    {% block desktop %}{% endblock %}
+  </main>
+  {% if shell.show_dock %}{% include "shell/dock.html" %}{% endif %}
+  {% include "components/shared_overlays.html" with p="d" %}
+  {% block d_overlays %}{% endblock %}
+</div>
+{% endblock %}
+
+{% include "shell/toast.html" %}
+<script src="{% static 'js/turma.js' %}" defer></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

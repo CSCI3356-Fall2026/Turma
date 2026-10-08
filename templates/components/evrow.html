@@ -1,0 +1,12 @@
+{% comment %}
+Event row (.evrow): 84px art + eyebrow "SAT · 8PM" + title + pin "{place} · {n} going" (or "{n} spots").
+  ev  Event
+{% endcomment %}
+<a class="evrow" href="/events/{{ ev.pk }}">
+  <div class="art {{ ev.gradient }}" aria-hidden="true">{% if ev.photo_url %}<img class="photo" src="{{ ev.photo_url }}" alt="" loading="lazy">{% endif %}{% icon ev.icon %}</div>
+  <div class="sp stack" style="gap:2px">
+    <div class="xs" style="color:var(--maroon);font-weight:800">{{ ev.start|eyebrow }}</div>
+    <b>{{ ev.title }}</b>
+    <div class="going">{% icon "pin" %}{{ ev.place }} · {% if ev.capacity is not None %}{{ ev.spots_left }} spots{% else %}{{ ev.going_count|compact_count }} going{% endif %}</div>
+  </div>
+</a>

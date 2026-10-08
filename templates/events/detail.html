@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}{{ ev.title }}{% endblock %}
+
+{% block m_body_attrs %}style="padding:0 0 calc(66px + env(safe-area-inset-bottom));gap:0"{% endblock %}
+{% block mobile %}
+<div class="flyer" style="border-radius:0;aspect-ratio:1">
+  <div class="art {{ ev.gradient }}">{% if ev.photo_url %}<img class="photo" src="{{ ev.photo_url }}" alt="{{ ev.title }}" loading="lazy">{% endif %}{% icon ev.icon %}</div>
+  <div class="top">
+    <a class="iconbtn" style="background:rgba(255,255,255,.9)" href="/events" data-back aria-label="Back">{% icon "back" %}</a>
+    <span class="row">
+      <button type="button" class="iconbtn" style="background:rgba(255,255,255,.9)" data-share data-title="{{ ev.title }}" data-url="/events/{{ ev.pk }}" aria-label="Share event">{% icon "share" %}</button>
+      <form method="post" action="/events/{{ ev.pk }}/interested" data-ajax="toggle" style="display:contents">{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again.">
+        <button class="iconbtn{% if interested %} on{% endif %}" style="background:rgba(255,255,255,.9)" aria-pressed="{% if interested %}true{% else %}false{% endif %}" aria-label="Interested">{% icon "heart" %}</button>
+      </form>
+    </span>
+  </div>
+</div>
+<div class="stack" style="padding:16px;gap:14px">
+  <div><div class="h1">{{ ev.title }}</div><a class="hostbar" style="margin-top:8px" href="{{ host_href }}">{% include "events/_host_av.html" with h=host_obj %}<span class="sm">Hosted by <b>{{ ev.host_name }}</b> {% if host_verified %}{% vt %}{% endif %}</span></a></div>
+  <div class="kv"><span>{% icon "cal" %}When</span><b>{{ when }}</b><span>{% icon "pin" %}Where</span><b>{{ where }}</b><span>{% icon "ticket" %}Price</span><b>{{ price }}</b></div>
+  <div class="going">{% if faces %}<span class="faces">{% for u in faces %}{% avatar u "s" %}{% endfor %}{% if others %}<span class="av s c4" aria-hidden="true">+{{ others|compact_count }}</span>{% endif %}</span>{% endif %}{{ going_text }}</div>
+  {% if officer_only %}<button type="button" class="btn ghost sm" style="align-self:flex-start" data-open="m-rsvps">Manage RSVPs</button>{% endif %}
+  <div class="divider"></div><div class="h2">About</div><p class="sm muted" style="margin:0">{{ ev.description|linebreaksbr }}</p>
+  <div class="h2">Comments</div>
+  <div class="stack ev-comments-{{ ev.pk }}" style="gap:6px">
+    {% for c in comments %}{% include "components/event_comment.html" %}{% empty %}<p class="sm muted ev-nocomments-{{ ev.pk }}" style="margin:0">No comments yet. Ask the host anything.</p>{% endfor %}
+  </div>
+  <form method="post" action="/events/{{ ev.pk }}/comment" class="row" data-ajax data-reset>
+    {% csrf_token %}<input type="hidden" name="_err" value="Comment not posted. Try again.">
+    <input name="text" placeholder="Add a comment" aria-label="Add a comment" maxlength="500" required>
+    <button class="iconbtn" aria-label="Send comment">{% icon "send" %}</button>
+  </form>
+</div>
+<div class="cta" style="margin:auto 0 0">{% include "components/rsvp_button.html" with style="cta" uid="m" confirm="m-cancel-rsvp" %}</div>
+{% endblock %}
+
+{% block m_overlays %}
+{% include "components/confirm.html" with id="m-cancel-rsvp" kind="sheet" title="Cancel your RSVP?" keep="Keep" go="Cancel RSVP" danger=True %}
+{% if is_host %}{% include "events/_rsvps.html" with p="m" %}{% endif %}
+{% endblock %}
+
+{% block d_body_class %}two{% endblock %}
+{% block desktop %}
+<div class="rail">
+  <a class="link" href="/events" style="display:flex;align-items:center;gap:6px">{% icon "back" %}Back to overview</a>
+  <div class="card"><div class="art {{ ev.gradient }}" style="height:220px">{% if ev.photo_url %}<img class="photo" src="{{ ev.photo_url }}" alt="{{ ev.title }}" loading="lazy">{% endif %}{% icon ev.icon %}</div></div>
+  <div class="card pad stack">
+    <div class="h3">Hosted by</div>
+    <a class="row" href="{{ host_href }}">{% include "events/_host_av.html" with h=host_obj %}<span class="sm b">{{ ev.host_name }} {% if host_verified %}{% vt %}{% endif %}</span></a>
+    <button type="button" class="btn sm ghost" style="align-self:flex-start" data-share data-title="{{ ev.title }}" data-url="/events/{{ ev.pk }}">{% icon "share" %}Share</button>
+  </div>
+  <div class="card pad stack">
+    <div class="h3">Comments</div>
+    <div class="stack ev-comments-{{ ev.pk }}" style="gap:6px">
+      {% for c in comments %}{% include "components/event_comment.html" %}{% empty %}<p class="sm muted ev-nocomments-{{ ev.pk }}" style="margin:0">No comments yet. Ask the host anything.</p>{% endfor %}
+    </div>
+    <form method="post" action="/events/{{ ev.pk }}/comment" class="row" data-ajax data-reset>
+      {% csrf_token %}<input type="hidden" name="_err" value="Comment not posted. Try again.">
+      <input name="text" placeholder="Add a comment" aria-label="Add a comment" maxlength="500" required>
+      <button class="iconbtn" aria-label="Send comment">{% icon "send" %}</button>
+    </form>
+  </div>
+</div>
+<div class="col" style="max-width:720px">
+  <div class="h1">{{ ev.title }}</div>
+  <div class="kv"><span>{% icon "cal" %}When</span><b>{{ when }}</b><span>{% icon "pin" %}Where</span><b>{{ where }}</b><span>{% icon "ticket" %}Price</span><b>{{ price }}</b></div>
+  <div class="going">{% if faces %}<span class="faces">{% for u in faces %}{% avatar u "s" %}{% endfor %}{% if others %}<span class="av s c4" aria-hidden="true">+{{ others|compact_count }}</span>{% endif %}</span>{% endif %}{{ going_text }}</div>
+  <div class="divider"></div><div class="h2">About</div><p class="sm muted" style="margin:0">{{ ev.description|linebreaksbr }}</p>
+  <div class="row" style="margin-top:8px">
+    {% include "components/rsvp_button.html" with style="desk" uid="d" %}
+    {% if officer_only %}<button type="button" class="btn sec" data-open="d-rsvps">Manage RSVPs</button>{% endif %}
+    <a class="btn ghost" href="/events/{{ ev.pk }}/event.ics" download data-toast="Calendar file downloaded">Add to calendar</a>
+  </div>
+</div>
+{% endblock %}
+
+{% block d_overlays %}{% if is_host %}{% include "events/_rsvps.html" with p="d" %}{% endif %}{% endblock %}

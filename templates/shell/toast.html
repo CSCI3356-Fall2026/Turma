@@ -1,0 +1,3 @@
+{# One global toast (spec §5.7). Server messages are passed to turma.js as JSON. #}
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+{% if messages %}<script type="application/json" id="server-toasts">[{% for m in messages %}{"text": "{{ m.message|escapejs }}", "level": "{{ m.tags|escapejs }}"}{% if not forloop.last %},{% endif %}{% endfor %}]</script>{% endif %}

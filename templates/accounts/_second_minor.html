@@ -1,0 +1,17 @@
+{# Second major + minor (optional, must differ from the major; spec §8.2). #}
+<div class="row" style="align-items:flex-start">
+  <label class="f sp">Second major (optional)
+    <select name="second_major"{% if errors.second_major %} aria-invalid="true"{% endif %}>
+      <option value="">None</option>
+      {% for m in majors %}<option value="{{ m }}"{% if values.second_major == m %} selected{% endif %}>{{ m }}</option>{% endfor %}
+    </select>
+    <span class="err" data-err-for="second_major"{% if not errors.second_major %} hidden{% endif %}>Pick a different subject than your major.</span>
+  </label>
+  <label class="f sp">Minor (optional)
+    <select name="minor"{% if errors.minor %} aria-invalid="true"{% endif %}>
+      <option value="">None</option>
+      {% for m in minors %}<option value="{{ m }}"{% if values.minor == m %} selected{% endif %}>{{ m }}</option>{% endfor %}
+    </select>
+    <span class="err" data-err-for="minor"{% if not errors.minor %} hidden{% endif %}>Pick a different subject than your major.</span>
+  </label>
+</div>

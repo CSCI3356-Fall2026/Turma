@@ -1,0 +1,15 @@
+{# Desktop step 3 live suggestions: every club matching the chosen interests, best match first. Scrolls when long. #}
+{% if suggestions %}
+<div class="card ob-suggest">
+  <div class="pad row between" style="padding-bottom:6px"><span class="h3">Suggested for you · {{ suggestions|length }}</span></div>
+  <div class="list" style="max-height:248px;overflow-y:auto" tabindex="0" aria-label="Suggested clubs">
+    {% for s in suggestions %}
+    <div class="item">
+      {% avatar s.club %}
+      <div class="grow"><b>{{ s.club.name }}</b><span class="xs muted">{% if s.because %}{{ s.because }} · {% endif %}{{ s.members|compact_count }} members</span></div>
+      {% include "components/follow_button.html" with club=s.club member=s.member requested=s.requested style="sm" uid="ob" %}
+    </div>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}

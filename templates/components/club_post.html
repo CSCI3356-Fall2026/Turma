@@ -1,0 +1,45 @@
+{% comment %}
+The one post component (.club-post) for Home and club pages (spec §4.4).
+  c        feed.services.PostCard
+  p        "m" or "d" (shell prefix for unique ids)
+  on_club  True on club pages: no meta line, gold "Pinned" badge when pinned
+Comments: mobile opens a sheet, desktop expands inline.
+{% endcomment %}
+{% with post=c.post %}
+<article class="card club-post" id="{{ p }}-post-{{ post.pk }}">
+  <a href="{{ c.author_href }}" aria-label="{{ post.author_name }}" style="display:contents">{% if post.author_club %}{% avatar post.author_club %}{% else %}{% avatar post.author_user %}{% endif %}</a>
+  <div class="cp">
+    <div class="row">
+      <a href="{{ c.author_href }}"><b class="sm">{{ post.author_name }}</b></a>{% if post.author_club %}{% if post.author_club.verified %}{% vt %}{% endif %}{% else %}{% vt %}{% endif %}
+      <span class="xs muted sp">{{ post.created_at|rel_short }}</span>
+      {% if on_club and post.pinned %}<span class="badge gold">{% icon "pin" %}Pinned</span>{% endif %}
+      {% if c.show_follow and c.follow_club %}{% include "components/follow_button.html" with club=c.follow_club member=False style="post" uid=p %}{% endif %}
+    </div>
+    {% if c.meta and not on_club %}<div class="xs muted cp-meta">{{ c.meta }}</div>{% endif %}
+    {% if post.body %}<p>{{ post.body|linebreaksbr }}</p>{% endif %}
+    {% if post.link %}<a class="link sm" href="{{ post.link }}" target="_blank" rel="noopener noreferrer" style="align-self:flex-start">{% icon "share" %} {{ post.link|truncatechars:48 }}</a>{% endif %}
+    {% if post.media_url %}<div class="cp-media art"><img class="photo" src="{{ post.media_url }}" alt="" loading="lazy"></div>
+    {% elif post.media_gradient %}<div class="cp-media art {{ post.media_gradient }}" aria-hidden="true">{% icon post.media_icon %}</div>{% endif %}
+    {% if post.event_id %}<a class="btn sm sec" href="/events/{{ post.event_id }}" style="align-self:flex-start">View event</a>{% endif %}
+    <div class="cp-react">
+      <form method="post" action="/posts/{{ post.pk }}/like" data-ajax="like" style="display:contents">{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again.">
+        <button class="chip react{% if c.liked %} liked{% endif %}" aria-pressed="{% if c.liked %}true{% else %}false{% endif %}" aria-label="Like">{% icon "heart" %}<b>{{ c.like_count }}</b></button>
+      </form>
+      {% if p == "m" %}
+        <button type="button" class="chip react" data-open="m-cmts-{{ post.pk }}" aria-label="Comments">{% icon "chat" %}<span class="cmt-count-{{ post.pk }}">{{ c.comment_count }}</span></button>
+      {% else %}
+        <button type="button" class="chip react" data-toggle="d-cmts-{{ post.pk }}" aria-expanded="false" aria-label="Comments">{% icon "chat" %}<span class="cmt-count-{{ post.pk }}">{{ c.comment_count }}</span></button>
+      {% endif %}
+      <span class="sp"></span>
+      <button type="button" class="iconbtn" aria-label="Share post" data-share data-title="{{ post.author_name }} on Turma" data-url="{% if post.club_id %}/clubs/{{ post.club_id }}{% else %}/u/{{ post.author_user_id }}{% endif %}">{% icon "share" %}</button>
+    </div>
+    {% if p == "d" %}<div id="d-cmts-{{ post.pk }}" hidden class="stack">{% include "components/post_comments.html" with p="d" %}</div>{% endif %}
+  </div>
+</article>
+{% if p == "m" %}
+<div class="sheet" id="m-cmts-{{ post.pk }}" hidden aria-labelledby="m-cmts-t-{{ post.pk }}">
+  <div class="between row"><div class="h2" id="m-cmts-t-{{ post.pk }}">Comments</div><button type="button" class="link" data-close>Close</button></div>
+  {% include "components/post_comments.html" with p="m" %}
+</div>
+{% endif %}
+{% endwith %}

@@ -1,0 +1,14 @@
+{# Photo sheet (p="m") or modal (p="d") wrapping the photo options. #}
+{% if p == "m" %}
+<div class="sheet" id="m-photo" hidden aria-labelledby="m-photo-t">
+  <div class="between row"><div class="h2" id="m-photo-t">Profile photo</div><button type="button" class="link" data-close>Close</button></div>
+  {% include "accounts/_photo_opts_inner.html" %}
+</div>
+{% else %}
+<div class="modal-scrim" id="d-photo" hidden style="position:fixed">
+  <div class="modal" aria-labelledby="d-photo-t">
+    <div class="between row"><div class="h2" id="d-photo-t">Profile photo</div><button type="button" class="iconbtn plain" data-close aria-label="Close">{% icon "x" %}</button></div>
+    {% include "accounts/_photo_opts_inner.html" %}
+  </div>
+</div>
+{% endif %}

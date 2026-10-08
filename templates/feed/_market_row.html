@@ -1,0 +1,5 @@
+{# Mobile Home: "Near you in Market" after the first post. #}
+{% if listings %}
+<div class="row between"><div class="h2">Near you in Market</div><a class="link sm" href="/market">See all</a></div>
+<div class="tiles">{% for x in listings %}{% include "components/tile.html" with item=x.item saved=x.saved %}{% endfor %}</div>
+{% endif %}
