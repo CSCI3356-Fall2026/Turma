@@ -4,7 +4,7 @@ from pathlib import Path
 
 from django.conf import settings
 from django.core.management import call_command
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from accounts.landing import PHOTO_CREDITS
 from accounts.models import User
@@ -39,20 +39,17 @@ class LandingPageTests(TestCase):
             self.assertTrue((folder / c["file"]).exists(), c["file"])
             self.assertContains(r, c["artist"])
 
-    def test_no_google_sign_in_code_yet(self) -> None:
+    def test_sign_in_buttons_go_to_google(self) -> None:
         r = self.client.get("/welcome")
-        self.assertNotContains(r, "accounts.google.com")
-        self.assertContains(r, "Google sign-in isn’t connected yet")
+        self.assertContains(r, 'href="/auth/google/login"')
+        self.assertNotContains(r, "/welcome/dev")
+        self.assertNotContains(r, "jdoe27@bc.edu")  # no fake test accounts
 
-    def test_dev_sign_in_paths(self) -> None:
-        r = self.client.post("/welcome/dev", {"email": "alex.m@gmail.com"})
-        self.assertRedirects(r, "/welcome/blocked", fetch_redirect_response=False)
-        r = self.client.get("/welcome/blocked")
-        self.assertContains(r, "alex.m@gmail.com")
-        self.assertContains(r, "Try a different Google account")
-        self.assertFalse(User.objects.filter(email="alex.m@gmail.com").exists())
-        r = self.client.post("/welcome/dev", {"email": "jdoe27@bc.edu"})
-        self.assertRedirects(r, "/", fetch_redirect_response=False)
+    def test_couldnt_reach_google_banner(self) -> None:
+        with override_settings(GOOGLE_CLIENT_ID="", GOOGLE_CLIENT_SECRET=""):
+            self.client.get("/auth/google/login")
+        self.assertContains(self.client.get("/welcome"), "Couldn’t reach Google. Check your connection and try again.")
+        self.assertNotContains(self.client.get("/welcome"), "Couldn’t reach Google")  # shown once
 
     def test_blocked_page_needs_an_email(self) -> None:
         self.assertRedirects(self.client.get("/welcome/blocked"), "/welcome", fetch_redirect_response=False)

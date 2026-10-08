@@ -143,9 +143,3 @@ AREA_PINS = {
     "Off-campus": ("75%", "30%"),
 }
 
-# Dev account picker (shown when no Google client ID is configured).
-DEV_ACCOUNTS = [
-    {"email": "jdoe27@bc.edu", "name": "Jordan D.", "label": "jdoe27@bc.edu — Jordan D."},
-    {"email": "alex.m@gmail.com", "name": "Alex M.", "label": "alex.m@gmail.com — Alex M."},
-    {"email": "new.student29@bc.edu", "name": "Casey N.", "label": "New BC student (new.student29@bc.edu)"},
-]

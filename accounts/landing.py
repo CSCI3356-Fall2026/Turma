@@ -63,9 +63,3 @@ PHOTO_CREDITS = [
     },
 ]
 
-# Test accounts shown by the sign-in dialog until Google sign-in is connected (spec §3.1).
-DEV_PICKER = [
-    {"email": "jdoe27@bc.edu", "title": "Jordan D.", "initials": "JD", "color": "", "note": "Returning student"},
-    {"email": "alex.m@gmail.com", "title": "Alex M.", "initials": "AM", "color": "c4", "note": "Not a bc.edu account"},
-    {"email": "new.student29@bc.edu", "title": "New BC student", "initials": "NS", "color": "c2", "note": "First sign-in"},
-]

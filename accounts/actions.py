@@ -6,9 +6,9 @@ from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_POST
 
-from core.constants import DEV_ACCOUNTS
 from core.http import done, safe_next
 
+from . import google
 from . import services as svc
 from .models import Connection, User
 
@@ -119,38 +119,82 @@ def notification_open(request: HttpRequest, notification_id: int) -> HttpRespons
     return HttpResponseRedirect(n.href if n else "/")
 
 
-# ---------------------------------------------------------------- sign-in
+# ---------------------------------------------------------------- sign-in (Google)
 #
-# /welcome is the public landing page. Real Google sign-in isn't connected yet: until it is,
-# "Continue with your BC Google account" opens the dev account picker (spec §3.1), which calls the
-# same sign_in_with_google_profile() service a real Google callback should call.
+# /welcome is the public landing page. Its "Continue with your BC Google account" buttons link to
+# google_login, which sends the student to Google; Google sends them back to google_callback.
+# The rules (verified @bc.edu only, nothing stored for anyone else) live in
+# services.sign_in_with_google_profile(). See accounts/google.py and docs/google-auth.md.
+
+GOOGLE_ERROR_KEY = "google_error"
+
+
+def _landing_context(request: HttpRequest, **extra) -> dict:
+    from .landing import PHOTO_CREDITS
+
+    return {"credits": PHOTO_CREDITS, "google_ready": google.is_configured(), **extra}
+
 
 def welcome(request: HttpRequest) -> HttpResponse:
-    from .landing import DEV_PICKER, PHOTO_CREDITS
+    nxt = request.GET.get("next") or ""
+    if nxt:
+        request.session["next"] = nxt
+    error = request.session.pop(GOOGLE_ERROR_KEY, False)
+    return render(request, "accounts/welcome.html", _landing_context(request, google_error=error))
 
-    nxt = request.GET.get("next") or request.session.get("next") or ""
-    return render(request, "accounts/welcome.html", {"accounts": DEV_PICKER, "next": nxt, "credits": PHOTO_CREDITS})
 
-
-@require_POST
-def welcome_dev(request: HttpRequest) -> HttpResponse:
-    email = request.POST.get("email", "")
-    account = next((a for a in DEV_ACCOUNTS if a["email"] == email), None)
-    if account is None:
+def google_login(request: HttpRequest) -> HttpResponse:
+    """Step 1: send the student to Google's sign-in page."""
+    nxt = request.GET.get("next")
+    if nxt:
+        request.session["next"] = nxt
+    if not google.is_configured():
+        request.session[GOOGLE_ERROR_KEY] = True
         return HttpResponseRedirect("/welcome")
+    return HttpResponseRedirect(google.build_login_url(request))
+
+
+def google_callback(request: HttpRequest) -> HttpResponse:
+    """Steps 2–4: Google sent the student back. Handle every way that can go."""
+    # They closed or cancelled Google's page: back to the landing page, no message (spec §11.1).
+    if request.GET.get("error"):
+        return HttpResponseRedirect("/welcome")
+
+    # `state` must match the one we saved. If not, this request didn't start on our site
+    # (a forged login), or the session expired: start over.
+    expected_state = request.session.pop(google.SESSION_STATE, None)
+    nonce = request.session.pop(google.SESSION_NONCE, None)
+    code = request.GET.get("code", "")
+    if not code or not expected_state or request.GET.get("state") != expected_state:
+        return HttpResponseRedirect("/welcome")
+
+    try:
+        token = google.exchange_code(request, code)
+        claims = google.verify(token, nonce)
+    except google.GoogleError:
+        request.session[GOOGLE_ERROR_KEY] = True  # "Couldn’t reach Google…" banner
+        return HttpResponseRedirect("/welcome")
+
     result = svc.sign_in_with_google_profile(
-        email=account["email"], email_verified=True, hd=account["email"].split("@")[1], name=account["name"],
+        email=claims.get("email", ""),
+        email_verified=claims.get("email_verified") is True,
+        hd=claims.get("hd", ""),
+        name=claims.get("name", ""),
+        picture=claims.get("picture", ""),
     )
     if result.user is None:
-        request.session["blocked_email"] = result.blocked_email  # passed like router state, never in the URL
+        # Not a verified bc.edu account. Nothing was stored. The email travels in the session,
+        # never in the URL.
+        request.session["blocked_email"] = result.blocked_email
         return HttpResponseRedirect("/welcome/blocked")
-    login(request, result.user, backend="django.contrib.auth.backends.ModelBackend")
+
+    nxt = request.session.pop("next", "")
+    login(request, result.user, backend="django.contrib.auth.backends.ModelBackend")  # new session id
     from django.contrib import messages
 
     messages.success(request, f"Verified {result.user.email}")
     if result.is_new or result.user.needs_onboarding:
         return HttpResponseRedirect("/onboarding/year-major")
-    nxt = request.POST.get("next") or request.session.pop("next", "")
     return HttpResponseRedirect(safe_next(request, nxt, "/"))
 
 
@@ -158,9 +202,7 @@ def welcome_blocked(request: HttpRequest) -> HttpResponse:
     email = request.session.pop("blocked_email", "")
     if not email:
         return HttpResponseRedirect("/welcome")
-    from .landing import DEV_PICKER, PHOTO_CREDITS
-
-    return render(request, "accounts/welcome_blocked.html", {"email": email, "accounts": DEV_PICKER, "credits": PHOTO_CREDITS})
+    return render(request, "accounts/welcome_blocked.html", _landing_context(request, email=email))
 
 
 @require_POST

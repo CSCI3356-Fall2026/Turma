@@ -3,10 +3,11 @@ from django.urls import path
 from . import actions, views
 
 urlpatterns = [
-    # Sign-in placeholder (the designed landing page + Google auth live on landing-page-v1)
+    # Landing page + Sign in with Google
     path("welcome", actions.welcome, name="welcome"),
-    path("welcome/dev", actions.welcome_dev, name="welcome_dev"),
     path("welcome/blocked", actions.welcome_blocked, name="welcome_blocked"),
+    path("auth/google/login", actions.google_login, name="google_login"),
+    path("auth/google/callback", actions.google_callback, name="google_callback"),
     path("signout", actions.signout, name="signout"),
     # Shared actions
     path("people/<str:user_id>/connect", actions.connect, name="connect"),

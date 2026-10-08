@@ -8,17 +8,8 @@ mockups. `static/css/turma.css` is the mockups' stylesheet **verbatim**, and the
 
 ## Run it
 
-```bash
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-.venv/bin/python manage.py migrate
-.venv/bin/python manage.py seed          # wipes the DB and loads the demo dataset (spec §9)
-.venv/bin/python manage.py runserver
-```
-
-Open http://127.0.0.1:8000. Sign in with the dev accounts on `/welcome`:
-- `jdoe27@bc.edu` is Jordan, a returning student.
-- `alex.m@gmail.com` is blocked because it isn't a bc.edu address.
-- `new.student29@bc.edu` is a first login, so it goes through onboarding.
+See `README.md`. Sign-in is real Google sign-in (`docs/google-auth.md`), so you need the Client ID and
+secret in `.env`, and your `@bc.edu` email listed as a test user in Google Cloud Console.
 
 **Demo clock.** The app believes it is **Fri Oct 17, 2025, 5:30pm ET**. The clock advances in real time from server start, so "tonight" and "this week" match the mockups. Set `DEMO_CLOCK=off` to use the real time.
 
@@ -134,7 +125,6 @@ The full `data-` attribute API is documented at the top of `static/js/turma.js`:
 ## Sign-in
 
 `/welcome` is the public landing page (`templates/accounts/welcome.html`, `static/css/landing.css`).
-Until Google sign-in is connected, its "Continue with your BC Google account" buttons open a test-account
-picker. To connect Google: verify the ID token, then call
-`accounts.services.sign_in_with_google_profile(email, email_verified, hd, name, picture)`. That is the
-same function the test picker uses, and it enforces the @bc.edu + verified + `hd` rule.
+Its buttons start Sign in with Google (`accounts/google.py`). The callback calls
+`accounts.services.sign_in_with_google_profile(email, email_verified, hd, name, picture)`, which enforces
+the @bc.edu + verified + `hd` rule. Full walkthrough: `docs/google-auth.md`.
