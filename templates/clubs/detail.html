@@ -4,7 +4,7 @@
 {% block m_body_attrs %}style="padding:0;gap:0"{% endblock %}
 
 {% block mobile %}
-<div class="club-cover {{ club.gradient }} pattern">
+<div class="club-cover {{ club.gradient }} pattern{% if club.cover_url %} has-photo{% endif %}">{% if club.cover_url %}<img class="cover-photo" src="{{ club.cover_url }}" alt="">{% endif %}
   {% icon club.icon "wm" %}
   <a class="iconbtn" href="/clubs" data-back aria-label="Back" style="position:absolute;top:12px;left:12px;width:40px;min-width:40px;height:40px;min-height:40px;background:rgba(255,255,255,.9);color:var(--text)">{% icon "back" %}</a>
   {% avatar club "lg" %}
@@ -31,7 +31,7 @@
 {% include "clubs/_rail.html" %}
 <div class="col club-page">
   <div class="card">
-    <div class="club-cover {{ club.gradient }} pattern" style="min-height:170px;padding:20px 24px">
+    <div class="club-cover {{ club.gradient }} pattern{% if club.cover_url %} has-photo{% endif %}" style="min-height:170px;padding:20px 24px">{% if club.cover_url %}<img class="cover-photo" src="{{ club.cover_url }}" alt="">{% endif %}
       {% icon club.icon "wm" %}
       {% avatar club "lg" %}
       <div><div class="h1">{{ club.name }}{% if club.verified %} {% vt %}{% endif %}</div><div class="xs" style="opacity:.92">{{ club.category }}{% if club.place %} · {{ club.place }}{% endif %}</div></div>

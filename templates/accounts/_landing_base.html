@@ -27,7 +27,7 @@
         <button type="button" data-open="lp-guidelines">Community Guidelines</button>
         <button type="button" data-open="lp-safety">Safety tips</button>
         <a href="mailto:contact@journalmeridian.com">Contact</a>
-        <button type="button" data-open="lp-credits">Photo credits</button>
+        <a href="/credits">Photo credits</a>
       </nav>
     </div>
     <div class="lp-fine">
@@ -60,18 +60,6 @@
       <li>Keep the chat on Turma so there’s a record if something goes wrong.</li>
       <li>Never pay in advance or share payment details before you meet.</li>
       <li>Report anything that feels off.</li>
-    </ul>
-  </div>
-</div>
-
-<div class="modal-scrim" id="lp-credits" hidden>
-  <div class="modal" aria-labelledby="lp-credits-t">
-    <div class="modal-head"><h2 id="lp-credits-t">Photo credits</h2><button type="button" class="lp-x" data-close aria-label="Close">{% icon "x" %}</button></div>
-    <p class="sm muted">All photos are from Wikimedia Commons and used under their free licenses.</p>
-    <ul class="lp-credits">
-      {% for c in credits %}
-        <li>{{ c.subject }} — <a href="{{ c.source }}" target="_blank" rel="noopener">{{ c.artist }}</a>, <a href="{{ c.license_url }}" target="_blank" rel="noopener">{{ c.license }}</a></li>
-      {% endfor %}
     </ul>
   </div>
 </div>

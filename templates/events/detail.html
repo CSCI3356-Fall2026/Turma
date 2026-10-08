@@ -4,7 +4,7 @@
 {% block m_body_attrs %}style="padding:0 0 calc(66px + env(safe-area-inset-bottom));gap:0"{% endblock %}
 {% block mobile %}
 <div class="flyer" style="border-radius:0;aspect-ratio:1">
-  <div class="art {{ ev.gradient }}">{% if ev.flyer %}<img class="photo" src="{{ ev.flyer.url }}" alt="{{ ev.title }}">{% endif %}{% icon ev.icon %}</div>
+  <div class="art {{ ev.gradient }}">{% if ev.photo_url %}<img class="photo" src="{{ ev.photo_url }}" alt="{{ ev.title }}" loading="lazy">{% endif %}{% icon ev.icon %}</div>
   <div class="top">
     <a class="iconbtn" style="background:rgba(255,255,255,.9)" href="/events" data-back aria-label="Back">{% icon "back" %}</a>
     <span class="row">
@@ -43,7 +43,7 @@
 {% block desktop %}
 <div class="rail">
   <a class="link" href="/events" style="display:flex;align-items:center;gap:6px">{% icon "back" %}Back to overview</a>
-  <div class="card"><div class="art {{ ev.gradient }}" style="height:220px">{% if ev.flyer %}<img class="photo" src="{{ ev.flyer.url }}" alt="{{ ev.title }}">{% endif %}{% icon ev.icon %}</div></div>
+  <div class="card"><div class="art {{ ev.gradient }}" style="height:220px">{% if ev.photo_url %}<img class="photo" src="{{ ev.photo_url }}" alt="{{ ev.title }}" loading="lazy">{% endif %}{% icon ev.icon %}</div></div>
   <div class="card pad stack">
     <div class="h3">Hosted by</div>
     <a class="row" href="{{ host_href }}">{% include "events/_host_av.html" with h=host_obj %}<span class="sm b">{{ ev.host_name }} {% if host_verified %}{% vt %}{% endif %}</span></a>

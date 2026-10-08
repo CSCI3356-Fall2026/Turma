@@ -16,7 +16,7 @@ Every "Continue with your BC Google account" button links to /auth/google/login 
       <a href="#safety">Safety</a>
       <a href="#faq">FAQ</a>
     </nav>
-    <a class="lp-btn on-dark lp-signin-link" href="/auth/google/login">Sign in</a>
+    <button type="button" class="lp-btn on-dark lp-signin-link" data-open="lp-signin" aria-haspopup="dialog">Sign in</button>
   </div>
 </header>
 
@@ -34,16 +34,6 @@ Every "Continue with your BC Google account" button links to /auth/google/login 
         <p class="lp-lede">Events, clubs, a student marketplace and the people you meet along the way — all in one place, and only for verified BC students.</p>
       </div>
       <p class="lp-caption" aria-hidden="true">Gasson Hall · Chestnut Hill</p>
-    </div>
-    <div class="lp-wrap lp-hero-inner">
-      <div class="lp-signin" id="signin">
-        <h2>Find your BC in a minute.</h2>
-        <p class="lp-sub">Sign in with your Boston College Google account. There’s nothing else to set up.</p>
-        {% if google_error %}<div class="lp-error" role="alert">{% icon "x" %}<p>Couldn’t reach Google. Check your connection and try again.</p></div>{% endif %}
-        <a class="lp-google" href="/auth/google/login">{% include "accounts/_google_g.html" %}Continue with your BC Google account</a>
-        <p class="lp-helper">{% icon "shield" %}<span>Restricted to @bc.edu addresses. Signing in verifies you instantly — no code, no password, ever.</span></p>
-        <p class="lp-legal">By continuing you agree to the <button type="button" class="lp-textlink" data-open="lp-guidelines">Community Guidelines</button>.</p>
-      </div>
     </div>
   </section>
 
@@ -180,7 +170,7 @@ Every "Continue with your BC Google account" button links to /auth/google/login 
           <h2 id="lp-officers-t">Run your club where your members already are</h2>
           <p>Post an event in under a minute, see who’s coming and export the RSVP list. Announcements are limited to one a week, so your members actually read them.</p>
           <p class="lp-note">New clubs are reviewed before they appear publicly.</p>
-          <div><a class="lp-btn outline" href="/auth/google/login?next=/clubs/new">Start a club {% icon "arrow" %}</a></div>
+          <div><button type="button" class="lp-btn outline" data-open="lp-signin" aria-haspopup="dialog">Start a club {% icon "arrow" %}</button></div>
         </div>
       </div>
     </div>
@@ -211,8 +201,20 @@ Every "Continue with your BC Google account" button links to /auth/google/login 
     <div class="lp-wrap">
       <h2 id="lp-cta-t">Find your BC in a minute.</h2>
       <p>See what’s happening at BC this week and who’s going.</p>
-      <a class="lp-google" href="/auth/google/login">{% include "accounts/_google_g.html" %}Continue with your BC Google account</a>
+      <button type="button" class="lp-google" data-open="lp-signin" aria-haspopup="dialog">{% include "accounts/_google_g.html" %}Continue with your BC Google account</button>
     </div>
   </section>
 </main>
+
+{# Sign-in pop-up: opened by the top-right "Sign in" button (and the other sign-in buttons). #}
+<div class="modal-scrim" id="lp-signin" hidden{% if google_error %} data-open-on-load{% endif %}>
+  <div class="modal lp-signin-modal" aria-labelledby="lp-signin-t">
+    <div class="modal-head"><h2 id="lp-signin-t">Find your BC in a minute.</h2><button type="button" class="lp-x" data-close aria-label="Close">{% icon "x" %}</button></div>
+    <p class="lp-sub">Sign in with your Boston College Google account. There’s nothing else to set up.</p>
+    {% if google_error %}<div class="lp-error" role="alert">{% icon "x" %}<p>Couldn’t reach Google. Check your connection and try again.</p></div>{% endif %}
+    <a class="lp-google" href="/auth/google/login">{% include "accounts/_google_g.html" %}Continue with your BC Google account</a>
+    <p class="lp-helper">{% icon "shield" %}<span>Restricted to @bc.edu addresses. Signing in verifies you instantly — no code, no password, ever.</span></p>
+    <p class="lp-legal">By continuing you agree to the <button type="button" class="lp-textlink" data-open="lp-guidelines">Community Guidelines</button>.</p>
+  </div>
+</div>
 {% endblock %}

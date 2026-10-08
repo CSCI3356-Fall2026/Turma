@@ -36,7 +36,7 @@
     {% if fail_mode %}{% include "accounts/_err.html" with what="listings" %}{% else %}
     {% for l in listings %}
       <div class="item card pad"{% if l.is_sold %} style="opacity:.6"{% endif %}>
-        <div class="art {{ l.gradient }}" style="width:56px;height:56px;border-radius:0;flex:none" aria-hidden="true">{% with ph=l.photos.first %}{% if ph %}<img class="photo" src="{{ ph.image.url }}" alt="">{% endif %}{% endwith %}{% icon l.icon %}</div>
+        <div class="art {{ l.gradient }}" style="width:56px;height:56px;border-radius:0;flex:none" aria-hidden="true">{% if l.photo_url %}<img class="photo" src="{{ l.photo_url }}" alt="" loading="lazy">{% endif %}{% icon l.icon %}</div>
         <div class="grow"><a href="/market/{{ l.pk }}"><b>{{ l.title }} · {{ l.price_label }}</b></a><div class="xs muted">{% if l.is_sold %}Sold{% else %}{% with n=l.inquiries %}Active · {{ n }} inquir{{ n|pluralize:"y,ies" }}{% endwith %}{% endif %}</div></div>
         {% if l.is_sold %}<span class="badge">Sold</span>
         {% elif has_mark_sold %}<button type="button" class="btn sm sec" data-open="m-sold-{{ l.pk }}" aria-haspopup="dialog">Mark sold</button>

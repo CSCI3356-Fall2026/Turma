@@ -18,7 +18,7 @@ Comments: mobile opens a sheet, desktop expands inline.
     {% if c.meta and not on_club %}<div class="xs muted cp-meta">{{ c.meta }}</div>{% endif %}
     {% if post.body %}<p>{{ post.body|linebreaksbr }}</p>{% endif %}
     {% if post.link %}<a class="link sm" href="{{ post.link }}" target="_blank" rel="noopener noreferrer" style="align-self:flex-start">{% icon "share" %} {{ post.link|truncatechars:48 }}</a>{% endif %}
-    {% if post.media_file %}<div class="cp-media art"><img class="photo" src="{{ post.media_file.url }}" alt=""></div>
+    {% if post.media_url %}<div class="cp-media art"><img class="photo" src="{{ post.media_url }}" alt="" loading="lazy"></div>
     {% elif post.media_gradient %}<div class="cp-media art {{ post.media_gradient }}" aria-hidden="true">{% icon post.media_icon %}</div>{% endif %}
     {% if post.event_id %}<a class="btn sm sec" href="/events/{{ post.event_id }}" style="align-self:flex-start">View event</a>{% endif %}
     <div class="cp-react">
