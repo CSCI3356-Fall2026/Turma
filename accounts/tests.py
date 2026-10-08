@@ -11,6 +11,7 @@ from django.template.loader import get_template
 from django.test import TestCase, override_settings
 
 from accounts import services as svc
+from accounts.testing import google_sign_in
 from accounts.models import Connection, Report, User
 from clubs.models import Membership
 
@@ -323,7 +324,7 @@ class OnboardingTests(SeededTestCase):
         self.assertRedirects(r, "/welcome", fetch_redirect_response=False)
         self.assertRedirects(self.client.get("/onboarding/year-major"), "/welcome?next=/onboarding/year-major",
                              fetch_redirect_response=False)
-        self.client.post("/welcome/dev", {"email": "new.student29@bc.edu"})
+        google_sign_in(self.client, self.me.email)
         html = self.text(self.client.get("/onboarding/year-major"))
         self.assertIn('class="chip on" data-value="2028"', html)
         self.assertIn('<option value="Biology" selected>', html)

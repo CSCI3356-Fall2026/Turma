@@ -2,8 +2,7 @@
 {% load static %}
 {% comment %}
 Public landing page (/welcome). Wording: docs/landing-page-copy.md. Layout: docs/landing-page-structure.md.
-Every "Continue with your BC Google account" button opens #lp-signin-dialog. When Google sign-in is
-connected, point those buttons at the Google flow instead.
+Every "Continue with your BC Google account" button links to /auth/google/login (accounts/google.py).
 {% endcomment %}
 {% block head %}<link rel="preload" as="image" href="{% static 'img/landing/gasson-dusk-wide.jpg' %}" media="(min-width: 768px)">{% endblock %}
 
@@ -17,7 +16,7 @@ connected, point those buttons at the Google flow instead.
       <a href="#safety">Safety</a>
       <a href="#faq">FAQ</a>
     </nav>
-    <button type="button" class="lp-btn on-dark lp-signin-link" data-open="lp-signin-dialog" aria-haspopup="dialog">Sign in</button>
+    <a class="lp-btn on-dark lp-signin-link" href="/auth/google/login">Sign in</a>
   </div>
 </header>
 
@@ -40,7 +39,8 @@ connected, point those buttons at the Google flow instead.
       <div class="lp-signin" id="signin">
         <h2>Find your BC in a minute.</h2>
         <p class="lp-sub">Sign in with your Boston College Google account. There’s nothing else to set up.</p>
-        <button type="button" class="lp-google" data-open="lp-signin-dialog" aria-haspopup="dialog">{% include "accounts/_google_g.html" %}Continue with your BC Google account</button>
+        {% if google_error %}<div class="lp-error" role="alert">{% icon "x" %}<p>Couldn’t reach Google. Check your connection and try again.</p></div>{% endif %}
+        <a class="lp-google" href="/auth/google/login">{% include "accounts/_google_g.html" %}Continue with your BC Google account</a>
         <p class="lp-helper">{% icon "shield" %}<span>Restricted to @bc.edu addresses. Signing in verifies you instantly — no code, no password, ever.</span></p>
         <p class="lp-legal">By continuing you agree to the <button type="button" class="lp-textlink" data-open="lp-guidelines">Community Guidelines</button>.</p>
       </div>
@@ -180,7 +180,7 @@ connected, point those buttons at the Google flow instead.
           <h2 id="lp-officers-t">Run your club where your members already are</h2>
           <p>Post an event in under a minute, see who’s coming and export the RSVP list. Announcements are limited to one a week, so your members actually read them.</p>
           <p class="lp-note">New clubs are reviewed before they appear publicly.</p>
-          <div><button type="button" class="lp-btn outline" data-open="lp-signin-dialog" aria-haspopup="dialog">Start a club {% icon "arrow" %}</button></div>
+          <div><a class="lp-btn outline" href="/auth/google/login?next=/clubs/new">Start a club {% icon "arrow" %}</a></div>
         </div>
       </div>
     </div>
@@ -211,7 +211,7 @@ connected, point those buttons at the Google flow instead.
     <div class="lp-wrap">
       <h2 id="lp-cta-t">Find your BC in a minute.</h2>
       <p>See what’s happening at BC this week and who’s going.</p>
-      <button type="button" class="lp-google" data-open="lp-signin-dialog" aria-haspopup="dialog">{% include "accounts/_google_g.html" %}Continue with your BC Google account</button>
+      <a class="lp-google" href="/auth/google/login">{% include "accounts/_google_g.html" %}Continue with your BC Google account</a>
     </div>
   </section>
 </main>

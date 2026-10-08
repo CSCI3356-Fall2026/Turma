@@ -26,7 +26,7 @@
       <div class="lp-signin">
         <h2>That account can’t join Turma</h2>
         <div class="lp-error" role="alert">{% icon "x" %}<p>That Google account isn’t a bc.edu address. You signed in as <b>{{ email }}</b>. Try again with your BC account.</p></div>
-        <button type="button" class="lp-google" data-open="lp-signin-dialog" aria-haspopup="dialog">{% include "accounts/_google_g.html" %}Try a different Google account</button>
+        <a class="lp-google" href="/auth/google/login">{% include "accounts/_google_g.html" %}Try a different Google account</a>
         <p class="lp-helper">{% icon "shield" %}<span>Turma only opens for @bc.edu accounts. There’s no other way to sign up.</span></p>
       </div>
     </div>

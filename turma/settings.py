@@ -8,7 +8,12 @@ from environment variables (see .env.example).
 import os
 from pathlib import Path
 
+from dotenv import load_dotenv
+
 BASE_DIR = Path(__file__).resolve().parent.parent
+
+# Secrets and machine-specific settings live in .env (never committed). See .env.example.
+load_dotenv(BASE_DIR / ".env")
 
 SECRET_KEY = os.environ.get(
     "DJANGO_SECRET_KEY",
@@ -99,8 +104,9 @@ SESSION_COOKIE_AGE = 60 * 60 * 24 * 30
 
 # --- Turma ---------------------------------------------------------------
 
-# Google OAuth client ID. When empty, /welcome shows the dev account picker instead.
+# Google sign-in (OAuth 2.0 / OpenID Connect). Both come from .env; see docs/google-auth.md.
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
 
 # Demo clock: unless DEMO_CLOCK=off, "now" is Fri Oct 17, 2025, 5:30pm ET,
 # advancing in real time from server start (spec §3.1).

@@ -232,6 +232,14 @@ RUN_CHAT = [
 class Command(BaseCommand):
     help = "Wipe the database and load the Turma demo dataset (spec §9)."
 
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "--as", dest="as_email", metavar="EMAIL",
+            help="Give the demo student's data (Jordan) to this @bc.edu address, so you can sign in "
+                 "with Google and see a full app. Example: --as you@bc.edu",
+        )
+        parser.add_argument("--name", help='Display name for that account, e.g. "Sushant S." (default: Jordan D.)')
+
     @transaction.atomic
     def handle(self, *args, **options):
         for model in [
@@ -394,6 +402,20 @@ class Command(BaseCommand):
                 user=jordan, kind=kind, text=text, meta=meta, href=href, actor=users.get(actor or ""),
                 club=clubs.get(club or ""), thread_id=tid, seen=done, read=done, created_at=when,
             )
+
+        if options.get("as_email"):
+            from django.core.management.base import CommandError
+
+            email = options["as_email"].strip().lower()
+            if not email.endswith("@bc.edu"):
+                raise CommandError("--as must be an @bc.edu address (only BC accounts can sign in).")
+            jordan.email = jordan.username = email
+            if options.get("name"):
+                parts = options["name"].split()
+                jordan.name = options["name"]
+                jordan.initials = "".join(p[0] for p in parts[:2]).upper()
+            jordan.save()
+            self.stdout.write(f"Demo student is now {jordan.name} <{email}>. Sign in with that Google account.")
 
         self.stdout.write(self.style.SUCCESS(
             f"Seeded {User.objects.count()} users, {Club.objects.count()} clubs, {Event.objects.count()} events, "
