@@ -38,22 +38,6 @@
 </footer>
 
 {# ---------- dialogs (opened with data-open, closed with Esc / scrim / Close) ---------- #}
-<div class="modal-scrim" id="lp-signin-dialog" hidden>
-  <div class="modal" aria-labelledby="lp-signin-t">
-    <div class="modal-head"><h2 id="lp-signin-t">Choose a test account</h2><button type="button" class="lp-x" data-close aria-label="Close">{% icon "x" %}</button></div>
-    <p class="lp-devnote">Google sign-in isn’t connected yet. During development, these test accounts stand in for it and follow the same rules: only verified @bc.edu accounts get in.</p>
-    <form method="post" action="/welcome/dev" class="stack" style="gap:10px">
-      {% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
-      {% for a in accounts %}
-        <button class="lp-account" name="email" value="{{ a.email }}">
-          <span class="av {{ a.color }}" aria-hidden="true">{{ a.initials }}</span>
-          <span><b>{{ a.title }}</b><small>{{ a.email }} · {{ a.note }}</small></span>
-        </button>
-      {% endfor %}
-    </form>
-  </div>
-</div>
-
 <div class="modal-scrim" id="lp-guidelines" hidden>
   <div class="modal" aria-labelledby="lp-guidelines-t">
     <div class="modal-head"><h2 id="lp-guidelines-t">Community Guidelines</h2><button type="button" class="lp-x" data-close aria-label="Close">{% icon "x" %}</button></div>

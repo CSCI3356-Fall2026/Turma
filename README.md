@@ -8,22 +8,18 @@ messaging and connections. Built with Django 5.2 (server-rendered) and a small p
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
+cp .env.example .env                    # then paste the Google Client ID and secret (ask the team)
 .venv/bin/python manage.py migrate
-.venv/bin/python manage.py seed        # wipes the DB and loads the demo data
+.venv/bin/python manage.py seed --as you@bc.edu --name "Your N."   # demo data on your account
 .venv/bin/python manage.py runserver
 ```
 
-Open http://127.0.0.1:8000. The landing page's "Continue with your BC Google account" button opens a
-test-account picker until Google sign-in is connected:
-
-| Account | What happens |
-|---|---|
-| `jdoe27@bc.edu` | Jordan, a returning student, goes to Home |
-| `alex.m@gmail.com` | Not a bc.edu address, so it's blocked |
-| `new.student29@bc.edu` | First login, goes through onboarding |
+Open http://localhost:8000 and click **Continue with your BC Google account**. Only verified
+`@bc.edu` Google accounts can sign in, and while the Google app is in Testing mode your email must be
+listed as a test user in Google Cloud Console. See `docs/google-auth.md`.
 
 The app runs on a **demo clock**: Fri Oct 17, 2025, 5:30pm ET, so "tonight" matches the mockups.
-Run `.venv/bin/python manage.py seed` any time to reset the data.
+`seed` resets all data. Without `--as`, it loads the demo data for a sample student nobody can sign in as.
 
 - Test the error states with `?fail=1` (turn off with `?fail=0`) and the offline bar with `?offline=1`.
 
