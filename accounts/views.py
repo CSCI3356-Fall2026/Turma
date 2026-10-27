@@ -266,7 +266,7 @@ def _profile_ctx(request: HttpRequest) -> dict:
 
 def _edit_ctx(me: User, values: dict | None = None, errors: dict | None = None) -> dict:
     v = values or {
-        "name": me.name, "class_year": me.class_year, "major": me.major, "second_major": me.second_major,
+        "class_year": me.class_year, "major": me.major, "second_major": me.second_major,
         "minor": me.minor, "bio": me.bio, "interests": me.interests,
         "privacy_bio_interests": me.privacy_bio_interests, "privacy_major_minor": me.privacy_major_minor,
     }

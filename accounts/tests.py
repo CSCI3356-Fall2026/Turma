@@ -107,7 +107,7 @@ class ProfileTests(SeededTestCase):
                   "Messaging is always limited to your connections.", 'form="m-edit-form"']:
             self.assertIn(s, html)
         r = self.client.post("/profile/edit", {
-            "name": "Jordan D.", "class_year": "2029", "major": "Computer Science", "second_major": "",
+            "class_year": "2029", "major": "Computer Science", "second_major": "",
             "minor": "Economics", "bio": "New bio.", "interests": ["Running", "Ski"],
             "privacy_bio_interests": "connections",
         })
@@ -117,9 +117,17 @@ class ProfileTests(SeededTestCase):
         self.assertEqual(self.jordan.interests, ["Running", "Ski"])
         self.assertEqual(self.jordan.privacy_bio_interests, "connections")
 
+    def test_name_cannot_be_edited(self):
+        html = self.text(self.client.get("/profile/edit"))
+        self.assertNotIn('name="name"', html)
+        self.assertIn("It can’t be changed.", html)
+        self.client.post("/profile/edit", {"name": "Hacker H.", "class_year": "2029", "major": "Computer Science"})
+        self.jordan.refresh_from_db()
+        self.assertEqual(self.jordan.name, "Jordan D.")
+
     def test_edit_validation(self):
         r = self.client.post("/profile/edit", {
-            "name": "Jordan D.", "class_year": "2029", "major": "Economics", "minor": "Economics",
+            "class_year": "2029", "major": "Economics", "minor": "Economics",
         })
         self.assertEqual(r.status_code, 400)
         self.assertIn("Pick a different subject than your major.", self.text(r))
@@ -346,7 +354,7 @@ class SettingsTests(SeededTestCase):
         clubs = set(Membership.objects.filter(user=self.jordan).values_list("club_id", flat=True))
         self.assertTrue(clubs)
         self.client.post("/signout")
-        r = google_sign_in(self.client, self.jordan.email)
+        r = google_sign_in(self.client, self.jordan.email, name="Jordan Doe")  # same Google name as before
         self.assertRedirects(r, "/", fetch_redirect_response=False)  # Home, not onboarding
         me = User.objects.get(pk="u_jordan")
         self.assertFalse(me.needs_onboarding)
@@ -373,6 +381,8 @@ class OnboardingTests(SeededTestCase):
                   "Upload a new photo"]:
             self.assertIn(s, html)
         self.assertIn('data-continue disabled>Continue', html)
+        self.assertNotIn('name="first_name"', html)  # the name comes from Google; the wizard never asks
+        self.assertNotIn('name="last_name"', html)
         self.assertNotIn('class="tabbar"', html)
         self.assertNotIn('class="snav"', html)
 
@@ -384,6 +394,15 @@ class OnboardingTests(SeededTestCase):
         self.assertRedirects(r, "/onboarding/interests", fetch_redirect_response=False)
         self.me.refresh_from_db()
         self.assertEqual((self.me.class_year, self.me.major, self.me.minor), ("2029", "Computer Science", "Economics"))
+        self.assertEqual((self.me.first_name, self.me.last_name, self.me.name), ("Casey", "N.", "Casey N."))
+
+    def test_step2_ignores_a_submitted_name(self):
+        r = self.client.post("/onboarding/year-major", {
+            "first_name": "Someone", "last_name": "Else", "name": "Someone E.",
+            "class_year": "2029", "major": "Computer Science"})
+        self.assertRedirects(r, "/onboarding/interests", fetch_redirect_response=False)
+        self.me.refresh_from_db()
+        self.assertEqual((self.me.first_name, self.me.last_name, self.me.name), ("Casey", "N.", "Casey N."))
 
     def test_step2_back_signs_out_and_keeps_draft(self):
         r = self.client.post("/onboarding/year-major", {"go": "back", "class_year": "2028", "major": "Biology"})

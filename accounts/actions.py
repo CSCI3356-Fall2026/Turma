@@ -187,6 +187,8 @@ def google_callback(request: HttpRequest) -> HttpResponse:
         hd=claims.get("hd", ""),
         name=claims.get("name", ""),
         picture=claims.get("picture", ""),
+        given_name=claims.get("given_name", ""),
+        family_name=claims.get("family_name", ""),
     )
     if result.user is None:
         # Not a verified bc.edu account. Nothing was stored. The email travels in the session,

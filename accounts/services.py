@@ -396,7 +396,24 @@ class SignInResult:
     blocked_email: str = ""
 
 
-def sign_in_with_google_profile(email: str, email_verified: bool, hd: str, name: str, picture: str = "") -> SignInResult:
+def split_full_name(full_name: str) -> tuple[str, str]:
+    """'Riley Q. Nguyen' -> ('Riley', 'Q. Nguyen'). Used when Google sends only a single `name`."""
+    parts = full_name.split()
+    return (parts[0], " ".join(parts[1:])) if parts else ("", "")
+
+
+def name_fields(first_name: str, last_name: str) -> dict:
+    """The stored display name ('Jordan D.') and avatar initials derived from first + last name."""
+    first, last = first_name.strip(), last_name.strip()
+    display = f"{first} {last[0].upper()}." if first and last else first or last
+    initials = (first[:1] + last[:1]).upper()
+    return {"first_name": first, "last_name": last, "name": display, "initials": initials}
+
+
+def sign_in_with_google_profile(
+    email: str, email_verified: bool, hd: str, name: str, picture: str = "",
+    given_name: str = "", family_name: str = "",
+) -> SignInResult:
     """Only verified @bc.edu Google accounts get in. Anything else is blocked and nothing is stored.
 
     This is the single entry point the real Google sign-in (accounts.google) should call after it
@@ -406,17 +423,27 @@ def sign_in_with_google_profile(email: str, email_verified: bool, hd: str, name:
     if not (email.endswith("@bc.edu") and email_verified and hd == "bc.edu"):
         return SignInResult(blocked_email=email)
     user = User.objects.filter(email__iexact=email).first()
+    # Google's own given/family names win; fall back to splitting the single `name` claim.
+    first, last = (given_name.strip(), family_name.strip()) if given_name.strip() else split_full_name(name)
     if user:
+        changed = []
         if picture and picture != user.google_photo_url:  # keep the Google photo current
             user.google_photo_url = picture
-            user.save(update_fields=["google_photo_url"])
+            changed.append("google_photo_url")
+        if first and last:  # the name is never user-editable: it always mirrors the BC Google account
+            fields = name_fields(first, last)
+            changed += [k for k, v in fields.items() if getattr(user, k) != v]
+            for k, v in fields.items():
+                setattr(user, k, v)
+        if changed:
+            user.save(update_fields=sorted(set(changed)))
         return SignInResult(user=user, is_new=False)
-    parts = name.split()
-    display = f"{parts[0]} {parts[-1][0]}." if len(parts) > 1 else (parts[0] if parts else email.split("@")[0])
-    initials = "".join(p[0] for p in parts[:2]).upper() if parts else email[:2].upper()
+    fields = name_fields(first, last)
+    if not fields["name"]:  # Google sent no name at all
+        fields.update(name=email.split("@")[0], initials=email[:2].upper())
     user = User.objects.create(
-        username=email, email=email, name=display, initials=initials, color="c2",
-        google_photo_url=picture, onboarding_complete=False, gradient="g2",
+        username=email, email=email, color="c2", google_photo_url=picture,
+        onboarding_complete=False, gradient="g2", **fields,
     )
     return SignInResult(user=user, is_new=True)
 

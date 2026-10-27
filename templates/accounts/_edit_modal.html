@@ -7,7 +7,7 @@
     <div id="d-edit-photo" hidden>{% include "accounts/_photo_opts_inner.html" %}</div>
     <form method="post" action="/profile/edit" id="d-edit-form" class="stack" style="gap:14px" data-track data-ym>
       {% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again.">
-      <label class="f">Name<input name="name" value="{{ values.name }}" required maxlength="80" autocomplete="name"{% if errors.name %} aria-invalid="true"{% endif %}>{% if errors.name %}<span class="err">{{ errors.name }}</span>{% endif %}</label>
+      <div class="f">Name<div style="font-weight:600">{{ user.name }}</div><span class="xs muted">From your BC Google account. It can’t be changed.</span></div>
       <div class="row" style="align-items:flex-start">
         <label class="f sp">Class year
           <select name="class_year" required{% if errors.class_year %} aria-invalid="true"{% endif %}>

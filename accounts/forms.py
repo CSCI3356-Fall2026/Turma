@@ -35,17 +35,13 @@ def clean_interests(post) -> list[str]:
 
 
 def clean_profile(post) -> tuple[dict, dict]:
-    """Edit profile: name, year/major fields, bio (≤ 160), interests, optional privacy levels."""
+    """Edit profile: year/major fields, bio (≤ 160), interests, optional privacy levels.
+    The name is not editable: it always comes from the student's BC Google account."""
     data, errors = clean_year_major(post)
-    name = " ".join(post.get("name", "").split())
-    if not name:
-        errors["name"] = "Add your name."
-    elif len(name) > 80:
-        errors["name"] = "Use 80 characters or fewer."
     bio = post.get("bio", "").strip()
     if len(bio) > 160:
         errors["bio"] = "Keep your bio to 160 characters."
-    data.update(name=name, bio=bio, interests=clean_interests(post))
+    data.update(bio=bio, interests=clean_interests(post))
     for key in ("privacy_bio_interests", "privacy_major_minor"):
         if post.get(key) in ("everyone", "connections"):
             data[key] = post.get(key)
