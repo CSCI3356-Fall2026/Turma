@@ -6,9 +6,12 @@
 <div class="art {{ me.gradient }} banner tall" style="flex:none" aria-hidden="true"></div>
 <div class="stack" style="padding:0 14px 14px;margin-top:-40px;background:var(--card)">
   <button type="button" data-open="m-photo" aria-label="Change photo" aria-haspopup="dialog" style="background:none;border:0;padding:0;align-self:flex-start;cursor:pointer;border-radius:50%">{% include "accounts/_photo_av.html" %}</button>
-  <div><h1 class="h1" style="font-size:22px;margin:0">{{ me.name_year }} {% vt %}</h1>{% if major_text %}<div class="sm muted">{{ major_text }}</div>{% endif %}</div>
+  <div>
+    <h1 class="h1 name-plain" style="font-size:22px;margin:0">{{ me.name_year }} {% vt %}</h1>
+    {% if major_text %}<div class="sm muted">{{ major_text }}</div>{% endif %}
+    {% if interest_chips %}<div class="chips wrap" style="margin-top:10px" aria-label="Interests">{% for name in interest_chips %}<span class="chip">{{ name }}</span>{% endfor %}</div>{% endif %}
+  </div>
   {% if me.bio %}<div class="sm">{{ me.bio }}</div>{% endif %}
-  {% if interest_chips %}<div class="chips wrap">{% for name in interest_chips %}<span class="chip on">{{ name }}</span>{% endfor %}</div>{% endif %}
   <div class="row">
     <a class="btn sp sec" href="/profile/edit">Edit profile</a>
     <button type="button" class="iconbtn" aria-label="Share profile" data-share data-title="{{ me.name }} on Turma" data-url="/u/{{ me.pk }}">{% icon "share" %}</button>

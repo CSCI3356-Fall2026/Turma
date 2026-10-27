@@ -3,6 +3,7 @@
 
 import copy
 import os
+import uuid
 
 from django.contrib.auth import logout
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
@@ -10,6 +11,7 @@ from django.shortcuts import get_object_or_404, render
 from django.template.loader import get_template, render_to_string
 from django.template import TemplateDoesNotExist
 from django.urls import path
+from django.utils.html import format_html
 from django.views.decorators.http import require_POST
 
 from core.clock import now
@@ -17,6 +19,7 @@ from core.constants import CATEGORY_INTERESTS, CLASS_YEARS, INTERESTS, MAJORS, M
 from core.fmt import and_list
 from core.interests import MAX_INTERESTS, MIN_INTERESTS, themed_chips
 from core.http import done
+from core.templatetags.turma import avatar
 
 from . import services as svc
 from .forms import clean_interests, clean_profile, clean_year_major, interests_error
@@ -63,7 +66,9 @@ def _photo_fragments(request: HttpRequest, photo_action: str) -> dict:
         for p in ("m", "d")
     }
     out["[data-photo-av]"] = render_to_string("accounts/_photo_av.html", ctx, request=request)
-    out["[data-photo-opts]"] = render_to_string("accounts/_photo_opts_inner.html", ctx, request=request)
+    out['[data-photo-opts="overlay"]'] = render_to_string("accounts/_photo_opts_inner.html", ctx, request=request)
+    out['[data-photo-opts="inline"]'] = render_to_string("accounts/_photo_opts_inner.html", {**ctx, "photo_inline": True}, request=request)
+    out["[data-me-av]"] = format_html('<span data-me-av style="display:contents">{}</span>', avatar(request.user))  # desktop nav
     return out
 
 
@@ -83,7 +88,7 @@ def photo(request: HttpRequest) -> HttpResponse:
         if me.photo:
             me.photo.delete(save=False)
         ext = os.path.splitext(f.name)[1].lower()[:6] or ".jpg"
-        f.name = f"{me.pk}{ext}"
+        f.name = f"{me.pk}-{uuid.uuid4().hex[:8]}{ext}"  # a new URL each save, so browsers don't show the cached old photo
         me.photo = f
         me.save(update_fields=["photo"])
         toast = "Photo updated"
@@ -260,7 +265,7 @@ def _profile_ctx(request: HttpRequest) -> dict:
         "sold_count": len(listings) - active,
         "people": people,
         "suggestion": suggestion,
-        "suggestion_line": svc.major_line(suggestion.user, short=False) if suggestion and svc.can_see_major(me, suggestion.user)
+        "suggestion_line": svc.major_line(suggestion.user) if suggestion and svc.can_see_major(me, suggestion.user)
         else (f"Class of {suggestion.user.class_year}" if suggestion else ""),
         "tab": tab if tab in ("rsvps", "clubs", "listings", "following") else "rsvps",
         "interest_chips": list(me.interests),

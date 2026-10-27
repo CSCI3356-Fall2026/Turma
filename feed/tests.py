@@ -29,7 +29,7 @@ class HomeTests(FeedTestBase):
         self.assertIn('data-open="m-notifs"', html)
         self.assertIn("dot bell-dot", html)
         self.assertIn("Good evening, Jordan", html)
-        self.assertIn("CS ’29 · 2 things tonight", html)
+        self.assertIn("Computer Science ’29 · 2 things tonight", html)
         # tonight strip (mobile) + happening tonight (desktop)
         self.assertIn("Acoustic Night at The Rat", html)
         self.assertIn("Happening tonight", html)
@@ -40,7 +40,8 @@ class HomeTests(FeedTestBase):
         self.assertIn("Welcome Week", html)
         # desktop rails + composer
         self.assertIn("Share something with BC…", html)
-        self.assertIn("CS major · Running, Music, Coding", html)
+        self.assertIn("Computer Science major · Running, Music, Coding", html)
+        self.assertNotIn("CS major", html)
         self.assertIn("Trending at BC", html)
         self.assertIn("Market near you", html)
         self.assertIn('id="d-newpost"', html)

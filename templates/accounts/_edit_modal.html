@@ -4,7 +4,7 @@
     <div class="between row"><div class="h2" id="d-edit-t">Edit profile</div><button type="button" class="iconbtn plain" data-close aria-label="Close">{% icon "x" %}</button></div>
     <div class="row" style="justify-content:center">{% include "accounts/_photo_av.html" %}</div>
     <button type="button" class="link" style="align-self:center" data-toggle="d-edit-photo" aria-expanded="false">Change photo</button>
-    <div id="d-edit-photo" hidden>{% include "accounts/_photo_opts_inner.html" %}</div>
+    <div id="d-edit-photo" hidden>{% include "accounts/_photo_opts_inner.html" with photo_inline=True %}</div>
     <form method="post" action="/profile/edit" id="d-edit-form" class="stack" style="gap:14px" data-track data-ym>
       {% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again.">
       <div class="f">Name<div style="font-weight:600">{{ user.name }}</div><span class="xs muted">From your BC Google account. It can’t be changed.</span></div>

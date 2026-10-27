@@ -15,6 +15,8 @@
   letter-spacing: -0.015em;
 }
 .h1 { line-height: 1.12; }
+/* A student's name on a profile uses the body typeface, like the text around it (not the editorial serif). */
+.h1.name-plain, .h2.name-plain { font-family: inherit; font-weight: 800; letter-spacing: -0.02em; }
 .h3 { letter-spacing: .12em; }
 .btn, .chip, .seg button, .tabs button { letter-spacing: .01em; }
 .btn { font-weight: 600; }

@@ -20,6 +20,39 @@
   }
   all("form[data-ym]").forEach(function (f) { f.addEventListener("change", function () { checkYM(f); }); checkYM(f); });
 
+  // Profile photo: choosing a file only shows a preview; the photo changes when they press "Save photo".
+  // Delegated, because the photo options are re-rendered after every change.
+  (function () {
+    var MAX = 5 * 1024 * 1024, url = null;
+    function parts(form) {
+      return { pick: form.querySelector("[data-photo-pick]"), prev: form.querySelector("[data-photo-preview]"), img: form.querySelector("[data-photo-img]"),
+               name: form.querySelector("[data-photo-name]"), err: form.querySelector("[data-photo-error]"), input: form.querySelector("[data-photo-input]") };
+    }
+    function reset(form) {
+      var p = parts(form);
+      if (url) { URL.revokeObjectURL(url); url = null; }
+      p.input.value = ""; p.img.removeAttribute("src"); p.prev.hidden = true; p.pick.hidden = false;
+    }
+    function fail(form, msg) { var p = parts(form); reset(form); p.err.textContent = msg; p.err.hidden = false; }
+    document.addEventListener("change", function (e) {
+      var input = e.target.closest && e.target.closest("[data-photo-input]");
+      if (!input) return;
+      var form = input.closest("[data-photo-form]"), p = parts(form), file = input.files && input.files[0];
+      p.err.hidden = true;
+      if (!file) { reset(form); return; }
+      if (!/^image\//.test(file.type)) { fail(form, "Choose an image file."); return; }
+      if (file.size > MAX) { fail(form, "Images can be up to 5 MB."); return; }
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(file);
+      p.img.src = url; p.name.textContent = file.name;
+      p.pick.hidden = true; p.prev.hidden = false;
+    });
+    document.addEventListener("click", function (e) {
+      var cancel = e.target.closest && e.target.closest("[data-photo-cancel]");
+      if (cancel) { e.preventDefault(); reset(cancel.closest("[data-photo-form]")); }
+    });
+  })();
+
   // Searchable single-choice fields (major, second major, minor): type to filter, arrow keys + Enter, or click.
   // The visible input is only for searching; the hidden input holds the one real value, so free text can't be submitted.
   function initCombo(box) {

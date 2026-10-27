@@ -44,13 +44,68 @@ class SeededTestCase(TestCase):
 # ---------------------------------------------------------------- profile
 
 class ProfileTests(SeededTestCase):
+    def test_interests_sit_right_under_major_minor_and_year(self):
+        html = self.text(self.client.get("/profile"))
+        line = html.index("Computer Science major · Economics minor · Class of 2029")
+        for interest in self.jordan.interests:  # Running, Music, Coding
+            self.assertIn(f'<span class="chip">{interest}</span>', html)
+        first_chip = html.index('<span class="chip">Running</span>')
+        bio = html.index("Freshman looking for running buddies")
+        self.assertLess(line, first_chip)      # mobile: interests come straight after the major line ...
+        self.assertLess(first_chip, bio)       # ... and before the bio
+        self.assertEqual(html.count('style="margin-top:10px" aria-label="Interests"'), 2)  # shown in both the mobile and desktop headers
+
+    def test_profile_name_uses_the_page_font_not_the_serif(self):
+        self.assertIn('class="h1 name-plain"', self.text(self.client.get("/profile")))
+        other = self.text(self.client.get("/u/u_amara"))
+        self.assertIn("name-plain", other)
+        self.assertIn("name-plain", self.text(self.client.get("/u/u_mike")))
+        css = open("static/css/editorial.css", encoding="utf-8").read()
+        self.assertIn(".h1.name-plain", css)
+
+    @override_settings(MEDIA_ROOT=tempfile.mkdtemp())
+    def test_photo_picker_previews_and_saves_on_demand(self):
+        from django.conf import settings
+
+        self.addCleanup(shutil.rmtree, settings.MEDIA_ROOT, ignore_errors=True)
+        html = self.text(self.client.get("/profile"))
+        self.assertNotIn("data-autosubmit", html.split("data-photo-form")[1].split("</form>")[0])  # picking a file doesn't upload
+        for s in ["Choose a photo", "Save photo", "data-photo-preview", "Nothing changes until you save."]:
+            self.assertIn(s, html)
+        # the real save is still the same endpoint, validated on the server
+        f = SimpleUploadedFile("me.png", PNG, content_type="image/png")
+        r = self.client.post("/profile/photo", {"action": "upload", "photo": f}, **AJAX)
+        self.assertTrue(r.json()["ok"])
+        self.jordan.refresh_from_db()
+        self.assertTrue(self.jordan.photo)
+        # each save gets a new file name (so the browser can't show a cached old photo), and the old file is gone
+        first = self.jordan.photo.name
+        f2 = SimpleUploadedFile("me2.png", PNG, content_type="image/png")
+        self.assertTrue(self.client.post("/profile/photo", {"action": "upload", "photo": f2}, **AJAX).json()["ok"])
+        self.jordan.refresh_from_db()
+        self.assertNotEqual(self.jordan.photo.name, first)
+        self.assertFalse(self.jordan.photo.storage.exists(first))
+        self.assertIn(self.jordan.photo.url, self.text(self.client.get("/profile")))
+        # the response refreshes every copy of your avatar, including the desktop nav, so none points at the deleted file
+        self.assertIn("[data-me-av]", r.json()["replace"])
+        self.assertIn("data-me-av", self.text(self.client.get("/profile")))
+
+    def test_photo_save_in_edit_modal_keeps_the_modal_open(self):
+        html = self.text(self.client.get("/profile"))
+        inline = html.split('data-photo-opts="inline"')[1].split("</div>\n</div>")[0]
+        overlay = html.split('data-photo-opts="overlay"')[1].split("</div>\n</div>")[0]
+        self.assertNotIn("data-close-on-success", inline)  # saving a photo mustn't close Edit profile and lose unsaved edits
+        self.assertIn("data-close-on-success", overlay)
+
     def test_profile_both_layouts(self):
         r = self.client.get("/profile")
         self.assertEqual(r.status_code, 200)
         html = self.text(r)
         # identity
         self.assertIn("Jordan D. ’29", html)
-        self.assertIn("CS major · Econ minor · Class of 2029", html)
+        self.assertIn("Computer Science major · Economics minor · Class of 2029", html)  # never abbreviated on the profile
+        self.assertNotIn("CS major", html)
+        self.assertNotIn("Econ minor", html)
         self.assertIn("Freshman looking for running buddies and an Econ study group.", html)
         self.assertIn("14 events attended", html)
         # mobile tabs
@@ -393,7 +448,7 @@ class OnboardingTests(SeededTestCase):
         for s in ["Class year and major", "Home stays locked until they’re saved.", "No photo yet", "Search majors",
                   "Second major (optional)", "Minor (optional)", "Step 2 of 5 · ", "Your campus,<br>all in one place.",
                   "Every member is a verified BC student", 'class="ob-desk d-only"', 'class="m-shell no-nav"',
-                  "Upload a new photo"]:
+                  "Choose a photo"]:
             self.assertIn(s, html)
         self.assertIn('data-continue disabled>Continue', html)
         # Major, second major and minor are searchable: a combobox per field, once for mobile and once for desktop

@@ -5,9 +5,14 @@
     {% avatar user %} / {% avatar club "lg" %} / {% avatar icon="users" color="c2" %}
     {{ dt|rel_short }} {{ dt|time_text }} {{ ev.start|eyebrow }} …   formatters from core.fmt
     {% qs request page=2 %}                   current query string with overrides
+    {% asset "js/turma.js" %}                 static URL + ?v=<last modified>, so browsers never run a stale copy
 """
 
+import os
+
 from django import template
+from django.contrib.staticfiles import finders
+from django.templatetags.static import static
 from django.utils.html import escape, format_html
 from django.utils.safestring import SafeString, mark_safe
 
@@ -65,6 +70,16 @@ def avatar(obj=None, size: str = "", extra: str = "", icon: str = "", color: str
 
 
 @register.simple_tag
+def asset(path: str) -> str:
+    """Static URL with the file's modified time appended, so a changed CSS/JS file gets a new URL."""
+    found = finders.find(path)
+    try:
+        return f"{static(path)}?v={int(os.path.getmtime(found))}" if found else static(path)
+    except OSError:
+        return static(path)
+
+
+@register.simple_tag
 def qs(request, **overrides) -> str:
     """Query string of the current request with overrides; None/'' removes a key."""
     q = request.GET.copy()
@@ -98,7 +113,7 @@ def has(seq, item) -> bool:
 for _name in [
     "rel_short", "rel_ago", "rel_long", "rel_notif", "time_text", "eyebrow", "short_date", "day_time",
     "month_day", "date_tile", "flyer_date", "when_short", "day_separator", "class_year_short",
-    "compact_count", "first_name", "major_short", "major_profile_short", "price_text", "area_campus",
+    "compact_count", "first_name", "major_short", "price_text", "area_campus",
     "weekday_short", "month_short",
 ]:
     register.filter(_name, getattr(fmt, _name))

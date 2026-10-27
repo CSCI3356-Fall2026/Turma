@@ -1,21 +1,28 @@
 {% comment %}
 Photo options (spec §11.1 [ADD]): upload a new photo (image, up to 5 MB, shown as a circle), remove it
 (initials), or keep the Google photo. photo_action = /onboarding/photo or /profile/photo.
+photo_inline: shown inside the Edit profile modal, so a save keeps that modal (and its unsaved edits) open.
 {% endcomment %}
-<div class="stack" data-photo-opts style="gap:10px">
-  <form method="post" action="{{ photo_action }}" enctype="multipart/form-data" data-ajax data-autosubmit data-close-on-success>
+<div class="stack" data-photo-opts="{% if photo_inline %}inline{% else %}overlay{% endif %}" style="gap:10px">
+  <form method="post" action="{{ photo_action }}" enctype="multipart/form-data" data-ajax{% if not photo_inline %} data-close-on-success{% endif %} data-photo-form class="stack" style="gap:10px">
     {% csrf_token %}<input type="hidden" name="action" value="upload"><input type="hidden" name="_err" value="Couldn’t save. Try again.">
-    <label class="btn block" style="cursor:pointer">{% icon "image" %}Upload a new photo<input type="file" name="photo" accept="image/*" class="sr-only"></label>
+    <label class="btn block" style="cursor:pointer" data-photo-pick>{% icon "image" %}Choose a photo<input type="file" name="photo" accept="image/*" class="sr-only" data-photo-input></label>
+    <div class="stack" data-photo-preview hidden style="align-items:center;gap:10px">
+      <img data-photo-img alt="Preview of your new photo" width="112" height="112" style="width:112px;height:112px;border-radius:50%;object-fit:cover;border:1.5px solid var(--line)">
+      <span class="xs muted" data-photo-name style="max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></span>
+      <div class="row" style="width:100%"><button class="btn sp" data-photo-save>Save photo</button><button type="button" class="btn ghost" data-photo-cancel>Cancel</button></div>
+    </div>
+    <span class="xs" role="alert" data-photo-error hidden style="color:var(--danger);font-weight:600"></span>
   </form>
-  <p class="xs muted" style="margin:0;text-align:center">Up to 5 MB. It’s cropped to a circle.</p>
+  <p class="xs muted" style="margin:0;text-align:center" data-photo-hint>Up to 5 MB. It’s cropped to a circle. Nothing changes until you save.</p>
   {% if me.photo_url %}
-  <form method="post" action="{{ photo_action }}" data-ajax data-close-on-success>
+  <form method="post" action="{{ photo_action }}" data-ajax{% if not photo_inline %} data-close-on-success{% endif %}>
     {% csrf_token %}<input type="hidden" name="action" value="remove"><input type="hidden" name="_err" value="Couldn’t save. Try again.">
     <button class="btn ghost block">Remove photo</button>
   </form>
   {% endif %}
   {% if me.google_photo_url %}
-  <form method="post" action="{{ photo_action }}" data-ajax data-close-on-success>
+  <form method="post" action="{{ photo_action }}" data-ajax{% if not photo_inline %} data-close-on-success{% endif %}>
     {% csrf_token %}<input type="hidden" name="action" value="google"><input type="hidden" name="_err" value="Couldn’t save. Try again.">
     <button class="btn sec block">Keep Google photo</button>
   </form>

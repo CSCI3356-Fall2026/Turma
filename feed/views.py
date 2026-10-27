@@ -12,7 +12,7 @@ from accounts.services import ServiceError
 from clubs.services import my_clubs
 from core.clock import ET, now
 from core.constants import FILTER_INTERESTS
-from core.fmt import et, first_name, greeting, major_short, plural
+from core.fmt import et, first_name, greeting, plural
 from core.http import done, is_ajax, render_fragment
 from events.services import rsvp_state
 from market.services import is_saved
@@ -133,7 +133,7 @@ def home(request: HttpRequest, compose_form: dict | None = None) -> HttpResponse
         "compose": compose_form or _post_form(me, club_id=request.GET.get("club", "")),
         "compose_open": compose_form is not None or request.GET.get("compose") == "1",
         "profcard_line": " · ".join(x for x in [
-            f"{major_short(me.major)} major" if me.major else "", ", ".join(me.interests)] if x),
+            f"{me.major} major" if me.major else "", ", ".join(me.interests)] if x),
         "club_count": my_clubs(me).count(),
         "failed": getattr(request, "fail_mode", False),
     }

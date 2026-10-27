@@ -5,7 +5,7 @@
     <div style="padding:0 24px 20px;margin-top:-44px" class="stack">
       <button type="button" data-open="d-photo" aria-label="Change photo" aria-haspopup="dialog" style="background:none;border:0;padding:0;align-self:flex-start;cursor:pointer;border-radius:50%">{% include "accounts/_photo_av.html" %}</button>
       <div class="row between">
-        <div><h1 class="h1" style="margin:0">{{ me.name_year }} {% vt %}</h1><div class="sm muted">{% if major_text %}{{ major_text }} · {% endif %}{{ me.events_attended }} event{{ me.events_attended|pluralize }} attended</div></div>
+        <div><h1 class="h1 name-plain" style="margin:0">{{ me.name_year }} {% vt %}</h1><div class="sm muted">{% if major_text %}{{ major_text }} · {% endif %}{{ me.events_attended }} event{{ me.events_attended|pluralize }} attended</div>{% if interest_chips %}<div class="chips wrap" style="margin-top:10px" aria-label="Interests">{% for name in interest_chips %}<span class="chip">{{ name }}</span>{% endfor %}</div>{% endif %}</div>
         <button type="button" class="btn sec" data-open="d-edit" aria-haspopup="dialog">Edit profile</button>
       </div>
     </div>

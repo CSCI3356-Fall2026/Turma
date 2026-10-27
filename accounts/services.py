@@ -507,18 +507,15 @@ def onboarding_event(me: User):
     return best
 
 
-def major_line(user: User, *, short: bool = True, year: bool = True) -> str:
-    """'CS major · Econ minor · Class of 2029' (missing parts omitted)."""
-    from core.fmt import major_profile_short
-
-    f = major_profile_short if short else (lambda m: m or "")
+def major_line(user: User, *, year: bool = True) -> str:
+    """'Computer Science major · Economics minor · Class of 2029' (missing parts omitted; never abbreviated)."""
     parts = []
     if user.major and user.second_major:
-        parts.append(f"{f(user.major)} and {f(user.second_major)} majors")
+        parts.append(f"{user.major} and {user.second_major} majors")
     elif user.major:
-        parts.append(f"{f(user.major)} major")
+        parts.append(f"{user.major} major")
     if user.minor:
-        parts.append(f"{f(user.minor)} minor")
+        parts.append(f"{user.minor} minor")
     if year and user.class_year:
         parts.append("Grad student" if user.class_year == "Grad" else f"Class of {user.class_year}")
     return " · ".join(parts)

@@ -13,7 +13,7 @@
   <div class="row" style="gap:14px">
     {% avatar u "lg" %}
     <div>
-      <div class="h2">{{ u.name_year }} {% vt %}</div>
+      <div class="h2 name-plain">{{ u.name_year }} {% vt %}</div>
       <span class="badge ok">Connected</span>
       {% if connected_line %}<div class="sm muted">{{ connected_line }}</div>{% endif %}
       {% if u.sales %}<div class="sm"><b>{{ u.rating_text }}</b> · {{ u.sales|plural_of:"sale" }}</div>{% endif %}
@@ -35,7 +35,7 @@
   <div class="row" style="gap:14px">
     {% avatar u "lg" %}
     <div>
-      <div class="h2">{{ u.name_year }} {% vt %}</div>
+      <div class="h2 name-plain">{{ u.name_year }} {% vt %}</div>
       {% if plain_line %}<div class="sm muted">{{ plain_line }}</div>{% endif %}
       <span class="badge">Not connected</span>
     </div>
@@ -72,7 +72,7 @@
       {% avatar u "xl" %}
       <div class="row between" style="align-items:flex-end;gap:16px">
         <div>
-          <h1 class="h1" style="margin:0">{{ u.name_year }} {% vt %}</h1>
+          <h1 class="h1 name-plain" style="margin:0">{{ u.name_year }} {% vt %}</h1>
           {% if plain_line %}<div class="sm muted">{{ plain_line }}</div>{% endif %}
           {% if connected %}<span class="badge ok">Connected</span>{% else %}<span class="badge">Not connected</span>{% endif %}
           {% if connected and u.sales %}<div class="sm"><b>{{ u.rating_text }}</b> · {{ u.sales|plural_of:"sale" }}</div>{% endif %}
