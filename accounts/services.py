@@ -11,6 +11,7 @@ from django.db.models import Q, QuerySet
 
 from core.clock import now
 from core.fmt import and_list, plural
+from core.interests import theme_overlap
 
 from .models import Connection, ConnectionRequestLog, EmailLog, Notification, Report, User
 
@@ -261,7 +262,8 @@ def suggest_people(me: User, by: str = "all", limit: int = 3) -> list[PersonSugg
             continue
         if by == "club" and not shared_clubs:
             continue
-        score = shared_clubs * 5 + mutual * 3 + shared_interests * 2 + (2 if same_year else 0) + (1 if u.major == me.major else 0)
+        score = (shared_clubs * 5 + mutual * 3 + shared_interests * 2 + theme_overlap(me.interests, u.interests)
+                 + (2 if same_year else 0) + (1 if u.major == me.major else 0))
         if by == "all" and score == 0:
             continue
         out.append(PersonSuggestion(u, onboarding_reason(me, u, by), score))
@@ -478,7 +480,8 @@ def onboarding_people(me: User, by: str = "year", limit: int = 3) -> list[tuple[
         if by == "club" and not shared_clubs:
             continue
         mutual = mutual_friend_count(me, u)
-        score = shared_clubs * 5 + mutual * 3 + shared_interests * 2 + (2 if same_year else 0) + (1 if u.major == me.major else 0)
+        score = (shared_clubs * 5 + mutual * 3 + shared_interests * 2 + theme_overlap(me.interests, u.interests)
+                 + (2 if same_year else 0) + (1 if u.major == me.major else 0))
         rows.append(PersonSuggestion(u, onboarding_reason(me, u, by), score))
     rows.sort(key=lambda s: (-s.score, s.user.name))
     return [(s, "sent" if s.user.pk in sent else "none") for s in rows[:limit]]

@@ -16,9 +16,9 @@
           </select>
           {% if errors.class_year %}<span class="err">{{ errors.class_year }}</span>{% endif %}
         </label>
-        {% include "accounts/_major_select.html" with cls="sp" %}
+        {% include "accounts/_major_select.html" with cls="sp" p="d" %}
       </div>
-      {% include "accounts/_second_minor.html" %}
+      {% include "accounts/_second_minor.html" with p="d" %}
       <label class="f">Bio<textarea name="bio" maxlength="160"{% if errors.bio %} aria-invalid="true"{% endif %}>{{ values.bio }}</textarea>{% if errors.bio %}<span class="err">{{ errors.bio }}</span>{% endif %}</label>
       <div class="stack"><div class="h3">Interests</div>{% include "accounts/_interest_chips.html" with chips=edit_chips %}</div>
       <button class="btn block">Save changes</button>

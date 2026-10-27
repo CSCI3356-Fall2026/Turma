@@ -13,12 +13,13 @@ from django.urls import path
 from django.views.decorators.http import require_POST
 
 from core.clock import now
-from core.constants import CATEGORY_INTERESTS, CLASS_YEARS, INTEREST_ICONS, INTERESTS, MAJORS, MINORS
+from core.constants import CATEGORY_INTERESTS, CLASS_YEARS, INTERESTS, MAJORS, MINORS
 from core.fmt import and_list
+from core.interests import MAX_INTERESTS, MIN_INTERESTS, themed_chips
 from core.http import done
 
 from . import services as svc
-from .forms import clean_interests, clean_profile, clean_year_major
+from .forms import clean_interests, clean_profile, clean_year_major, interests_error
 from .models import User
 
 YM_FIELDS = ("class_year", "major", "second_major", "minor")
@@ -26,7 +27,8 @@ MAX_PHOTO_BYTES = 5 * 1024 * 1024
 
 
 def _interest_chips(selected) -> list[dict]:
-    return [{"name": i, "icon": INTEREST_ICONS.get(i, ""), "on": i in selected} for i in INTERESTS]
+    """The picker's chips grouped by theme: [{theme, chips: [{name, icon, on}]}]."""
+    return themed_chips(selected)
 
 
 def _choices() -> dict:
@@ -155,6 +157,14 @@ def _club_matches(request: HttpRequest, interests: list[str]) -> list[dict]:
     return out
 
 
+def _interests_ctx(request: HttpRequest, selected: list[str], error: str = "") -> dict:
+    return {
+        "step": 3, "chips": _interest_chips(selected), "count": len(selected), "error": error,
+        "min_interests": MIN_INTERESTS, "max_interests": MAX_INTERESTS,
+        "suggestions": _club_matches(request, selected),
+    }
+
+
 def interests(request: HttpRequest) -> HttpResponse:
     me = request.user
     draft = _draft(request)
@@ -165,17 +175,15 @@ def interests(request: HttpRequest) -> HttpResponse:
             draft["interests"] = picked
             _save_draft(request, draft)
             return _redirect("/onboarding/year-major")
-        if go != "skip":
-            me.interests = picked
-            me.save(update_fields=["interests"])
+        if error := interests_error(picked):  # not optional: pick MIN_INTERESTS to MAX_INTERESTS
+            return render(request, "accounts/onboarding_interests.html", _interests_ctx(request, picked, error), status=400)
+        me.interests = picked
+        me.save(update_fields=["interests"])
         draft.pop("interests", None)
         _save_draft(request, draft)
         return _redirect("/onboarding/clubs")
-    selected = draft.get("interests", me.interests)
-    return render(request, "accounts/onboarding_interests.html", {
-        "step": 3, "chips": _interest_chips(selected), "count": len(selected),
-        "suggestions": _club_matches(request, selected),
-    })
+    return render(request, "accounts/onboarding_interests.html",
+                  _interests_ctx(request, draft.get("interests", me.interests)))
 
 
 def interests_suggest(request: HttpRequest) -> HttpResponse:
@@ -255,7 +263,7 @@ def _profile_ctx(request: HttpRequest) -> dict:
         "suggestion_line": svc.major_line(suggestion.user, short=False) if suggestion and svc.can_see_major(me, suggestion.user)
         else (f"Class of {suggestion.user.class_year}" if suggestion else ""),
         "tab": tab if tab in ("rsvps", "clubs", "listings", "following") else "rsvps",
-        "interest_chips": [{"name": i, "icon": INTEREST_ICONS.get(i, "")} for i in me.interests],
+        "interest_chips": list(me.interests),
         "privacy_short": {k: svc.PRIVACY_SHORT.get(getattr(me, k), "Everyone") for k in ("privacy_bio_interests", "privacy_major_minor")},
         "privacy_long": {k: svc.PRIVACY_LONG.get(getattr(me, k), "Everyone") for k in ("privacy_bio_interests", "privacy_major_minor")},
         "privacy_labels": svc.PRIVACY_SHORT,
@@ -345,7 +353,7 @@ def user_profile(request: HttpRequest, user_id: str) -> HttpResponse:
         ),
         "lock_text": f"{other.first}’s {and_list(hidden)} are only visible to connections.",
         "since": conn.accepted_at if conn else None,
-        "interest_chips": [{"name": i, "icon": INTEREST_ICONS.get(i, "")} for i in other.interests] if see_bio else [],
+        "interest_chips": list(other.interests) if see_bio else [],
         "from_market": request.GET.get("from") == "market",
         "tab": request.GET.get("tab") if request.GET.get("tab") in ("clubs", "listings") else "clubs",
     }

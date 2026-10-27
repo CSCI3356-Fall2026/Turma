@@ -107,3 +107,19 @@ label.row input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;acce
 .list>button.item:last-child{border-bottom:0}
 /* Modals on onboarding pages (no .d-shell there) */
 .ob-desk .modal-scrim,.m-shell .modal-scrim{position:fixed}
+
+/* Searchable single-choice field (major, second major, minor): input + filtered list */
+.combo.f{display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:700;position:relative}
+.combo .combo-box{position:relative}
+.combo .combo-in{font-weight:400}
+.combo-list{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:20;margin:0;padding:8px;list-style:none;max-height:340px;overflow-y:auto;background:var(--card);border:1.5px solid var(--line);border-radius:14px;box-shadow:0 12px 30px rgba(60,20,25,.18)}
+.combo-list[hidden],.combo-list li[hidden]{display:none}
+/* Each match is a bordered, button-like row: it lights up on hover or keyboard focus and says "Select". */
+.combo-list li[role=option]{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 12px;margin:0 0 6px;border:1.5px solid var(--line);border-radius:10px;background:var(--card);font-size:14.5px;font-weight:600;line-height:1.3;cursor:pointer;transition:background .12s,border-color .12s,color .12s}
+.combo-list li[role=option]:last-of-type{margin-bottom:0}
+.combo-list li[role=option]::after{content:"\203A";flex:none;font-size:20px;line-height:1;color:var(--muted);opacity:.7}
+.combo-list li[role=option]:hover,.combo-list li[role=option].act{background:rgba(138,31,47,.08);border-color:var(--accent);color:var(--accent)}
+.combo-list li[role=option]:hover::after,.combo-list li[role=option].act::after{content:"Select";font-size:12px;font-weight:700;color:var(--accent);opacity:1}
+.combo-list li[role=option]:active{background:rgba(138,31,47,.16)}
+.combo-list li[role=option][aria-selected=true]::after{content:"Selected";font-size:12px;font-weight:700;color:var(--ok);opacity:1}
+.combo-list li.none{padding:8px 4px 2px;font-size:13px;color:var(--muted);cursor:default}

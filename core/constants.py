@@ -1,25 +1,60 @@
 """Seed configuration lists (spec §9.9) and other fixed copy."""
 
-INTERESTS = [
-    "Live music", "Running", "CS", "Data science", "Theatre", "Service", "Ski", "Finance",
-    "Photography", "Pre-med", "Intramurals", "Entrepreneurship", "Sports",
-]
-INTEREST_ICONS = {
-    "Live music": "music",
-    "Running": "run",
-    "CS": "code",
-    "Photography": "camera",
-    "Intramurals": "ball",
-}
-# Interest chips used by Home filters and the New post form.
-FILTER_INTERESTS = ["Running", "Live music", "CS", "Service", "Sports"]
+from core.interests import INTERESTS  # noqa: F401  (the vocabulary lives in core/interests.py)
 
+# Interest chips used by Home filters and the New post form.
+FILTER_INTERESTS = ["Running", "Music", "Coding", "Volunteering", "Sports"]
+
+# Programs students can pick (BC undergraduate majors and minors across MCAS, Carroll, Lynch and Connell).
+# Alphabetical, no B.A./B.S. split, and near-identical programs are grouped (for example one "Accounting").
+# "Undeclared" is not a program but is a real state, so it stays as a major. Students search these lists.
 MAJORS = [
-    "Computer Science", "Economics", "Biology", "Mathematics", "Finance", "Communication", "Nursing",
-    "Psychology", "History", "English", "Political Science", "Philosophy", "Studio Art",
-    "Hispanic Studies", "Data Science", "Physics", "Undeclared",
+    "Accounting", "African and African Diaspora Studies", "American Heritages",
+    "Applied Physics", "Applied Psychology and Human Development", "Art History",
+    "Biochemistry", "Biology", "Business Analytics",
+    "Chemistry", "Classical Studies", "Communication",
+    "Computer Science", "Economics", "Elementary Education",
+    "English", "Entrepreneurship", "Environmental Geoscience",
+    "Environmental Studies", "Film Studies", "Finance",
+    "French", "General Management", "Geological Sciences",
+    "German Studies", "Global Public Health and the Common Good", "Hispanic Studies",
+    "History", "Human-Centered Engineering", "Independent",
+    "International Studies", "Islamic Civilization and Societies", "Italian",
+    "Linguistics", "Management and Leadership", "Marketing",
+    "Mathematics", "Mathematics/Computer Science", "Music",
+    "Neuroscience", "Nursing", "Perspectives on Spanish America",
+    "Philosophy", "Physics", "Political Science",
+    "Psychology", "Russian", "Secondary Education",
+    "Slavic Studies", "Sociology", "Studio Art",
+    "Theatre", "Theology", "Transformative Educational Studies",
+    "Undeclared",
 ]
-MINORS = [m for m in MAJORS if m != "Undeclared"]
+
+MINORS = [
+    "Accounting", "African and African Diaspora Studies", "American Studies",
+    "Ancient Civilization", "Ancient Greek", "Applied Psychology and Human Development",
+    "Arabic", "Art History", "Asian Studies",
+    "Biology", "Catholic Studies", "Chemistry",
+    "Chinese", "Communication", "Computer Science",
+    "Cyberstrategy and Design", "Dance", "Data Science",
+    "Design Thinking and Innovation", "East European and Eurasian Studies", "Economics",
+    "Educational Theatre", "English", "Environmental Studies",
+    "Faith, Peace & Justice", "Film Studies", "Finance",
+    "Foundation in Education", "French", "Geological Sciences",
+    "German", "German Studies", "Global Public Health and the Common Good",
+    "Hispanic Studies", "History", "Immigration, Education, and Humanitarian Studies",
+    "Inclusive Education", "International Studies", "Irish Studies",
+    "Islamic Civilization and Societies", "Italian", "Jewish Studies",
+    "Journalism", "Latin American Studies", "Leadership in Higher Education and Community Settings",
+    "Linguistics", "Management and Leadership", "Managing for Social Impact and the Public Good",
+    "Marketing", "Mathematics", "Medical Humanities, Health, and Culture",
+    "Middle School Mathematics Teaching", "Music", "Philosophy",
+    "Physics", "Religion and American Public Life", "Research, Evaluation, and Measurement",
+    "Restorative and Transformational Justice", "Russian", "Secondary Education",
+    "Sociology", "Special Education", "Studio Art",
+    "TELL Certificate", "Theatre", "Theology",
+    "Women's & Gender Studies",
+]
 CLASS_YEARS = ["2026", "2027", "2028", "2029", "Grad"]
 
 SAFE_SPOTS = [
@@ -66,11 +101,11 @@ LISTING_CATEGORIES = ["Furniture", "Textbooks", "Bikes", "Tickets", "Electronics
 
 # Interests each club category matches, for suggestions.
 CATEGORY_INTERESTS = {
-    "Sports": ["Sports", "Running", "Intramurals", "Ski"],
-    "Arts": ["Live music", "Photography", "Theatre"],
-    "Service": ["Service"],
-    "Academic": ["CS", "Data science", "Finance", "Pre-med", "Entrepreneurship"],
-    "Social": [],
+    "Sports": ["Sports", "Running", "Intramurals", "Outdoors", "Fitness"],
+    "Arts": ["Music", "Photography", "Theater", "Art", "Dance"],
+    "Service": ["Volunteering", "Social Justice"],
+    "Academic": ["Coding", "AI", "Finance", "Medicine", "Entrepreneurship", "Research"],
+    "Social": ["Social Events", "Parties"],
 }
 
 LISTING_CATEGORY_ART = {

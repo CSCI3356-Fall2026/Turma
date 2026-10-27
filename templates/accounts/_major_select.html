@@ -1,8 +1,2 @@
-{# Major select (required). cls adds classes to the label (e.g. "sp"). #}
-<label class="f{% if cls %} {{ cls }}{% endif %}">Major
-  <select name="major" required{% if errors.major %} aria-invalid="true"{% endif %}>
-    <option value="" disabled{% if not values.major %} selected{% endif %}>Choose a major</option>
-    {% for m in majors %}<option value="{{ m }}"{% if values.major == m %} selected{% endif %}>{{ m }}</option>{% endfor %}
-  </select>
-  {% if errors.major %}<span class="err">{{ errors.major }}</span>{% endif %}
-</label>
+{# Major (required, searchable). cls adds classes to the field (e.g. "sp"); p = unique id prefix ("m" / "d"). #}
+{% include "accounts/_combo.html" with name="major" label="Major" options=majors value=values.major error=errors.major required=True placeholder="Search majors" %}

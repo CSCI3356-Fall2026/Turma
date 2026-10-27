@@ -1,5 +1,6 @@
 """Page tests for onboarding steps 2–5, profile, other students' profiles and settings."""
 
+import re
 import shutil
 import tempfile
 from io import StringIO
@@ -14,6 +15,9 @@ from django.db.models import Q
 from accounts import services as svc
 from accounts.testing import FAKE_GOOGLE, google_sign_in
 from accounts.models import Connection, Report, User
+from django.utils.html import escape
+
+from core.interests import INTERESTS
 from clubs.models import Membership
 from messaging.models import Thread
 
@@ -108,13 +112,13 @@ class ProfileTests(SeededTestCase):
             self.assertIn(s, html)
         r = self.client.post("/profile/edit", {
             "class_year": "2029", "major": "Computer Science", "second_major": "",
-            "minor": "Economics", "bio": "New bio.", "interests": ["Running", "Ski"],
+            "minor": "Economics", "bio": "New bio.", "interests": ["Running", "Outdoors", "Board Games"],
             "privacy_bio_interests": "connections",
         })
         self.assertRedirects(r, "/profile", fetch_redirect_response=False)
         self.jordan.refresh_from_db()
         self.assertEqual(self.jordan.bio, "New bio.")
-        self.assertEqual(self.jordan.interests, ["Running", "Ski"])
+        self.assertEqual(self.jordan.interests, ["Running", "Outdoors", "Board Games"])
         self.assertEqual(self.jordan.privacy_bio_interests, "connections")
 
     def test_name_cannot_be_edited(self):
@@ -124,6 +128,17 @@ class ProfileTests(SeededTestCase):
         self.client.post("/profile/edit", {"name": "Hacker H.", "class_year": "2029", "major": "Computer Science"})
         self.jordan.refresh_from_db()
         self.assertEqual(self.jordan.name, "Jordan D.")
+
+    def test_edit_requires_three_to_ten_interests(self):
+        base = {"class_year": "2029", "major": "Computer Science"}
+        r = self.client.post("/profile/edit", base | {"interests": ["Running", "Music"]})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("Pick at least 3 interests.", self.text(r))
+        r = self.client.post("/profile/edit", base | {"interests": INTERESTS[:11]})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("Pick up to 10 interests.", self.text(r))
+        self.jordan.refresh_from_db()
+        self.assertEqual(self.jordan.interests, ["Running", "Music", "Coding"])  # unchanged
 
     def test_edit_validation(self):
         r = self.client.post("/profile/edit", {
@@ -375,12 +390,21 @@ class OnboardingTests(SeededTestCase):
         r = self.client.get("/onboarding/year-major")
         self.assertEqual(r.status_code, 200)
         html = self.text(r)
-        for s in ["Class year and major", "Home stays locked until they’re saved.", "No photo yet", "Choose a major",
+        for s in ["Class year and major", "Home stays locked until they’re saved.", "No photo yet", "Search majors",
                   "Second major (optional)", "Minor (optional)", "Step 2 of 5 · ", "Your campus,<br>all in one place.",
                   "Every member is a verified BC student", 'class="ob-desk d-only"', 'class="m-shell no-nav"',
                   "Upload a new photo"]:
             self.assertIn(s, html)
         self.assertIn('data-continue disabled>Continue', html)
+        # Major, second major and minor are searchable: a combobox per field, once for mobile and once for desktop
+        self.assertEqual(html.count('role="combobox"'), 6)
+        self.assertNotIn("{#", html)  # no template comment leaked into the page
+        self.assertNotIn("{%", html)
+        for name in ("Accounting", "Global Public Health and the Common Good", "Mathematics/Computer Science", "Undeclared"):
+            self.assertIn(f'data-value="{escape(name)}"', html)
+        self.assertIn("No match. Try another word.", html)
+        ids = re.findall(r' id="([^"]+)"', html)
+        self.assertEqual(len(ids), len(set(ids)))  # mobile and desktop copies never share an id
         self.assertNotIn('name="first_name"', html)  # the name comes from Google; the wizard never asks
         self.assertNotIn('name="last_name"', html)
         self.assertNotIn('class="tabbar"', html)
@@ -404,6 +428,22 @@ class OnboardingTests(SeededTestCase):
         self.me.refresh_from_db()
         self.assertEqual((self.me.first_name, self.me.last_name, self.me.name), ("Casey", "N.", "Casey N."))
 
+    def test_step2_accepts_only_real_programs(self):
+        ok = {"class_year": "2029", "major": "Accounting", "minor": "Data Science"}  # Data Science is a minor only
+        r = self.client.post("/onboarding/year-major", ok)
+        self.assertRedirects(r, "/onboarding/interests", fetch_redirect_response=False)
+        self.me.refresh_from_db()
+        self.assertEqual((self.me.major, self.me.minor), ("Accounting", "Data Science"))
+        # A made-up or removed major is an error; an unknown minor or second major is quietly dropped
+        for bad in ("Data Science", "Accounting for CPAs", "accounting", ""):
+            r = self.client.post("/onboarding/year-major", {"class_year": "2029", "major": bad})
+            self.assertEqual(r.status_code, 400, bad)
+        r = self.client.post("/onboarding/year-major", {"class_year": "2029", "major": "Accounting", "minor": "Nursing",
+                                                        "second_major": "Women's & Gender Studies"})
+        self.assertRedirects(r, "/onboarding/interests", fetch_redirect_response=False)
+        self.me.refresh_from_db()
+        self.assertEqual((self.me.minor, self.me.second_major), ("", ""))
+
     def test_step2_back_signs_out_and_keeps_draft(self):
         r = self.client.post("/onboarding/year-major", {"go": "back", "class_year": "2028", "major": "Biology"})
         self.assertRedirects(r, "/welcome", fetch_redirect_response=False)
@@ -412,7 +452,7 @@ class OnboardingTests(SeededTestCase):
         google_sign_in(self.client, self.me.email)
         html = self.text(self.client.get("/onboarding/year-major"))
         self.assertIn('class="chip on" data-value="2028"', html)
-        self.assertIn('<option value="Biology" selected>', html)
+        self.assertIn('<input type="hidden" name="major" value="Biology" data-combo-value>', html)
 
     def _complete_step2(self):
         self.client.post("/onboarding/year-major", {"class_year": "2029", "major": "Computer Science"})
@@ -420,11 +460,15 @@ class OnboardingTests(SeededTestCase):
     def test_step3_interests(self):
         self._complete_step2()
         html = self.text(self.client.get("/onboarding/interests"))
-        for s in ["Pick a few interests", "Optional. We’ll tune Home, clubs and events to you.", "0 selected",
-                  "Skip for now", "Pick your interests", "Step 3 of 5 · we’ll suggest clubs and people", "Entrepreneurship",
-                  "Data science"]:
+        for s in ["Pick a few interests", "Pick 3 to 10. We’ll tune Home, clubs and events to you.", "0 selected",
+                  "Pick your interests", "Step 3 of 5 · pick 3 to 10 · we’ll suggest clubs and people",
+                  "Sports &amp; fitness", "Games &amp; fandom", "Faith &amp; Spirituality", "Study Abroad", "Board Games"]:
             self.assertIn(s, html)
-        # Back keeps unsaved answers
+        self.assertNotIn("Skip for now", html)  # required now
+        self.assertIn("data-interests-go disabled>Continue", html)
+        for name in INTERESTS:  # every interest is offered
+            self.assertIn(f'data-value="{escape(name)}"', html)
+        # Back keeps unsaved answers (even fewer than 3)
         r = self.client.post("/onboarding/interests", {"go": "back", "interests": ["Running"]})
         self.assertRedirects(r, "/onboarding/year-major", fetch_redirect_response=False)
         html = self.text(self.client.get("/onboarding/interests"))
@@ -434,19 +478,24 @@ class OnboardingTests(SeededTestCase):
         r = self.client.get("/onboarding/interests/suggest?interests=Photography", **AJAX)
         self.assertIn("Photography Club", r.json()["html"])
         self.assertEqual(self.client.get("/onboarding/interests/suggest").json()["html"].strip(), "")
-        # Continue saves
-        r = self.client.post("/onboarding/interests", {"interests": ["Running", "Live music"]})
+        # Fewer than 3, more than 10 and Skip are all refused; nothing is saved
+        for bad in (["Running", "Music"], INTERESTS[:11], []):
+            r = self.client.post("/onboarding/interests", {"interests": bad})
+            self.assertEqual(r.status_code, 400)
+            self.assertIn("interests.", self.text(r))
+        r = self.client.post("/onboarding/interests", {"go": "skip", "interests": ["Running"]})
+        self.assertEqual(r.status_code, 400)
+        self.me.refresh_from_db()
+        self.assertEqual(self.me.interests, [])
+        # Continue saves (in vocabulary order), unknown values are dropped
+        r = self.client.post("/onboarding/interests", {"interests": ["Music", "Running", "Coding", "Not real"]})
         self.assertRedirects(r, "/onboarding/clubs", fetch_redirect_response=False)
         self.me.refresh_from_db()
-        self.assertEqual(self.me.interests, ["Live music", "Running"])
-        # Skip leaves them alone
-        self.client.post("/onboarding/interests", {"go": "skip", "interests": ["Ski"]})
-        self.me.refresh_from_db()
-        self.assertEqual(self.me.interests, ["Live music", "Running"])
+        self.assertEqual(self.me.interests, ["Running", "Music", "Coding"])
 
     def test_step4_clubs_follow_and_rsvp(self):
         self._complete_step2()
-        self.client.post("/onboarding/interests", {"interests": ["Running", "Live music"]})
+        self.client.post("/onboarding/interests", {"interests": ["Running", "Music", "Coding"]})
         html = self.text(self.client.get("/onboarding/clubs"))
         for s in ["Clubs picked for you", "Based on your major and interests. Follow to fill your feed.", "+ Follow",
                   "Skip, I’ll follow later from Clubs and Events", "Step 4 of 5", "Acoustic Night", "Tonight 7pm"]:

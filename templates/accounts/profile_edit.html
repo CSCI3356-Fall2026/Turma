@@ -18,8 +18,8 @@
   {% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again.">
   <div class="f">Name<div style="font-weight:600">{{ user.name }}</div><span class="xs muted">From your BC Google account. It can’t be changed.</span></div>
   {% include "accounts/_year_chips.html" with p="m" %}
-  {% include "accounts/_major_select.html" %}
-  {% include "accounts/_second_minor.html" %}
+  {% include "accounts/_major_select.html" with p="m" %}
+  {% include "accounts/_second_minor.html" with p="m" %}
   <label class="f">Bio<textarea name="bio" maxlength="160"{% if errors.bio %} aria-invalid="true"{% endif %}>{{ values.bio }}</textarea>{% if errors.bio %}<span class="err">{{ errors.bio }}</span>{% endif %}</label>
   <div class="stack"><div class="h3">Interests</div>{% include "accounts/_interest_chips.html" with chips=edit_chips %}</div>
   <div class="divider"></div>

@@ -10,20 +10,52 @@ from accounts.models import User
 from accounts.services import ServiceError, blocked_ids, connected_ids, notify
 from core.clock import now
 from core.constants import CATEGORY_INTERESTS
+from core.interests import theme_overlap
 from core.fmt import et, major_short, week_bounds
 
 from .models import Club, ClubAlert, ClubFile, JoinRequest, Membership
 
 # Majors that imply interests, for "CS major match" style reasons.
 MAJOR_INTERESTS = {
-    "Computer Science": ["CS", "Data science"],
-    "Data Science": ["Data science", "CS"],
-    "Mathematics": ["Data science"],
-    "Finance": ["Finance"],
+    "Accounting": ["Finance"],
+    "Applied Physics": ["Engineering", "Research"],
+    "Art History": ["Art", "History"],
+    "Biochemistry": ["Medicine", "Research"],
+    "Biology": ["Medicine"],
+    "Business Analytics": ["AI", "Finance"],
+    "Chemistry": ["Research"],
+    "Communication": ["Marketing"],
+    "Computer Science": ["Coding", "AI"],
     "Economics": ["Finance"],
-    "Biology": ["Pre-med"],
-    "Nursing": ["Pre-med"],
-    "Studio Art": ["Photography"],
+    "Elementary Education": ["Education"],
+    "English": ["Literature", "Writing"],
+    "Entrepreneurship": ["Entrepreneurship"],
+    "Environmental Geoscience": ["Environment", "Research"],
+    "Environmental Studies": ["Environment"],
+    "Film Studies": ["Photography"],
+    "Finance": ["Finance"],
+    "General Management": ["Entrepreneurship", "Leadership"],
+    "Geological Sciences": ["Environment", "Research"],
+    "Global Public Health and the Common Good": ["Medicine", "Volunteering"],
+    "History": ["History"],
+    "Human-Centered Engineering": ["Engineering"],
+    "International Studies": ["Government", "Travel"],
+    "Management and Leadership": ["Leadership", "Entrepreneurship"],
+    "Marketing": ["Marketing"],
+    "Mathematics": ["AI"],
+    "Mathematics/Computer Science": ["Coding", "AI"],
+    "Music": ["Music"],
+    "Neuroscience": ["Research", "Medicine"],
+    "Nursing": ["Medicine"],
+    "Philosophy": ["Philosophy"],
+    "Physics": ["Research"],
+    "Political Science": ["Politics", "Government"],
+    "Secondary Education": ["Education"],
+    "Sociology": ["Social Justice"],
+    "Studio Art": ["Art", "Photography"],
+    "Theatre": ["Theater"],
+    "Theology": ["Faith & Spirituality"],
+    "Transformative Educational Studies": ["Education", "Social Justice"],
 }
 
 
@@ -283,7 +315,7 @@ def match(me: User, club: Club) -> ClubSuggestion:
     club_interests = set(club.interests or CATEGORY_INTERESTS.get(club.category, []))
     by_interest = interests & club_interests
     by_major = from_major & club_interests
-    score = len(by_interest) * 3 + len(by_major) * 2
+    score = len(by_interest) * 3 + len(by_major) * 2 + theme_overlap(interests, club_interests)  # related theme: a small boost
     if by_interest:
         reason = club.meets_short or club.meets or club.category
     elif by_major:
