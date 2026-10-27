@@ -71,5 +71,23 @@
     var f = document.getElementById(r.dataset.retry);
     if (f) { if (f.requestSubmit) f.requestSubmit(); else f.submit(); }
   });
+
+  // Delete account confirmation: requires typing "DELETE MY ACCOUNT" exactly.
+  document.addEventListener("input", function (e) {
+    if (e.target && e.target.matches && e.target.matches("[data-delete-confirm-input]")) {
+      var form = e.target.closest("form");
+      var btn = form ? form.querySelector("[data-delete-submit-btn]") : null;
+      if (btn) {
+        btn.disabled = e.target.value.trim() !== "DELETE MY ACCOUNT";
+      }
+    }
+  });
+  document.addEventListener("turma:close", function () {
+    all("[data-delete-account-form]").forEach(function (f) {
+      f.reset();
+      var btn = f.querySelector("[data-delete-submit-btn]");
+      if (btn) btn.disabled = true;
+    });
+  });
 })();
 </script>

@@ -255,7 +255,7 @@ def start_chat(me: User, kind: str, user_ids: list[str], name: str = "") -> Thre
     if not name.strip():
         raise ServiceError("Give the group chat a name.")
     with transaction.atomic():
-        t = Thread.objects.create(kind="group", name=name.strip()[:80])
+        t = Thread.objects.create(kind="group", name=name.strip()[:80], created_by=me)
         t.participants.add(me, *users)
     return t
 

@@ -30,6 +30,7 @@
   <button class="btn block">Save changes</button>
 </form>
 <form method="post" action="/signout" data-confirm="m-signout">{% csrf_token %}<button class="btn danger block">Sign out</button></form>
+<button type="button" class="btn danger block" data-open="m-delete-account" aria-haspopup="dialog" style="margin-top:8px">Delete account</button>
 <a class="link sm" href="/credits" style="display:block;text-align:center;padding:10px">Photo credits</a>
 {% endblock %}
 {% block m_extra %}

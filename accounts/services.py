@@ -423,8 +423,8 @@ def sign_in_with_google_profile(email: str, email_verified: bool, hd: str, name:
 
 # ---------------------------------------------------------------- onboarding, profile & settings helpers
 
-PRIVACY_SHORT = {"everyone": "Everyone", "bc": "BC only", "connections": "Connections"}
-PRIVACY_LONG = {"everyone": "Everyone", "bc": "BC students only", "connections": "Connections only"}
+PRIVACY_SHORT = {"everyone": "Everyone", "connections": "Connections"}
+PRIVACY_LONG = {"everyone": "Everyone", "connections": "Connections only"}
 PREF_FIELDS = [
     "pref_connection_requests", "pref_messages", "pref_rsvps", "pref_event_reminders",
     "pref_clubs", "pref_market", "pref_email",
@@ -511,3 +511,53 @@ def save_preferences(me: User, data) -> None:
 
 def blocked_people(me: User) -> QuerySet[User]:
     return me.blocked.all().order_by("name")
+
+
+def delete_user_account(user: User) -> None:
+    """Permanently delete an account and completely wipe associated data.
+
+    - Deletes any group chats created by the user (Option A).
+    - Deletes 1-on-1 DMs and market threads involving the user.
+    - Removes user from any other group chats; dissolves chats that drop below 2 participants.
+    - Removes all connections and connection requests.
+    - Cleans up pending clubs created by user.
+    - Cleans up uploaded photo.
+    - Cascades deletion of the User record (posts, comments, listings, RSVPs, ratings, notifications).
+    """
+    from clubs.models import Club
+    from messaging.models import Thread
+
+    with transaction.atomic():
+        # 1. Group chats created by the user
+        Thread.objects.filter(kind="group", created_by=user).delete()
+        for t in Thread.objects.filter(kind="group", created_by__isnull=True, participants=user):
+            first_msg = t.messages.order_by("created_at").first()
+            if first_msg and first_msg.sender_id == user.pk:
+                t.delete()
+
+        # 2. DMs and market threads involving the user
+        Thread.objects.filter(kind__in=["dm", "market"], participants=user).delete()
+
+        # 3. For any remaining group chats where user was merely a participant:
+        for t in Thread.objects.filter(kind="group", participants=user):
+            t.participants.remove(user)
+            if t.participants.count() < 2:
+                t.delete()
+
+        # 4. Pending clubs created by user
+        Club.objects.filter(created_by=user, status="pending").delete()
+
+        # 5. Connections
+        Connection.objects.filter(Q(from_user=user) | Q(to_user=user)).delete()
+        ConnectionRequestLog.objects.filter(user=user).delete()
+
+        # 6. User photo
+        if user.photo:
+            try:
+                user.photo.delete(save=False)
+            except Exception:
+                pass
+
+        # 7. Delete user (Django cascade handles all related rows)
+        user.delete()
+

@@ -10,10 +10,12 @@ from django.template import TemplateDoesNotExist
 from django.template.loader import get_template
 from django.test import TestCase, override_settings
 
+from django.db.models import Q
 from accounts import services as svc
 from accounts.testing import FAKE_GOOGLE, google_sign_in
 from accounts.models import Connection, Report, User
 from clubs.models import Membership
+from messaging.models import Thread
 
 AJAX = {"HTTP_X_REQUESTED_WITH": "fetch"}
 PNG = (
@@ -60,7 +62,7 @@ class ProfileTests(SeededTestCase):
         self.assertIn(">Marketplace<", html)
         self.assertIn("Marketplace · ", html)
         self.assertIn("Open full calendar →", html)
-        self.assertIn("<b>BC only</b>", html)
+        self.assertIn("<b>Everyone</b>", html)
         self.assertIn("All settings →", html)
         self.assertIn("People you may know", html)
         self.assertIn("Message locked", html)
@@ -228,9 +230,11 @@ class SettingsTests(SeededTestCase):
         for s in ["Notify me about", "When someone wants to connect, or accepts", "Sent to jdoe27@bc.edu",
                   "Event reminders", "2 hours before", "Accepted connections only", "Report, block and safety",
                   "Save changes", "Sign out", "Sign out of Turma?", "Discard changes?", 'data-discard="m-discard"',
+                  "Delete account", "DELETE MY ACCOUNT", "any group chats you created will be permanently deleted",
                   "Notification preferences", "Off", "Instant", "Announcements (1 per week max)", "Deliver via",
-                  "In-app · always on", "Safety and verification only", "Couldn’t save. ", "BC students only"]:
+                  "In-app · always on", "Safety and verification only", "Couldn’t save. ", "Connections only"]:
             self.assertIn(s, html)
+        self.assertNotIn("BC students only", html)
         self.assertNotIn("Errors show", html)
 
     def test_save_preferences(self):
@@ -256,9 +260,13 @@ class SettingsTests(SeededTestCase):
         html = self.text(self.client.get("/settings/privacy"))
         self.assertIn("Bio &amp; interests visible to", html)
         self.assertIn('class="side-link on" href="/settings/privacy"', html)
-        self.client.post("/settings/privacy", {"privacy_bio_interests": "everyone"})
+        self.assertIn("Everyone", html)
+        self.assertIn("Connections only", html)
+        self.assertNotIn("BC students only", html)
+        self.assertNotIn("BC only", html)
+        self.client.post("/settings/privacy", {"privacy_bio_interests": "connections"})
         self.jordan.refresh_from_db()
-        self.assertEqual(self.jordan.privacy_bio_interests, "everyone")
+        self.assertEqual(self.jordan.privacy_bio_interests, "connections")
 
     def test_verification(self):
         html = self.text(self.client.get("/settings/verification"))
@@ -285,6 +293,44 @@ class SettingsTests(SeededTestCase):
 
     def test_sign_out(self):
         self.assertRedirects(self.client.post("/signout"), "/welcome", fetch_redirect_response=False)
+        self.assertRedirects(self.client.get("/settings"), "/welcome?next=/settings", fetch_redirect_response=False)
+
+    def test_delete_account_requires_exact_confirmation(self):
+        r = self.client.post("/settings/delete-account", {"confirmation": "delete"}, **AJAX)
+        self.assertEqual(r.status_code, 400)
+        self.assertFalse(r.json()["ok"])
+        self.assertEqual(r.json()["error"], "Type DELETE MY ACCOUNT to confirm.")
+        # User is still present
+        self.assertTrue(User.objects.filter(pk=self.jordan.pk).exists())
+
+    def test_delete_account_success(self):
+        jordan_pk = self.jordan.pk
+        # Create a group chat created by jordan
+        amara = User.objects.get(pk="u_amara")
+        mateo = User.objects.get(pk="u_mateo")
+        t_group = Thread.objects.create(kind="group", name="Sunday Run Crew", created_by=self.jordan)
+        t_group.participants.add(self.jordan, amara, mateo)
+
+        # Jordan has connections
+        self.assertTrue(Connection.objects.filter(Q(from_user=self.jordan) | Q(to_user=self.jordan)).exists())
+
+        # Submit account deletion with exact confirmation
+        r = self.client.post("/settings/delete-account", {"confirmation": "DELETE MY ACCOUNT"}, **AJAX)
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()["ok"])
+        self.assertEqual(r.json()["redirect"], "/welcome")
+        self.assertEqual(r.json()["toast"], "Your account has been permanently deleted.")
+
+        # User is completely deleted from the database
+        self.assertFalse(User.objects.filter(pk=jordan_pk).exists())
+
+        # Group chat created by jordan is deleted
+        self.assertFalse(Thread.objects.filter(pk=t_group.pk).exists())
+
+        # All connections involving jordan are removed
+        self.assertFalse(Connection.objects.filter(Q(from_user_id=jordan_pk) | Q(to_user_id=jordan_pk)).exists())
+
+        # Unauthenticated request to settings redirects to welcome
         self.assertRedirects(self.client.get("/settings"), "/welcome?next=/settings", fetch_redirect_response=False)
 
     def test_account_menu_from_profile_photo(self):

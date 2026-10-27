@@ -47,6 +47,6 @@ def clean_profile(post) -> tuple[dict, dict]:
         errors["bio"] = "Keep your bio to 160 characters."
     data.update(name=name, bio=bio, interests=clean_interests(post))
     for key in ("privacy_bio_interests", "privacy_major_minor"):
-        if post.get(key) in ("everyone", "bc", "connections"):
+        if post.get(key) in ("everyone", "connections"):
             data[key] = post.get(key)
     return data, errors

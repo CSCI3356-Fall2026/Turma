@@ -17,6 +17,7 @@ class Thread(models.Model):
     club = models.ForeignKey("clubs.Club", on_delete=models.CASCADE, null=True, blank=True, related_name="threads")
     inquiry = models.BooleanField(default=False)
     name = models.CharField(max_length=80, blank=True, default="")
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True, related_name="+")
     created_at = models.DateTimeField(default=now)
 
     class Meta:

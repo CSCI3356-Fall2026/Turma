@@ -217,6 +217,19 @@ def signout(request: HttpRequest) -> HttpResponse:
     return HttpResponseRedirect("/welcome")
 
 
+@require_POST
+def delete_account(request: HttpRequest) -> HttpResponse:
+    if not request.user.is_authenticated:
+        return HttpResponseRedirect("/welcome")
+    confirmation = request.POST.get("confirmation", "").strip()
+    if confirmation != "DELETE MY ACCOUNT":
+        return done(request, error="Type DELETE MY ACCOUNT to confirm.")
+    user = request.user
+    svc.delete_user_account(user)
+    logout(request)
+    return done(request, redirect="/welcome", toast="Your account has been permanently deleted.")
+
+
 # Person-based variants (rows that know the person, not the connection id).
 
 def _pending_from(me, other):

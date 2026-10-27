@@ -256,8 +256,8 @@ def _profile_ctx(request: HttpRequest) -> dict:
         else (f"Class of {suggestion.user.class_year}" if suggestion else ""),
         "tab": tab if tab in ("rsvps", "clubs", "listings", "following") else "rsvps",
         "interest_chips": [{"name": i, "icon": INTEREST_ICONS.get(i, "")} for i in me.interests],
-        "privacy_short": {k: svc.PRIVACY_SHORT[getattr(me, k)] for k in ("privacy_bio_interests", "privacy_major_minor")},
-        "privacy_long": {k: svc.PRIVACY_LONG[getattr(me, k)] for k in ("privacy_bio_interests", "privacy_major_minor")},
+        "privacy_short": {k: svc.PRIVACY_SHORT.get(getattr(me, k), "Everyone") for k in ("privacy_bio_interests", "privacy_major_minor")},
+        "privacy_long": {k: svc.PRIVACY_LONG.get(getattr(me, k), "Everyone") for k in ("privacy_bio_interests", "privacy_major_minor")},
         "privacy_labels": svc.PRIVACY_SHORT,
         "has_mark_sold": _mark_sold_available(),
         "photo_action": "/profile/photo",
@@ -370,7 +370,7 @@ def _settings_ctx(request: HttpRequest, section: str, track_form: str = "") -> d
     return {
         "section": section,
         "track_form": track_form,
-        "privacy_long": {k: svc.PRIVACY_LONG[getattr(me, k)] for k in ("privacy_bio_interests", "privacy_major_minor")},
+        "privacy_long": {k: svc.PRIVACY_LONG.get(getattr(me, k), "Everyone") for k in ("privacy_bio_interests", "privacy_major_minor")},
         "privacy_options": list(svc.PRIVACY_LONG.items()),
         "privacy_labels": svc.PRIVACY_LONG,
         "prefs": [
