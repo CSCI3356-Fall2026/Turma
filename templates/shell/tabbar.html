@@ -1,8 +1,8 @@
-{# Mobile bottom tab bar (spec §5.1). Active slot comes from shell.tab. #}
+{# Original mobile navigation; unfinished areas are visible, disabled placeholders. #}
 <nav class="tabbar" aria-label="Main">
   <a href="/" class="{% if shell.tab == 'home' %}on{% endif %}"{% if shell.tab == 'home' %} aria-current="page"{% endif %}>{% icon "home" %}Home</a>
-  <a href="/messages" class="{% if shell.tab == 'messages' %}on{% endif %}"{% if shell.tab == 'messages' %} aria-current="page"{% endif %}>{% icon "chat" %}Messages</a>
+  <button type="button" class="nav-placeholder" disabled aria-disabled="true" title="Not available yet">{% icon "ticket" %}Events</button>
   <button type="button" class="plus" data-open="m-create" aria-label="Create" aria-haspopup="dialog" aria-expanded="false"><span>{% icon "plus" %}</span></button>
-  <a href="/connections" class="{% if shell.tab == 'connections' %}on{% endif %}"{% if shell.tab == 'connections' %} aria-current="page"{% endif %}>{% icon "users" %}Connections</a>
-  <a href="/profile" class="{% if shell.tab == 'profile' %}on{% endif %}"{% if shell.tab == 'profile' %} aria-current="page"{% endif %}>{% icon "user" %}Profile</a>
+  <button type="button" class="nav-placeholder" disabled aria-disabled="true" title="Not available yet">{% icon "bag" %}Market</button>
+  <button type="button" class="nav-placeholder" disabled aria-disabled="true" title="Not available yet">{% icon "users" %}Clubs</button>
 </nav>

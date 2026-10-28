@@ -6,7 +6,8 @@ server-rendered templates, and plain JavaScript.
 The current implementation includes the landing page, Google sign-in, onboarding,
 a student homepage feed, messaging/connections, profiles, and settings.
 Marketplace, events, and clubs are reserved for future team development; their
-active implementations have been removed. The landing page keeps its original
+active implementations have been removed. Their navigation items remain visible
+as disabled placeholders with no destination. The landing page keeps its original
 product vision and campus photos.
 
 ## Run locally

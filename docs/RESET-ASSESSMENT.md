@@ -45,6 +45,14 @@ Necessary adaptations to collaborators' feature-adjacent code:
 - Exercise the original interest migration against historical User/Club/Post
   model states, since Club is no longer an active runtime model.
 
+## Navigation placeholders
+
+Follow-up: Calendar, Events, Market and Clubs remain visible as disabled desktop
+navigation buttons. Mobile restores the original Home / Events / Create / Market /
+Clubs layout. Disabled items have no destination or action; their pages and
+backends remain removed. Messages, connections, profiles and settings remain
+accessible through the retained navigation, header and account controls.
+
 ## Removed and retained implementation
 
 Deleted runtime models/services/views/actions/routes/tests for marketplace,
