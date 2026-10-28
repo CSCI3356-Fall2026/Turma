@@ -48,8 +48,9 @@ class ProfileTests(SeededTestCase):
             self.assertIn(f'<span class="chip">{interest}</span>', html)
         first_chip = html.index('<span class="chip">Running</span>')
         bio = html.index("Freshman looking for running buddies")
-        self.assertLess(line, first_chip)      # mobile: interests come straight after the major line ...
-        self.assertLess(first_chip, bio)       # ... and before the bio
+        self.assertLess(line, bio)             # mobile: bio comes straight after the major line ...
+        self.assertLess(bio, first_chip)       # ... and before the interests
+        self.assertEqual(html.count(f'<div class="sm" style="margin-top:8px">{self.jordan.bio}</div>'), 2)  # bio shown in both the mobile and desktop headers
         self.assertEqual(html.count('style="margin-top:10px" aria-label="Interests"'), 2)  # shown in both the mobile and desktop headers
 
     def test_profile_name_uses_the_page_font_not_the_serif(self):
