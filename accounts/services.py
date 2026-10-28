@@ -8,7 +8,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.mail import send_mail
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q, QuerySet
 
 from core.clock import now
@@ -95,6 +95,14 @@ def friends(me: User) -> QuerySet[User]:
 
 
 def request_connection(me: User, other: User, note: str = "") -> Connection:
+    # Lock in a consistent order on databases with row locks; the unordered unique
+    # constraint also protects SQLite and callers outside this service.
+    with transaction.atomic():
+        list(User.objects.select_for_update().filter(pk__in=[me.pk, other.pk]).order_by("pk"))
+        return _request_connection(me, other, note)
+
+
+def _request_connection(me: User, other: User, note: str) -> Connection:
     rel = relation(me, other)
     if rel in ("self", "blocked"):
         raise ServiceError("You can’t connect with this person.")
@@ -113,7 +121,14 @@ def request_connection(me: User, other: User, note: str = "") -> Connection:
     if ConnectionRequestLog.objects.filter(user=me, created_at__gte=since).count() >= DAILY_REQUEST_LIMIT:
         raise ServiceError("You’ve sent a lot of requests today. Try again tomorrow.")
     with transaction.atomic():
-        c = Connection.objects.create(from_user=me, to_user=other, note=note.strip()[:300])
+        try:
+            with transaction.atomic():
+                c = Connection.objects.create(from_user=me, to_user=other, note=note.strip()[:300])
+        except IntegrityError:
+            # A concurrent request won the pair. Re-evaluate its direction/status.
+            if _pair(me, other) is None:
+                raise
+            return _request_connection(me, other, note)
         ConnectionRequestLog.objects.create(user=me)
         notify(
             other, "connection_request", f"{me.name} sent you a connection request",
@@ -123,28 +138,33 @@ def request_connection(me: User, other: User, note: str = "") -> Connection:
 
 
 def accept_connection(me: User, c: Connection) -> None:
-    if c.to_user_id != me.pk or c.status != Connection.PENDING:
-        raise ServiceError("That request isn’t available anymore.")
-    c.status = Connection.ACCEPTED
-    c.accepted_at = now()
-    c.save(update_fields=["status", "accepted_at"])
-    notify(
-        c.from_user, "connection_accepted", f"{me.name} accepted your connection request",
-        href=f"/u/{me.pk}", actor=me,
-    )
+    with transaction.atomic():
+        accepted_at = now()
+        updated = Connection.objects.filter(
+            pk=c.pk, to_user=me, status=Connection.PENDING,
+        ).exclude(from_user_id__in=blocked_ids(me)).update(
+            status=Connection.ACCEPTED, accepted_at=accepted_at,
+        )
+        if not updated:
+            raise ServiceError("That request isn’t available anymore.")
+        c.status, c.accepted_at = Connection.ACCEPTED, accepted_at
+        notify(
+            c.from_user, "connection_accepted", f"{me.name} accepted your connection request",
+            href=f"/u/{me.pk}", actor=me,
+        )
 
 
 def decline_connection(me: User, c: Connection) -> None:
     """Silent: the requester isn't told, and it disappears from their Sent list too."""
-    if c.to_user_id != me.pk or c.status != Connection.PENDING:
+    deleted, _ = Connection.objects.filter(pk=c.pk, to_user=me, status=Connection.PENDING).delete()
+    if not deleted:
         raise ServiceError("That request isn’t available anymore.")
-    c.delete()
 
 
 def cancel_connection(me: User, c: Connection) -> None:
-    if c.from_user_id != me.pk or c.status != Connection.PENDING:
+    deleted, _ = Connection.objects.filter(pk=c.pk, from_user=me, status=Connection.PENDING).delete()
+    if not deleted:
         raise ServiceError("That request isn’t available anymore.")
-    c.delete()
 
 
 def remove_connection(me: User, other: User) -> None:

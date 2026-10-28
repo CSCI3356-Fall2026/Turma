@@ -69,7 +69,10 @@ def cancel_to(request: HttpRequest, user_id: str) -> HttpResponse:
     other = get_object_or_404(User, pk=user_id)
     c = svc.connection_with(request.user, other)
     if c and c.status == Connection.PENDING and c.from_user_id == request.user.pk:
-        c.delete()
+        try:
+            svc.cancel_connection(request.user, c)
+        except svc.ServiceError as e:
+            return done(request, error=str(e))
     return done(request, toast="Request cancelled", state="none")
 
 
@@ -247,7 +250,10 @@ def accept_from(request: HttpRequest, user_id: str) -> HttpResponse:
     c = _pending_from(request.user, other)
     if not c or c.to_user_id != request.user.pk:
         return done(request, error="That request isn’t available anymore.")
-    svc.accept_connection(request.user, c)
+    try:
+        svc.accept_connection(request.user, c)
+    except svc.ServiceError as e:
+        return done(request, error=str(e))
     return done(request, toast=f"You’re connected with {other.name}", state="connected")
 
 
@@ -256,5 +262,8 @@ def decline_from(request: HttpRequest, user_id: str) -> HttpResponse:
     other = get_object_or_404(User, pk=user_id)
     c = _pending_from(request.user, other)
     if c and c.to_user_id == request.user.pk:
-        c.delete()
+        try:
+            svc.decline_connection(request.user, c)
+        except svc.ServiceError as e:
+            return done(request, error=str(e))
     return done(request, state="none")

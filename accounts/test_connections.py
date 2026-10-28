@@ -1,0 +1,127 @@
+"""Connections MVP: relationship invariants, discovery, and privacy boundaries."""
+
+from django.core import mail
+from django.db import IntegrityError, connection, transaction
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TestCase, TransactionTestCase
+
+from accounts import services as acc
+from accounts.models import Connection, ConnectionRequestLog, Notification, User
+
+AJAX = {"HTTP_X_REQUESTED_WITH": "fetch"}
+
+
+class ConnectionBase(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        for pk, name in (("ava", "Ava M."), ("dana", "Dana L."), ("sam", "Sam K.")):
+            setattr(cls, pk, User.objects.create(
+                id=pk, username=pk, email=f"{pk}@bc.edu", name=name, initials=pk[:1],
+                class_year="2027", major="Economics", interests=["Running"],
+                onboarding_complete=True, notify_connection_requests="in_app",
+            ))
+
+    def setUp(self):
+        self.client.force_login(self.ava)
+
+
+class RequestLifecycleTests(ConnectionBase):
+    def test_database_rejects_reversed_pair(self):
+        Connection.objects.create(from_user=self.ava, to_user=self.dana)
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Connection.objects.create(from_user=self.dana, to_user=self.ava)
+
+    def test_database_rejects_self_pair(self):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Connection.objects.create(from_user=self.ava, to_user=self.ava)
+
+    def test_repeat_and_crossed_requests_use_one_relationship(self):
+        first = acc.request_connection(self.ava, self.dana)
+        repeated = acc.request_connection(self.ava, self.dana)
+        self.assertEqual(first.pk, repeated.pk)
+        self.assertEqual(ConnectionRequestLog.objects.filter(user=self.ava).count(), 1)
+        crossed = acc.request_connection(self.dana, self.ava)
+        self.assertEqual(crossed.pk, first.pk)
+        self.assertEqual(Connection.objects.count(), 1)
+        self.assertTrue(acc.are_connected(self.ava, self.dana))
+        self.assertEqual(Notification.objects.filter(kind="connection_accepted").count(), 1)
+
+    def test_accepting_cancelled_request_does_not_resurrect_it(self):
+        stale = acc.request_connection(self.dana, self.ava)
+        Connection.objects.filter(pk=stale.pk).delete()
+        with self.assertRaises(acc.ServiceError):
+            acc.accept_connection(self.ava, stale)
+        self.assertFalse(Connection.objects.exists())
+
+        self.assertFalse(Notification.objects.filter(kind="connection_accepted").exists())
+
+    def test_accepting_blocked_request_does_not_resurrect_it(self):
+        stale = acc.request_connection(self.dana, self.ava)
+        acc.block(self.ava, self.dana)
+        with self.assertRaises(acc.ServiceError):
+            acc.accept_connection(self.ava, stale)
+        self.assertFalse(Connection.objects.exists())
+
+    def test_stale_accept_does_not_notify_twice(self):
+        request = acc.request_connection(self.dana, self.ava)
+        stale = Connection.objects.get(pk=request.pk)
+        acc.accept_connection(self.ava, request)
+        with self.assertRaises(acc.ServiceError):
+            acc.accept_connection(self.ava, stale)
+        self.assertEqual(Notification.objects.filter(kind="connection_accepted").count(), 1)
+
+    def test_sender_and_third_party_cannot_accept_or_decline(self):
+        request = acc.request_connection(self.ava, self.dana)
+        for actor in (self.ava, self.sam):
+            self.client.force_login(actor)
+            for verb in ("accept", "decline"):
+                response = self.client.post(f"/connections/{request.pk}/{verb}", **AJAX)
+                self.assertEqual(response.status_code, 400)
+        request.refresh_from_db()
+        self.assertEqual(request.status, "pending")
+
+    def test_recipient_cannot_cancel_senders_request(self):
+        request = acc.request_connection(self.dana, self.ava)
+        response = self.client.post(f"/connections/{request.pk}/cancel", **AJAX)
+        self.assertEqual(response.status_code, 400)
+        self.assertTrue(Connection.objects.filter(pk=request.pk).exists())
+
+    def test_decline_and_cancel_create_no_actor_notification(self):
+        request = acc.request_connection(self.dana, self.ava)
+        acc.decline_connection(self.ava, request)
+        self.assertFalse(Notification.objects.filter(user=self.dana).exists())
+        request = acc.request_connection(self.ava, self.sam)
+        before = Notification.objects.count()
+        acc.cancel_connection(self.ava, request)
+        self.assertEqual(Notification.objects.count(), before)
+        self.assertEqual(mail.outbox, [])
+
+    def test_post_only_and_signed_out_actions_do_not_mutate(self):
+        self.assertEqual(self.client.get("/people/dana/connect").status_code, 405)
+        self.client.logout()
+        self.assertEqual(self.client.post("/people/dana/connect").status_code, 302)
+        self.assertFalse(Connection.objects.exists())
+
+
+class ConnectionMigrationTests(TransactionTestCase):
+    def test_upgrade_preserves_accepted_pair_and_rollback_preserves_valid_data(self):
+        executor = MigrationExecutor(connection)
+        latest = executor.loader.graph.leaf_nodes()
+        self.addCleanup(lambda: MigrationExecutor(connection).migrate(latest))
+        before = [("accounts", "0007_notification_channels")]
+        executor.migrate(before)
+        apps = executor.loader.project_state(before).apps
+        OldUser = apps.get_model("accounts", "User")
+        OldConnection = apps.get_model("accounts", "Connection")
+        a = OldUser.objects.create(id="a", username="a", name="A.")
+        b = OldUser.objects.create(id="b", username="b", name="B.")
+        OldConnection.objects.create(from_user=a, to_user=b)
+        accepted = OldConnection.objects.create(from_user=b, to_user=a, status="accepted", note="keep me")
+        OldConnection.objects.create(from_user=a, to_user=a)
+        after = [("accounts", "0008_connection_invariants")]
+        MigrationExecutor(connection).migrate(after)
+        self.assertEqual(list(Connection.objects.values_list("pk", "status", "note")),
+                         [(accepted.pk, "accepted", "keep me")])
+        MigrationExecutor(connection).migrate(before)
+        self.assertEqual(OldConnection.objects.count(), 1)
+

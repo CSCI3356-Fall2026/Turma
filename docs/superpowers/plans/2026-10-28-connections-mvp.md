@@ -36,14 +36,14 @@ AJAX form handling. Mutations reload the page; search remains a small plain-JS e
 **Interfaces:** Preserve `request_connection(me, other, note='') -> Connection` and
 `accept_connection(me, connection) -> None`; make database state authoritative.
 
-- [ ] Add tests for reversed duplicate pairs, self-pairs, repeated sends, crossed
+- [x] Add tests for reversed duplicate pairs, self-pairs, repeated sends, crossed
   requests, stale acceptance after cancellation/block and unauthorized mutations.
-- [ ] Run `python manage.py test accounts.test_connections` and confirm new gaps fail.
-- [ ] Add unordered-pair uniqueness and a self-pair check, with migration cleanup
+- [x] Run `python manage.py test accounts.test_connections` and confirm new gaps fail.
+- [x] Add unordered-pair uniqueness and a self-pair check, with migration cleanup
   preserving an accepted relationship over a pending duplicate. Use atomic conditional
   mutations so stale request objects cannot resurrect removed rows.
-- [ ] Run focused request and existing account/messaging tests; inspect migration drift.
-- [ ] Commit: `fix(connections): enforce request lifecycle invariants`.
+- [x] Run focused request and existing account/messaging tests; inspect migration drift.
+- [x] Commit: `fix(connections): enforce request lifecycle invariants`.
 
 ## Task 2: Restrict discovery and preserve privacy
 
