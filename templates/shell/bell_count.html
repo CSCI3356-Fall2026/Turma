@@ -1,0 +1,2 @@
+{# Bell badge (spec §8): unread notifications, recounted on every page load. #}
+{% with n=shell.unread_notifications %}{% if n %}<span class="bell-count" aria-hidden="true">{% if n > 9 %}9+{% else %}{{ n }}{% endif %}</span>{% endif %}{% endwith %}

@@ -23,7 +23,7 @@ class HomeTests(FeedTestBase):
         r = self.client.get("/")
         self.assertEqual(r.status_code, 200)
         html = r.content.decode()
-        for copy in ['data-open="m-notifs"', "dot bell-dot", "Good evening, Jordan",
+        for copy in ['data-open="m-notifs"', '<span class="bell-count" aria-hidden="true">1</span>', "Good evening, Jordan",
                      "Share something with BC…", "Computer Science major · Running, Music, Coding",
                      'id="d-newpost"', "Find your people"]:
             self.assertIn(copy, html)

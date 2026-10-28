@@ -22,7 +22,7 @@ urlpatterns = [
     path("connections/<int:connection_id>/decline", actions.decline, name="decline"),
     path("connections/<int:connection_id>/cancel", actions.cancel, name="cancel"),
     path("report", actions.report, name="report"),
-    path("notifications/seen", actions.notifications_seen, name="notifications_seen"),
+    path("notifications/read-all", actions.notifications_read_all, name="notifications_read_all"),
     path("notifications/<int:notification_id>/open", actions.notification_open, name="notification_open"),
     # Pages
     *views.urlpatterns,

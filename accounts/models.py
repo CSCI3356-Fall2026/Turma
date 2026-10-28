@@ -9,6 +9,8 @@ COLOR_CHOICES = [("", "Maroon"), ("c2", "Blue"), ("c3", "Green"), ("c4", "Bronze
 GRADIENT_CHOICES = [(f"g{i}", f"g{i}") for i in range(1, 7)]
 VISIBILITY_CHOICES = [("everyone", "Everyone"), ("connections", "Connections only")]
 CLASS_YEAR_CHOICES = [(y, y) for y in ["2026", "2027", "2028", "2029", "Grad"]]
+IN_APP, EMAIL, BOTH = "in_app", "email", "both"
+CHANNEL_CHOICES = [(IN_APP, "In-app"), (EMAIL, "Email"), (BOTH, "Both")]
 
 
 class TurmaUserManager(UserManager):
@@ -37,10 +39,10 @@ class User(AbstractUser):
     privacy_bio_interests = models.CharField(max_length=12, choices=VISIBILITY_CHOICES, default="everyone")
     privacy_major_minor = models.CharField(max_length=12, choices=VISIBILITY_CHOICES, default="everyone")
 
-    # Notification preferences: True = "Instant", False = "Off". In-app and System are always on.
-    pref_connection_requests = models.BooleanField(default=True)
-    pref_messages = models.BooleanField(default=True)
-    pref_email = models.BooleanField(default=True)
+    # Notification delivery per type (spec §8): In-app, Email or Both. System notices are always in-app.
+    # The list of types lives in accounts.services.NOTIFICATION_TYPES.
+    notify_connection_requests = models.CharField(max_length=6, choices=CHANNEL_CHOICES, default=BOTH)
+    notify_messages = models.CharField(max_length=6, choices=CHANNEL_CHOICES, default=IN_APP)
 
     blocked = models.ManyToManyField("self", symmetrical=False, related_name="blocked_by", blank=True)
     onboarding_complete = models.BooleanField(default=False)
@@ -134,7 +136,7 @@ class Notification(models.Model):
 
 
 class EmailLog(models.Model):
-    """Mock email delivery: one row per email that would have been sent."""
+    """One row per notification email sent (the email itself goes through Django's EMAIL_BACKEND)."""
 
     to = models.EmailField()
     subject = models.CharField(max_length=300)

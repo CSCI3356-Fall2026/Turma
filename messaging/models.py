@@ -25,13 +25,15 @@ class Thread(models.Model):
 
 
 class ThreadState(models.Model):
-    """Per-user read marker, mute flag and notification throttle."""
+    """Per-user read marker, mute flag and notification throttles."""
 
     thread = models.ForeignKey(Thread, on_delete=models.CASCADE, related_name="states")
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
     last_read_at = models.DateTimeField(null=True, blank=True)
     muted = models.BooleanField(default=False)
-    last_notified_at = models.DateTimeField(null=True, blank=True)
+    last_notified_at = models.DateTimeField(null=True, blank=True)  # last in-app notification
+    # Newest message already covered by a "You have N new messages" email, so none is emailed twice.
+    last_emailed_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["thread", "user"], name="unique_thread_state")]

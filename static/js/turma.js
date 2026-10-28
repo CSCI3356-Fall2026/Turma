@@ -592,11 +592,7 @@
     }
     const auto = $$("[data-open-on-load]").filter((el) => el.offsetParent !== null || el.closest(isDesk() ? ".d-shell" : ".m-shell") || el.closest(".lp"));
     if (auto[0]) open(auto[0], null);
-    // Notifications: opening marks all as seen and clears the bell dots.
-    $$(".notif-panel").forEach((panel) => panel.addEventListener("turma:open", () => {
-      $$(".bell-dot").forEach((d) => d.remove());
-      fetch("/notifications/seen", { method: "POST", headers: { "X-CSRFToken": csrf(), "X-Requested-With": "fetch" }, credentials: "same-origin" });
-    }));
+    // Notifications: the bell count is unread notifications; opening one (a plain link) marks it read.
     // Message dock: remember open/closed for the session.
     const dock = $(".dock-panel");
     if (dock) {

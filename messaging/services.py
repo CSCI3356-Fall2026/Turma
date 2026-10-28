@@ -3,11 +3,13 @@
 from dataclasses import dataclass
 from datetime import timedelta
 
+from django.conf import settings
 from django.db import transaction
 
 from accounts.models import User
-from accounts.services import ServiceError, are_connected, blocked_ids, notify
+from accounts.services import ServiceError, are_connected, blocked_ids, notify, send_notification_email
 from core.clock import now
+from core.fmt import plural
 
 from .models import Message, Thread, ThreadState
 
@@ -179,7 +181,10 @@ def send(me: User, t: Thread, text: str) -> Message:
 
 
 def _notify_recipients(me: User, t: Thread, msg: Message) -> None:
-    """One notification per thread per 10 minutes, not per message."""
+    """In-app: one notification per thread per 10 minutes, not per message. It names the sender
+    ("First L.") but never shows the message itself. Emails are sent later by
+    send_unread_message_emails(), so only messages still unread after 10 minutes are emailed."""
+    text = f"{me.name} sent you a message" if t.kind == "dm" else f"{me.name} sent a message in {t.name}"
     recipients = list(t.participants.exclude(pk=me.pk))
     for r in recipients:
         st = _state(r, t)
@@ -187,11 +192,73 @@ def _notify_recipients(me: User, t: Thread, msg: Message) -> None:
             continue
         if st.last_notified_at and now() - st.last_notified_at < NOTIFY_EVERY:
             continue
-        snippet = msg.text if len(msg.text) <= 60 else msg.text[:57] + "…"
-        n = notify(r, "message", f"{me.first}: “{snippet}”", href=f"/messages/{t.pk}", actor=me, thread=t)
+        n = notify(r, "message", text, href=f"/messages/{t.pk}", actor=me, thread=t)
         if n:
             st.last_notified_at = now()
             st.save(update_fields=["last_notified_at"])
+
+
+# ---------------------------------------------------------------- throttled message emails (spec §8)
+
+EMAIL_AFTER = timedelta(minutes=10)
+
+
+def _unread_for_email(me: User, cutoff) -> tuple[dict[str, int], dict[str, User], list[tuple[ThreadState | None, Thread, object]]]:
+    """Messages to `me` that are unread, at least 10 minutes old and not yet emailed.
+    Returns (count per sender id, sender by id, [(state, thread, newest message time)])."""
+    hidden = blocked_ids(me)
+    counts: dict[str, int] = {}
+    senders: dict[str, User] = {}
+    covered = []
+    for t in Thread.objects.filter(participants=me).distinct():
+        st = ThreadState.objects.filter(thread=t, user=me).first()
+        if st and st.muted:
+            continue
+        since = max([d for d in (st and st.last_read_at, st and st.last_emailed_at) if d], default=None)
+        msgs = t.messages.exclude(sender=me).exclude(sender_id__in=hidden).filter(created_at__lte=cutoff)
+        if since:
+            msgs = msgs.filter(created_at__gt=since)
+        newest = None
+        for m in msgs.select_related("sender"):
+            counts[m.sender_id] = counts.get(m.sender_id, 0) + 1
+            senders[m.sender_id] = m.sender
+            newest = m.created_at if newest is None or m.created_at > newest else newest
+        if newest:
+            covered.append((st, t, newest))
+    return counts, senders, covered
+
+
+def message_email(counts: dict[str, int], senders: dict[str, User]) -> tuple[str, str]:
+    """'You have N new messages', grouped by sender ("First L." only), never the message text."""
+    total = sum(counts.values())
+    subject = f"You have {plural(total, 'new message')} on Turma"
+    order = sorted(counts, key=lambda pk: (-counts[pk], senders[pk].name))
+    lines = [f"  • {plural(counts[pk], 'message')} from {senders[pk].name}" for pk in order]
+    body = (f"You have {plural(total, 'new message')}:\n\n" + "\n".join(lines)
+            + f"\n\nRead them on Turma: {settings.SITE_URL}/messages")
+    return subject, body
+
+
+def send_unread_message_emails() -> int:
+    """Run on a schedule (`manage.py send_message_emails`). Emails each student who chose Email or
+    Both for messages about messages still unread after 10 minutes, one email grouped by sender.
+    Reading a chat within 10 minutes means no email; no message is ever emailed twice.
+    Returns how many emails were sent."""
+    cutoff = now() - EMAIL_AFTER
+    sent = 0
+    for me in User.objects.filter(notify_messages__in=["email", "both"], is_active=True):
+        counts, senders, covered = _unread_for_email(me, cutoff)
+        if not counts:
+            continue
+        subject, body = message_email(counts, senders)
+        if not send_notification_email(me, subject, body):
+            continue
+        sent += 1
+        for st, t, newest in covered:
+            st = st or _state(me, t)
+            st.last_emailed_at = newest
+            st.save(update_fields=["last_emailed_at"])
+    return sent
 
 
 # ---------------------------------------------------------------- starting chats

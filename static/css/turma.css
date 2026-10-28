@@ -96,7 +96,7 @@ button,input,select{font:inherit;color:inherit}
 .btn.sm{min-height:34px;padding:0 14px;font-size:13px}.btn.block{width:100%}.btn.danger{background:transparent;color:var(--danger);border-color:var(--danger)}
 :focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .iconbtn{width:40px;height:40px;border-radius:50%;display:inline-grid;place-items:center;background:var(--chip);border:0;cursor:pointer;position:relative;font-size:19px;color:var(--text)}
-.iconbtn.plain{background:none}.iconbtn .dot{position:absolute;top:8px;right:9px;width:9px;height:9px;border-radius:50%;background:var(--danger);border:2px solid var(--card)}
+.iconbtn.plain{background:none}.iconbtn .bell-count{position:absolute;top:3px;right:2px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--danger);color:#fff;border:2px solid var(--card);font-size:10px;font-weight:800;line-height:14px;text-align:center;box-sizing:border-box}.iconbtn .dot{position:absolute;top:8px;right:9px;width:9px;height:9px;border-radius:50%;background:var(--danger);border:2px solid var(--card)}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}.chips.wrap{flex-wrap:wrap}.chips::-webkit-scrollbar{display:none}
 .chip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 14px;border-radius:999px;background:var(--chip);border:1px solid var(--line);font-size:13px;font-weight:600;white-space:nowrap;cursor:pointer;flex:none}
 .chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}

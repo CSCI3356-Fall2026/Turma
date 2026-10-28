@@ -295,13 +295,6 @@ def user_profile(request: HttpRequest, user_id: str) -> HttpResponse:
 
 # ---------------------------------------------------------------- settings
 
-# Desktop Off / Instant rows (spec §11.10): field, icon, avatar color, title, description.
-DESK_PREFS = [
-    ("pref_connection_requests", "users", "c2", "Connection requests", "New requests to you, and when yours is accepted"),
-    ("pref_messages", "chat", "c5", "Messages", "New direct messages from connections"),
-]
-
-
 def _settings_ctx(request: HttpRequest, section: str, track_form: str = "") -> dict:
     me = request.user
     return {
@@ -310,10 +303,13 @@ def _settings_ctx(request: HttpRequest, section: str, track_form: str = "") -> d
         "privacy_long": {k: svc.PRIVACY_LONG.get(getattr(me, k), "Everyone") for k in ("privacy_bio_interests", "privacy_major_minor")},
         "privacy_options": list(svc.PRIVACY_LONG.items()),
         "privacy_labels": svc.PRIVACY_LONG,
+        # One In-app / Email / Both control per notification type (spec §8).
         "prefs": [
-            {"field": f, "icon": i, "color": c, "title": t, "desc": d, "on": getattr(me, f)}
-            for f, i, c, t, d in DESK_PREFS
+            {"field": t.field, "icon": t.icon, "color": t.color, "title": t.title, "desc": t.desc,
+             "value": getattr(me, t.field)}
+            for t in svc.NOTIFICATION_TYPES.values()
         ],
+        "channels": list(svc.CHANNELS.items()),
     }
 
 

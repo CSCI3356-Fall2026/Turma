@@ -130,10 +130,10 @@ class PrivacyTests(SeededTestCase):
 
     def test_notification_prefs(self) -> None:
         kai = self.u("u_kai")
-        kai.pref_connection_requests = False
+        kai.notify_connection_requests = "email"
         kai.save()
         acc.request_connection(self.jordan, kai)
-        self.assertFalse(Notification.objects.filter(user=kai).exists())
+        self.assertFalse(Notification.objects.filter(user=kai).exists())  # email only: no bell row
 
 
 class MessagingTests(SeededTestCase):

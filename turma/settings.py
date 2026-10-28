@@ -108,6 +108,20 @@ SESSION_COOKIE_AGE = 60 * 60 * 24 * 30
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
 
+# Notification emails (spec §8). By default they print to the runserver console. To really send
+# them, set EMAIL_HOST (plus EMAIL_PORT, EMAIL_HOST_USER, EMAIL_HOST_PASSWORD) in .env.
+SITE_URL = os.environ.get("SITE_URL", "http://localhost:8000").rstrip("/")  # base for links in emails
+DEFAULT_FROM_EMAIL = os.environ.get("DEFAULT_FROM_EMAIL", "Turma <notifications@turma.local>")
+EMAIL_HOST = os.environ.get("EMAIL_HOST", "")
+if EMAIL_HOST:
+    EMAIL_BACKEND = "django.core.mail.backends.smtp.EmailBackend"
+    EMAIL_PORT = int(os.environ.get("EMAIL_PORT", "587"))
+    EMAIL_HOST_USER = os.environ.get("EMAIL_HOST_USER", "")
+    EMAIL_HOST_PASSWORD = os.environ.get("EMAIL_HOST_PASSWORD", "")
+    EMAIL_USE_TLS = os.environ.get("EMAIL_USE_TLS", "1") == "1"
+else:
+    EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
+
 # Demo clock: unless DEMO_CLOCK=off, "now" is Fri Oct 17, 2025, 5:30pm ET,
 # advancing in real time from server start (spec §3.1).
 DEMO_CLOCK = os.environ.get("DEMO_CLOCK", "on") != "off"
