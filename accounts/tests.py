@@ -53,6 +53,22 @@ class ProfileTests(SeededTestCase):
         self.assertEqual(html.count(f'<div class="sm" style="margin-top:8px">{self.jordan.bio}</div>'), 2)  # bio shown in both the mobile and desktop headers
         self.assertEqual(html.count('style="margin-top:10px" aria-label="Interests"'), 2)  # shown in both the mobile and desktop headers
 
+    def test_profile_tabs_following_first_then_activity_placeholders(self):
+        html = self.text(self.client.get("/profile"))
+        for p in ("m", "d"):
+            order = [html.index(f'data-tab="{p}-p-{v}"') for v in ("following", "upcoming", "clubs", "listings")]
+            self.assertEqual(order, sorted(order))
+            self.assertIn(f'id="{p}-p-upcoming" role="tabpanel" class="stack" hidden', html)
+        self.assertIn("Your listings will show up here once Marketplace launches.", html)
+        self.assertEqual(html.count("Coming soon"), 6)  # 3 placeholders × mobile + desktop
+
+    def test_profile_tab_param_opens_that_tab(self):
+        html = self.text(self.client.get("/profile?tab=listings"))
+        self.assertNotIn('id="d-p-listings" role="tabpanel" class="stack" hidden', html)
+        self.assertIn('id="d-p-following" role="tabpanel" class="stack" hidden', html)
+        self.assertIn('id="d-p-upcoming" role="tabpanel" class="stack" hidden',
+                      self.text(self.client.get("/profile?tab=bogus")))
+
     def test_profile_name_uses_the_page_font_not_the_serif(self):
         self.assertIn('class="h1 name-plain"', self.text(self.client.get("/profile")))
         other = self.text(self.client.get("/u/u_amara"))
@@ -215,6 +231,22 @@ class OtherProfileTests(SeededTestCase):
             self.assertIn(copy, html)
         self.assertNotIn("Connect to see more", html)
         self.assertNotIn("Listings ·", html)
+
+    def test_connected_activity_tabs_are_placeholders(self):
+        html = self.text(self.client.get("/u/u_sarah"))
+        for p in ("m", "d"):
+            for value in ("upcoming", "clubs", "listings"):
+                self.assertIn(f'data-tab="{p}-p-{value}"', html)
+        self.assertIn("Sarah’s RSVPs will show up here once Events launches.", html)
+        self.assertNotIn('data-tab-value="following"', html)  # your own connections list only
+        self.assertIn('id="d-p-clubs" role="tabpanel" class="stack" hidden', html)
+        html = self.text(self.client.get("/u/u_sarah?tab=clubs"))
+        self.assertNotIn('id="d-p-clubs" role="tabpanel" class="stack" hidden', html)
+
+    def test_activity_tabs_need_a_connection(self):
+        html = self.text(self.client.get("/u/u_kai"))
+        self.assertNotIn('data-tab="d-p-upcoming"', html)
+        self.assertNotIn("once Events launches", html)
 
     def test_not_connected_privacy(self):
         dana = User.objects.get(pk="u_dana")

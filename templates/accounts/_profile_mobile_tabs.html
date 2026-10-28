@@ -1,6 +1,6 @@
-<div class="tabs" role="tablist" aria-label="Your profile"><button type="button" role="tab" class="on" aria-selected="true" aria-controls="m-p-following">Following</button></div>
+{% include "accounts/_profile_tabs.html" with p="m" label="Your profile" %}
 <div style="padding:12px">
-  <div id="m-p-following" role="tabpanel" class="stack">
+  <div id="m-p-following" role="tabpanel" class="stack"{% if tab != 'following' %} hidden{% endif %}>
     {% if fail_mode %}{% include "accounts/_err.html" with what="connections" %}{% else %}
     <div class="h3">People · {{ people|length }}</div>
     {% for u in people %}
@@ -15,4 +15,5 @@
     {% endfor %}
     {% endif %}
   </div>
+  {% include "accounts/_activity_panels.html" with p="m" %}
 </div>

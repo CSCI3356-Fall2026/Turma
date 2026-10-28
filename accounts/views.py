@@ -198,6 +198,14 @@ def onboarding_done(request: HttpRequest) -> HttpResponse:
 # ---------------------------------------------------------------- your profile
 
 
+# Profile tabs (?tab=). Upcoming / Clubs / Marketplace are placeholders until those features return.
+PROFILE_TABS = ("following", "upcoming", "clubs", "listings")
+USER_TABS = PROFILE_TABS[1:]
+
+
+def _profile_tab(request: HttpRequest, allowed: tuple[str, ...]) -> str:
+    tab = request.GET.get("tab", "")
+    return tab if tab in allowed else allowed[0]
 
 
 def _profile_ctx(request: HttpRequest) -> dict:
@@ -208,7 +216,7 @@ def _profile_ctx(request: HttpRequest) -> dict:
         "major_text": svc.major_line(me), "people": people, "suggestion": suggestion,
         "suggestion_line": svc.major_line(suggestion.user) if suggestion and svc.can_see_major(me, suggestion.user)
             else (f"Class of {suggestion.user.class_year}" if suggestion else ""),
-        "tab": "following", "interest_chips": list(me.interests),
+        "tab": _profile_tab(request, PROFILE_TABS), "interest_chips": list(me.interests),
         "privacy_short": {k: svc.PRIVACY_SHORT.get(getattr(me, k), "Everyone") for k in ("privacy_bio_interests", "privacy_major_minor")},
         "privacy_long": {k: svc.PRIVACY_LONG.get(getattr(me, k), "Everyone") for k in ("privacy_bio_interests", "privacy_major_minor")},
         "privacy_labels": svc.PRIVACY_SHORT, "photo_action": "/profile/photo",
@@ -280,6 +288,7 @@ def user_profile(request: HttpRequest, user_id: str) -> HttpResponse:
         "lock_text": f"{other.first}’s {and_list(hidden)} are only visible to connections." if hidden else "",
         "since": conn.accepted_at if conn else None,
         "interest_chips": list(other.interests) if see_bio else [],
+        "tab": _profile_tab(request, USER_TABS),
     })
 
 
