@@ -1,12 +1,15 @@
 """Connections MVP: relationship invariants, discovery, and privacy boundaries."""
 
 from django.core import mail
+from django.core.management import call_command, CommandError
 from django.db import IntegrityError, connection, transaction
+from django.test import override_settings
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TestCase, TransactionTestCase
 
 from accounts import services as acc
 from accounts.models import Connection, ConnectionRequestLog, Notification, User
+from messaging import services as messaging_services
 
 AJAX = {"HTTP_X_REQUESTED_WITH": "fetch"}
 
@@ -52,7 +55,6 @@ class RequestLifecycleTests(ConnectionBase):
         with self.assertRaises(acc.ServiceError):
             acc.accept_connection(self.ava, stale)
         self.assertFalse(Connection.objects.exists())
-
         self.assertFalse(Notification.objects.filter(kind="connection_accepted").exists())
 
     def test_accepting_blocked_request_does_not_resurrect_it(self):
@@ -101,6 +103,59 @@ class RequestLifecycleTests(ConnectionBase):
         self.client.logout()
         self.assertEqual(self.client.post("/people/dana/connect").status_code, 302)
         self.assertFalse(Connection.objects.exists())
+
+
+@override_settings(DEBUG=True)
+class DemoStudentTests(ConnectionBase):
+    def setUp(self):
+        super().setUp()
+        self.demo = User.objects.create_user(
+            username="demo.student@bc.edu", email="demo.student@bc.edu",
+            name="Demo Student", initials="DS", class_year="2029",
+            major="Computer Science", onboarding_complete=True, is_demo=True,
+        )
+
+    def test_demo_student_is_prioritized_in_local_suggestions(self):
+        suggestions = acc.suggest_people(self.ava)
+        self.assertEqual(suggestions[0].user, self.demo)
+        self.assertIn("Demo student", suggestions[0].reason)
+        self.assertContains(self.client.get("/connections"), "Demo student")
+
+    def test_connect_action_reports_demo_as_accepted(self):
+        response = self.client.post(f"/people/{self.demo.pk}/connect", **AJAX)
+        self.assertEqual(response.json()["state"], "connected")
+        self.assertIn("accepted", response.json()["toast"].lower())
+
+    def test_requesting_demo_student_accepts_immediately_and_allows_messaging(self):
+        connection_request = acc.request_connection(self.ava, self.demo)
+        connection_request.refresh_from_db()
+        self.assertEqual(connection_request.status, Connection.ACCEPTED)
+        self.assertTrue(acc.are_connected(self.ava, self.demo))
+        thread = messaging_services.dm_with(self.ava, self.demo)
+        self.assertTrue(messaging_services.can_send(self.ava, thread)[0])
+
+    @override_settings(DEBUG=False)
+    def test_demo_student_behaves_like_a_regular_student_outside_debug(self):
+        self.assertNotIn(self.demo, [s.user for s in acc.suggest_people(self.ava)])
+        connection_request = acc.request_connection(self.ava, self.demo)
+        self.assertEqual(connection_request.status, Connection.PENDING)
+
+
+class DemoStudentCommandTests(TestCase):
+    @override_settings(DEBUG=True)
+    def test_command_creates_a_labeled_bc_demo_student_idempotently(self):
+        call_command("create_demo_student")
+        call_command("create_demo_student")
+        demo = User.objects.get(pk="u_demo_student")
+        self.assertEqual(demo.email, "demo.student@bc.edu")
+        self.assertTrue(demo.is_demo)
+        self.assertTrue(demo.onboarding_complete)
+        self.assertEqual(User.objects.filter(is_demo=True).count(), 1)
+
+    @override_settings(DEBUG=False)
+    def test_command_refuses_to_create_demo_student_outside_debug(self):
+        with self.assertRaises(CommandError):
+            call_command("create_demo_student")
 
 
 class ConnectionMigrationTests(TransactionTestCase):

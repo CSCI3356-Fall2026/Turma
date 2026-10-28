@@ -47,6 +47,7 @@ class User(AbstractUser):
 
     blocked = models.ManyToManyField("self", symmetrical=False, related_name="blocked_by", blank=True)
     onboarding_complete = models.BooleanField(default=False)
+    is_demo = models.BooleanField(default=False)
     created_at = models.DateTimeField(default=now)
 
     objects = TurmaUserManager()

@@ -3,6 +3,7 @@ and sign-in / sign-out. Every view finishes with core.http.done() (JSON for fetc
 
 import logging
 
+from django.conf import settings
 from django.contrib.auth import login, logout
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
@@ -28,6 +29,8 @@ def connect(request: HttpRequest, user_id: str) -> HttpResponse:
         svc.request_connection(request.user, other, note)
     except svc.ServiceError as e:
         return done(request, error=str(e))
+    if settings.DEBUG and other.is_demo and svc.are_connected(request.user, other):
+        return done(request, toast=f"Demo student accepted. You can message {other.first} now.", state="connected")
     if rel_before == "received":
         return done(request, toast=f"You’re connected with {other.name}", state="connected")
     return done(request, toast=request.POST.get("_ok") or "Request sent", state="sent")

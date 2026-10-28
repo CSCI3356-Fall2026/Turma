@@ -132,6 +132,7 @@ def _request_connection(me: User, other: User, note: str) -> Connection:
     since = now() - timedelta(days=1)
     if ConnectionRequestLog.objects.filter(user=me, created_at__gte=since).count() >= DAILY_REQUEST_LIMIT:
         raise ServiceError("You’ve sent a lot of requests today. Try again tomorrow.")
+    demo_request = settings.DEBUG and other.is_demo
     with transaction.atomic():
         try:
             with transaction.atomic():
@@ -142,10 +143,13 @@ def _request_connection(me: User, other: User, note: str) -> Connection:
                 raise
             return _request_connection(me, other, note)
         ConnectionRequestLog.objects.create(user=me)
-        notify(
-            other, "connection_request", f"{me.name} sent you a connection request",
-            href="/connections", actor=me,
-        )
+        if not demo_request:
+            notify(
+                other, "connection_request", f"{me.name} sent you a connection request",
+                href="/connections", actor=me,
+            )
+    if demo_request:
+        accept_connection(other, c)
     return c
 
 
@@ -268,7 +272,12 @@ def suggest_people(me: User, by: str = "all", limit: int = 3) -> list[PersonSugg
     pending = Connection.objects.filter(Q(from_user=me) | Q(to_user=me), status=Connection.PENDING)
     exclude |= {c.other(me).pk for c in pending.select_related("from_user", "to_user")}
     out: list[PersonSuggestion] = []
-    for u in student_users().exclude(pk__in=exclude).filter(onboarding_complete=True):
+    candidates = student_users().exclude(pk__in=exclude).filter(onboarding_complete=True)
+    demo = candidates.filter(is_demo=True).first() if settings.DEBUG else None
+    if demo:
+        out.append(PersonSuggestion(demo, "Demo student · requests accept automatically", 10**6))
+        candidates = candidates.exclude(pk=demo.pk)
+    for u in candidates:
         visible_interests = u.interests if can_see_bio(me, u) else []
         shared_interests = len(set(me.interests) & set(visible_interests))
         same_major = bool(u.major) and can_see_major(me, u) and u.major == me.major

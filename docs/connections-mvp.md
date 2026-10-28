@@ -20,6 +20,12 @@ Sent on both layouts. Google sign-in remains responsible for
 verifying BC addresses. Search and suggestions do not render student emails or
 restricted profile fields; unknown/private visibility values fail closed.
 
+For local demos, `python manage.py create_demo_student` creates an idempotent,
+labeled BC demo profile. With `DEBUG=1`, it is prioritized under Suggestions and
+connection requests to it are accepted immediately, unlocking the regular DM flow.
+The command refuses to run with `DEBUG=0`; production requests to a marked profile
+still follow the ordinary pending/accept process.
+
 Requests are unique per unordered student pair. Self-connections are prohibited.
 Repeated sends reuse the pending request; requesting someone who already requested
 you accepts the existing request. Stale acceptance cannot revive or re-notify a
@@ -48,12 +54,16 @@ together; mixed old/new workers are not supported by this MVP's SQLite deploymen
   between accepted connections. Existing DMs retain history, including already-removed
   connections, and new DMs are marked by the messaging service. Rollback drops this
   marker without deleting threads or messages.
+- `accounts.0009_user_is_demo`: adds an opt-in demo marker, false for existing students.
 
 ## Verification
 
 - Baseline: 180 Django tests passed before changes.
-- After implementation: 207 Django tests pass, including new migration upgrade/rollback
+- After Connections MVP implementation: 207 Django tests pass, including new migration upgrade/rollback
   checks and two-client request/accept/message/remove/reconnect integration tests.
+- After the local demo student addition: 213 Django tests pass, including six tests for
+  demo prioritization, immediate acceptance, messaging access, command idempotency and
+  keeping demo behavior disabled outside `DEBUG`.
 - The suite includes a file-backed SQLite probe with four synchronized two-thread
   cases: independent requests, repeated requests, crossed requests and independent
   acceptance. These reproduce SQLite locking behavior missed by shared-memory tests.
