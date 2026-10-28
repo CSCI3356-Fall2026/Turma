@@ -41,13 +41,13 @@ USERS = [
     # id, name, initials, color, year, major, extra
     ("u_jordan", "Jordan D.", "JD", "", "2029", "Computer Science", dict(
         minor="Economics", email="jdoe27@bc.edu", bio="Freshman looking for running buddies and an Econ study group.",
-        interests=["Running", "Live music", "CS"], events_attended=14)),
+        interests=["Running", "Music", "Coding"], events_attended=14)),
     ("u_amara", "Amara K.", "AK", "c2", "2029", "Computer Science", dict(
-        bio="CS ’29. Usually at Fulton with too much coffee.", interests=["CS", "Data science"], gradient="g2")),
+        bio="CS ’29. Usually at Fulton with too much coffee.", interests=["Coding", "AI"], gradient="g2")),
     ("u_mateo", "Mateo J.", "MJ", "c3", "2029", "Economics", dict(
         bio="Reservoir loops before class. Always down for a run.", interests=["Running", "Finance"], gradient="g3")),
     ("u_priya_s", "Priya S.", "PS", "c5", "2029", "Undeclared", dict(
-        bio="Still deciding on a major. Front row at every show.", interests=["Live music", "CS"], gradient="g4")),
+        bio="Still deciding on a major. Front row at every show.", interests=["Music", "Coding"], gradient="g4")),
     ("u_sarah", "Sarah K.", "SK", "c5", "2026", "Communication", dict(
         bio="Senior, photographer, selling everything before graduation.", interests=["Photography"],
         sales=12, rating=4.9, reply_minutes=60, gradient="g4")),
@@ -57,19 +57,19 @@ USERS = [
         bio="Econ and a little bit of everything else.", interests=["Finance", "Entrepreneurship"],
         privacy_bio_interests="connections", gradient="g5")),
     ("u_theo", "Theo B.", "TB", "c3", "2029", "Biology", dict(
-        bio="Pre-med, slow runner, fast eater.", interests=["Running", "Pre-med"], gradient="g3")),
+        bio="Pre-med, slow runner, fast eater.", interests=["Running", "Medicine"], gradient="g3")),
     ("u_nora", "Nora W.", "NW", "c2", "2027", "English", dict(
-        bio="Theatre kid in an English major’s body.", interests=["Theatre"], gradient="g2")),
+        bio="Theatre kid in an English major’s body.", interests=["Theater"], gradient="g2")),
     ("u_kai", "Kai R.", "KR", "c5", "2028", "Mathematics", dict(
-        bio="Math, miles and photos of both.", interests=["Running", "Data science", "Photography"], gradient="g4")),
+        bio="Math, miles and photos of both.", interests=["Running", "AI", "Photography"], gradient="g4")),
     ("u_maya", "Maya R.", "MR", "c5", "2026", "Nursing", dict(interests=["Running"], bio="Running Club president. Ask me about Marathon Monday.")),
     ("u_dev", "Dev P.", "DP", "c2", "2027", "Finance", dict(interests=["Running", "Finance"], bio="Treasurer by day, tempo runs by night.")),
     ("u_sam", "Sam O.", "SO", "c4", "2026", "History", dict(interests=["Running"], bio="Social chair. I plan the post-run brunches.")),
-    ("u_priya_n", "Priya N.", "PN", "c5", "2026", "Computer Science", dict(interests=["CS", "Data science"], bio="DSS president. Pandas evangelist.")),
-    ("u_leo", "Leo K.", "LK", "c3", "2027", "Mathematics", dict(interests=["Data science"], bio="Events lead at DSS.")),
-    ("u_ana", "Ana G.", "AG", "c4", "2026", "Economics", dict(interests=["Finance", "Data science"], bio="DSS treasurer.")),
-    ("u_mk", "Mia K.", "MK", "c3", "2028", "Psychology", dict(interests=["Running", "Data science"], bio="Psych major who runs and codes.")),
-    ("u_lp", "Lucas P.", "LP", "c5", "2027", "Physics", dict(interests=["CS", "Data science"], bio="Physics, mostly simulations.")),
+    ("u_priya_n", "Priya N.", "PN", "c5", "2026", "Computer Science", dict(interests=["Coding", "AI"], bio="DSS president. Pandas evangelist.")),
+    ("u_leo", "Leo K.", "LK", "c3", "2027", "Mathematics", dict(interests=["AI"], bio="Events lead at DSS.")),
+    ("u_ana", "Ana G.", "AG", "c4", "2026", "Economics", dict(interests=["Finance", "AI"], bio="DSS treasurer.")),
+    ("u_mk", "Mia K.", "MK", "c3", "2028", "Psychology", dict(interests=["Running", "AI"], bio="Psych major who runs and codes.")),
+    ("u_lp", "Lucas P.", "LP", "c5", "2027", "Physics", dict(interests=["Coding", "AI"], bio="Physics, mostly simulations.")),
 ]
 
 CLUBS = [
@@ -79,7 +79,7 @@ CLUBS = [
          bio="All paces welcome. We run Saturdays at the Reservoir, road-trip to races and cheer on Marathon Monday. First-timers get a free singlet."),
     dict(id="c_dss", name="Data Science Society", initials="DS", color="c2", gradient="g2", icon="code", category="Academic",
          place="Fulton Hall", location="Fulton Hall", meets="Wed 6pm · Fulton 310", meets_short="Wednesdays 6pm",
-         contact="@bcdatasci", members=310, upcoming_label="Upcoming sessions", event_noun="session", interests=["CS", "Data science"],
+         contact="@bcdatasci", members=310, upcoming_label="Upcoming sessions", event_noun="session", interests=["Coding", "AI"],
          bio="Workshops, speaker nights and build weekends for anyone curious about data, from first-time coders to grad students. Come as you are, we’ll bring the snacks."),
     dict(id="c_photo", name="Photography Club", initials="PC", color="c4", gradient="g4", icon="camera", category="Arts",
          place="O’Neill", location="O’Neill steps", meets="Thu 5pm · O’Neill steps", meets_short="Thursdays",
@@ -87,7 +87,7 @@ CLUBS = [
          bio="Weekly photo walks around campus and Boston, with shared gear for anyone without a camera."),
     dict(id="c_music", name="Music Club", initials="MC", color="c2", gradient="g1", icon="music", category="Arts",
          place="Lower", location="The Rat", meets="Fri 7pm · The Rat", meets_short="Fridays 7pm at The Rat",
-         contact="@bcmusic", members=156, upcoming_label="Upcoming shows", event_noun="show", interests=["Live music"],
+         contact="@bcmusic", members=156, upcoming_label="Upcoming shows", event_noun="show", interests=["Music"],
          bio="Open mics, acoustic nights and jam sessions for players and listeners alike."),
     dict(id="c_fans", name="Athletics Fan Club", initials="AF", color="c3", gradient="g3", icon="ball", category="Sports",
          place="Mods", location="Mods", meets="Game days", meets_short="Game days", contact="@bcfans", members=420,
@@ -95,7 +95,7 @@ CLUBS = [
          bio="Tailgates, watch parties and the loudest section in Alumni Stadium."),
     dict(id="c_service", name="Service Club", initials="SC", color="c3", gradient="g3", icon="users", category="Service",
          place="Lower", location="Lower", meets="Sat 10am", meets_short="Saturdays 10am", contact="@bcservice", members=88,
-         upcoming_label="Upcoming events", event_noun="event", interests=["Service"],
+         upcoming_label="Upcoming events", event_noun="event", interests=["Volunteering"],
          bio="Weekend service trips around Boston, with shuttles from Lower."),
     dict(id="c_programs", name="Student Programs", initials="SP", color="", gradient="g1", icon="spark", category="Social",
          place="Main campus", location="Main campus", meets="—", meets_short="Events all year", contact="@bcprograms", members=1200,
@@ -173,13 +173,13 @@ POSTS = [
          likes=8, comments=3, tags=["Running"]),
     dict(id="p_dss_pinned", club="c_dss", when=hours_ago(2),
          body="Intro to Pandas is this Wednesday, 6pm in Fulton 310. Snacks are on us. Bring a laptop and a dataset you’re curious about.",
-         media=("g2", "code"), likes=48, comments=15, pinned=True, event="e_pandas", tags=["CS"]),
+         media=("g2", "code"), likes=48, comments=15, pinned=True, event="e_pandas", tags=["Coding"]),
     dict(id="p_priya_n", user="u_priya_n", on="c_dss", when=days_ago(1),
          body="Kaggle build night is back on Oct 29. Teams of 3–4, beginners welcome, and yes there will be a leaderboard.",
-         media=("g4", "spark"), likes=33, comments=8, tags=["CS"]),
+         media=("g4", "spark"), likes=33, comments=8, tags=["Coding"]),
     dict(id="p_music", club="c_music", when=hours_ago(4),
          body="Tonight’s Acoustic Night lineup is out: six acts, doors at 7. Come early for the good couches.",
-         media=("g1", "music"), likes=41, comments=6, event="e_acoustic", tags=["Live music"]),
+         media=("g1", "music"), likes=41, comments=6, event="e_acoustic", tags=["Music"]),
     dict(id="p_fans", club="c_fans", when=hours_ago(5), body="Watch party tomorrow at the Mods. $5 gets you in, snacks included.",
          media=("g2", "ball"), likes=22, comments=4, tags=["Sports"]),
 ]

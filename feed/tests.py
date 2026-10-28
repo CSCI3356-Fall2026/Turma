@@ -29,7 +29,7 @@ class HomeTests(FeedTestBase):
         self.assertIn('data-open="m-notifs"', html)
         self.assertIn("dot bell-dot", html)
         self.assertIn("Good evening, Jordan", html)
-        self.assertIn("CS ’29 · 2 things tonight", html)
+        self.assertIn("Computer Science ’29 · 2 things tonight", html)
         # tonight strip (mobile) + happening tonight (desktop)
         self.assertIn("Acoustic Night at The Rat", html)
         self.assertIn("Happening tonight", html)
@@ -40,7 +40,8 @@ class HomeTests(FeedTestBase):
         self.assertIn("Welcome Week", html)
         # desktop rails + composer
         self.assertIn("Share something with BC…", html)
-        self.assertIn("CS major · Running, Live music, CS", html)
+        self.assertIn("Computer Science major · Running, Music, Coding", html)
+        self.assertNotIn("CS major", html)
         self.assertIn("Trending at BC", html)
         self.assertIn("Market near you", html)
         self.assertIn('id="d-newpost"', html)
@@ -58,8 +59,8 @@ class HomeTests(FeedTestBase):
         html = r.content.decode()
         self.assertIn("Only people and clubs you follow show up here.", html)
         self.assertIn("You follow this club · ", html)
-        self.assertIn("Matched on Running, Live music and CS — clubs and posts you don’t follow yet.", html)
-        self.assertIn("Matched on Running, Live music and CS.", html)
+        self.assertIn("Matched on Running, Music and Coding — clubs and posts you don’t follow yet.", html)
+        self.assertIn("Matched on Running, Music and Coding.", html)
         # inactive panels are parked
         self.assertIn('id="m-feed-all" role="tabpanel" class="stack" hidden><template data-parked>', html)
         self.assertNotIn('id="m-feed-friends" role="tabpanel" class="stack" hidden', html)
@@ -69,11 +70,11 @@ class HomeTests(FeedTestBase):
         self.assertIn("p_music", suggested)
 
     def test_filters_persist_in_session_and_apply(self):
-        r = self.client.get("/?f=1&when=tonight&interest=Live+music&interest=CS&tab=suggested")
+        r = self.client.get("/?f=1&when=tonight&interest=Music&interest=Coding&tab=suggested")
         self.assertRedirects(r, "/?tab=suggested", fetch_redirect_response=False)
         r = self.client.get("/")
-        self.assertIn("Tonight · Live music · CS active", r.content.decode())
-        self.assertTrue(all(set(c.post.interest_tags) & {"Live music", "CS"} for c in r.context["posts_all"]))
+        self.assertIn("Tonight · Music · Coding active", r.content.decode())
+        self.assertTrue(all(set(c.post.interest_tags) & {"Music", "Coding"} for c in r.context["posts_all"]))
         # Free filter keeps only free events in the strip
         Event.objects.filter(pk="e_modsocial").update(price=5)
         self.client.get("/?f=1&free=1")

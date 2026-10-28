@@ -254,13 +254,6 @@ def major_short(major: str | None) -> str:
     return "CS" if major == "Computer Science" else major
 
 
-def major_profile_short(major: str | None) -> str:
-    """Profile: Computer Science → CS, Economics → Econ, others in full."""
-    if not major:
-        return ""
-    return {"Computer Science": "CS", "Economics": "Econ"}.get(major, major)
-
-
 def price_text(price: float | int) -> str:
     if not price:
         return "Free"

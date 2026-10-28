@@ -5,12 +5,12 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#8A1F2F">
   <title>{% block title %}Welcome{% endblock %} · Turma</title>
-  <link rel="stylesheet" href="{% static 'css/turma.css' %}">
+  <link rel="stylesheet" href="{% asset 'css/turma.css' %}">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&display=swap">
-  <link rel="stylesheet" href="{% static 'css/app-shell.css' %}">
-  <link rel="stylesheet" href="{% static 'css/editorial.css' %}">
+  <link rel="stylesheet" href="{% asset 'css/app-shell.css' %}">
+  <link rel="stylesheet" href="{% asset 'css/editorial.css' %}">
 </head>
 {# Onboarding steps 2–5 (spec §11.1): no tab bar, header nav, sidebar, top bar or dock. #}
 <body data-tabbar="off">
@@ -50,7 +50,7 @@
 </div>
 
 {% include "shell/toast.html" %}
-<script src="{% static 'js/turma.js' %}" defer></script>
+<script src="{% asset 'js/turma.js' %}" defer></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

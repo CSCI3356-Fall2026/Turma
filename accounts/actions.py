@@ -187,6 +187,8 @@ def google_callback(request: HttpRequest) -> HttpResponse:
         hd=claims.get("hd", ""),
         name=claims.get("name", ""),
         picture=claims.get("picture", ""),
+        given_name=claims.get("given_name", ""),
+        family_name=claims.get("family_name", ""),
     )
     if result.user is None:
         # Not a verified bc.edu account. Nothing was stored. The email travels in the session,
@@ -215,6 +217,19 @@ def welcome_blocked(request: HttpRequest) -> HttpResponse:
 def signout(request: HttpRequest) -> HttpResponse:
     logout(request)
     return HttpResponseRedirect("/welcome")
+
+
+@require_POST
+def delete_account(request: HttpRequest) -> HttpResponse:
+    if not request.user.is_authenticated:
+        return HttpResponseRedirect("/welcome")
+    confirmation = request.POST.get("confirmation", "").strip()
+    if confirmation != "DELETE MY ACCOUNT":
+        return done(request, error="Type DELETE MY ACCOUNT to confirm.")
+    user = request.user
+    svc.delete_user_account(user)
+    logout(request)
+    return done(request, redirect="/welcome", toast="Your account has been permanently deleted.")
 
 
 # Person-based variants (rows that know the person, not the connection id).

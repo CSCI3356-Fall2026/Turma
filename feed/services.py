@@ -271,12 +271,12 @@ def create_post(me: User, data: NewPost) -> Post:
 
 
 def tonight_count_line(me: User) -> str:
-    """'CS ’29 · 3 things tonight' / 'Nothing on tonight yet'."""
-    from core.fmt import class_year_short, major_short
+    """'Computer Science ’29 · 3 things tonight' / 'Nothing on tonight yet'."""
+    from core.fmt import class_year_short
     from events.services import tonight
 
     n = len(tonight(me))
-    who = " ".join(x for x in [major_short(me.major), class_year_short(me.class_year)] if x)
+    who = " ".join(x for x in [me.major, class_year_short(me.class_year)] if x)
     tail = f"{n} thing{'s' if n != 1 else ''} tonight" if n else "Nothing on tonight yet"
     return f"{who} · {tail}" if who else tail
 

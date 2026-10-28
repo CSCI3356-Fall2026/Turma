@@ -1,6 +1,7 @@
 """Validation for the profile fields shared by onboarding step 2 and Edit profile (spec §8.2)."""
 
 from core.constants import CLASS_YEARS, INTERESTS, MAJORS, MINORS
+from core.interests import MAX_INTERESTS, MIN_INTERESTS
 
 SAME_SUBJECT = "Pick a different subject than your major."
 
@@ -34,19 +35,27 @@ def clean_interests(post) -> list[str]:
     return [i for i in INTERESTS if i in picked]
 
 
+def interests_error(picked: list[str]) -> str:
+    """Everyone picks MIN_INTERESTS to MAX_INTERESTS (onboarding step 3 and Edit profile)."""
+    if len(picked) < MIN_INTERESTS:
+        return f"Pick at least {MIN_INTERESTS} interests."
+    if len(picked) > MAX_INTERESTS:
+        return f"Pick up to {MAX_INTERESTS} interests."
+    return ""
+
+
 def clean_profile(post) -> tuple[dict, dict]:
-    """Edit profile: name, year/major fields, bio (≤ 160), interests, optional privacy levels."""
+    """Edit profile: year/major fields, bio (≤ 160), interests, optional privacy levels.
+    The name is not editable: it always comes from the student's BC Google account."""
     data, errors = clean_year_major(post)
-    name = " ".join(post.get("name", "").split())
-    if not name:
-        errors["name"] = "Add your name."
-    elif len(name) > 80:
-        errors["name"] = "Use 80 characters or fewer."
     bio = post.get("bio", "").strip()
     if len(bio) > 160:
         errors["bio"] = "Keep your bio to 160 characters."
-    data.update(name=name, bio=bio, interests=clean_interests(post))
+    interests = clean_interests(post)
+    if msg := interests_error(interests):
+        errors["interests"] = msg
+    data.update(bio=bio, interests=interests)
     for key in ("privacy_bio_interests", "privacy_major_minor"):
-        if post.get(key) in ("everyone", "bc", "connections"):
+        if post.get(key) in ("everyone", "connections"):
             data[key] = post.get(key)
     return data, errors

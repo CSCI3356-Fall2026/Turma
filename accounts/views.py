@@ -3,6 +3,7 @@
 
 import copy
 import os
+import uuid
 
 from django.contrib.auth import logout
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
@@ -10,15 +11,18 @@ from django.shortcuts import get_object_or_404, render
 from django.template.loader import get_template, render_to_string
 from django.template import TemplateDoesNotExist
 from django.urls import path
+from django.utils.html import format_html
 from django.views.decorators.http import require_POST
 
 from core.clock import now
-from core.constants import CATEGORY_INTERESTS, CLASS_YEARS, INTEREST_ICONS, INTERESTS, MAJORS, MINORS
+from core.constants import CATEGORY_INTERESTS, CLASS_YEARS, INTERESTS, MAJORS, MINORS
 from core.fmt import and_list
+from core.interests import MAX_INTERESTS, MIN_INTERESTS, themed_chips
 from core.http import done
+from core.templatetags.turma import avatar
 
 from . import services as svc
-from .forms import clean_interests, clean_profile, clean_year_major
+from .forms import clean_interests, clean_profile, clean_year_major, interests_error
 from .models import User
 
 YM_FIELDS = ("class_year", "major", "second_major", "minor")
@@ -26,7 +30,8 @@ MAX_PHOTO_BYTES = 5 * 1024 * 1024
 
 
 def _interest_chips(selected) -> list[dict]:
-    return [{"name": i, "icon": INTEREST_ICONS.get(i, ""), "on": i in selected} for i in INTERESTS]
+    """The picker's chips grouped by theme: [{theme, chips: [{name, icon, on}]}]."""
+    return themed_chips(selected)
 
 
 def _choices() -> dict:
@@ -61,7 +66,9 @@ def _photo_fragments(request: HttpRequest, photo_action: str) -> dict:
         for p in ("m", "d")
     }
     out["[data-photo-av]"] = render_to_string("accounts/_photo_av.html", ctx, request=request)
-    out["[data-photo-opts]"] = render_to_string("accounts/_photo_opts_inner.html", ctx, request=request)
+    out['[data-photo-opts="overlay"]'] = render_to_string("accounts/_photo_opts_inner.html", ctx, request=request)
+    out['[data-photo-opts="inline"]'] = render_to_string("accounts/_photo_opts_inner.html", {**ctx, "photo_inline": True}, request=request)
+    out["[data-me-av]"] = format_html('<span data-me-av style="display:contents">{}</span>', avatar(request.user))  # desktop nav
     return out
 
 
@@ -81,7 +88,7 @@ def photo(request: HttpRequest) -> HttpResponse:
         if me.photo:
             me.photo.delete(save=False)
         ext = os.path.splitext(f.name)[1].lower()[:6] or ".jpg"
-        f.name = f"{me.pk}{ext}"
+        f.name = f"{me.pk}-{uuid.uuid4().hex[:8]}{ext}"  # a new URL each save, so browsers don't show the cached old photo
         me.photo = f
         me.save(update_fields=["photo"])
         toast = "Photo updated"
@@ -155,6 +162,14 @@ def _club_matches(request: HttpRequest, interests: list[str]) -> list[dict]:
     return out
 
 
+def _interests_ctx(request: HttpRequest, selected: list[str], error: str = "") -> dict:
+    return {
+        "step": 3, "chips": _interest_chips(selected), "count": len(selected), "error": error,
+        "min_interests": MIN_INTERESTS, "max_interests": MAX_INTERESTS,
+        "suggestions": _club_matches(request, selected),
+    }
+
+
 def interests(request: HttpRequest) -> HttpResponse:
     me = request.user
     draft = _draft(request)
@@ -165,17 +180,15 @@ def interests(request: HttpRequest) -> HttpResponse:
             draft["interests"] = picked
             _save_draft(request, draft)
             return _redirect("/onboarding/year-major")
-        if go != "skip":
-            me.interests = picked
-            me.save(update_fields=["interests"])
+        if error := interests_error(picked):  # not optional: pick MIN_INTERESTS to MAX_INTERESTS
+            return render(request, "accounts/onboarding_interests.html", _interests_ctx(request, picked, error), status=400)
+        me.interests = picked
+        me.save(update_fields=["interests"])
         draft.pop("interests", None)
         _save_draft(request, draft)
         return _redirect("/onboarding/clubs")
-    selected = draft.get("interests", me.interests)
-    return render(request, "accounts/onboarding_interests.html", {
-        "step": 3, "chips": _interest_chips(selected), "count": len(selected),
-        "suggestions": _club_matches(request, selected),
-    })
+    return render(request, "accounts/onboarding_interests.html",
+                  _interests_ctx(request, draft.get("interests", me.interests)))
 
 
 def interests_suggest(request: HttpRequest) -> HttpResponse:
@@ -252,12 +265,12 @@ def _profile_ctx(request: HttpRequest) -> dict:
         "sold_count": len(listings) - active,
         "people": people,
         "suggestion": suggestion,
-        "suggestion_line": svc.major_line(suggestion.user, short=False) if suggestion and svc.can_see_major(me, suggestion.user)
+        "suggestion_line": svc.major_line(suggestion.user) if suggestion and svc.can_see_major(me, suggestion.user)
         else (f"Class of {suggestion.user.class_year}" if suggestion else ""),
         "tab": tab if tab in ("rsvps", "clubs", "listings", "following") else "rsvps",
-        "interest_chips": [{"name": i, "icon": INTEREST_ICONS.get(i, "")} for i in me.interests],
-        "privacy_short": {k: svc.PRIVACY_SHORT[getattr(me, k)] for k in ("privacy_bio_interests", "privacy_major_minor")},
-        "privacy_long": {k: svc.PRIVACY_LONG[getattr(me, k)] for k in ("privacy_bio_interests", "privacy_major_minor")},
+        "interest_chips": list(me.interests),
+        "privacy_short": {k: svc.PRIVACY_SHORT.get(getattr(me, k), "Everyone") for k in ("privacy_bio_interests", "privacy_major_minor")},
+        "privacy_long": {k: svc.PRIVACY_LONG.get(getattr(me, k), "Everyone") for k in ("privacy_bio_interests", "privacy_major_minor")},
         "privacy_labels": svc.PRIVACY_SHORT,
         "has_mark_sold": _mark_sold_available(),
         "photo_action": "/profile/photo",
@@ -266,7 +279,7 @@ def _profile_ctx(request: HttpRequest) -> dict:
 
 def _edit_ctx(me: User, values: dict | None = None, errors: dict | None = None) -> dict:
     v = values or {
-        "name": me.name, "class_year": me.class_year, "major": me.major, "second_major": me.second_major,
+        "class_year": me.class_year, "major": me.major, "second_major": me.second_major,
         "minor": me.minor, "bio": me.bio, "interests": me.interests,
         "privacy_bio_interests": me.privacy_bio_interests, "privacy_major_minor": me.privacy_major_minor,
     }
@@ -345,7 +358,7 @@ def user_profile(request: HttpRequest, user_id: str) -> HttpResponse:
         ),
         "lock_text": f"{other.first}’s {and_list(hidden)} are only visible to connections.",
         "since": conn.accepted_at if conn else None,
-        "interest_chips": [{"name": i, "icon": INTEREST_ICONS.get(i, "")} for i in other.interests] if see_bio else [],
+        "interest_chips": list(other.interests) if see_bio else [],
         "from_market": request.GET.get("from") == "market",
         "tab": request.GET.get("tab") if request.GET.get("tab") in ("clubs", "listings") else "clubs",
     }
@@ -370,7 +383,7 @@ def _settings_ctx(request: HttpRequest, section: str, track_form: str = "") -> d
     return {
         "section": section,
         "track_form": track_form,
-        "privacy_long": {k: svc.PRIVACY_LONG[getattr(me, k)] for k in ("privacy_bio_interests", "privacy_major_minor")},
+        "privacy_long": {k: svc.PRIVACY_LONG.get(getattr(me, k), "Everyone") for k in ("privacy_bio_interests", "privacy_major_minor")},
         "privacy_options": list(svc.PRIVACY_LONG.items()),
         "privacy_labels": svc.PRIVACY_LONG,
         "prefs": [

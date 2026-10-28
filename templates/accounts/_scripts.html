@@ -11,6 +11,7 @@
     var bad = { second_major: !!second && second === major, minor: !!minor && (minor === major || minor === second) };
     Object.keys(bad).forEach(function (n) {
       var err = f.querySelector('[data-err-for="' + n + '"]'), el = f.elements.namedItem(n);
+      if (el && el.type === "hidden" && el.closest("[data-combo]")) el = el.closest("[data-combo]").querySelector("[data-combo-input]");
       if (err) err.hidden = !bad[n];
       if (el && el.setAttribute) { if (bad[n]) el.setAttribute("aria-invalid", "true"); else el.removeAttribute("aria-invalid"); }
     });
@@ -19,6 +20,132 @@
   }
   all("form[data-ym]").forEach(function (f) { f.addEventListener("change", function () { checkYM(f); }); checkYM(f); });
 
+  // Profile photo: choosing a file only shows a preview; the photo changes when they press "Save photo".
+  // Delegated, because the photo options are re-rendered after every change.
+  (function () {
+    var MAX = 5 * 1024 * 1024, url = null;
+    function parts(form) {
+      return { pick: form.querySelector("[data-photo-pick]"), prev: form.querySelector("[data-photo-preview]"), img: form.querySelector("[data-photo-img]"),
+               name: form.querySelector("[data-photo-name]"), err: form.querySelector("[data-photo-error]"), input: form.querySelector("[data-photo-input]") };
+    }
+    function reset(form) {
+      var p = parts(form);
+      if (url) { URL.revokeObjectURL(url); url = null; }
+      p.input.value = ""; p.img.removeAttribute("src"); p.prev.hidden = true; p.pick.hidden = false;
+    }
+    function fail(form, msg) { var p = parts(form); reset(form); p.err.textContent = msg; p.err.hidden = false; }
+    document.addEventListener("change", function (e) {
+      var input = e.target.closest && e.target.closest("[data-photo-input]");
+      if (!input) return;
+      var form = input.closest("[data-photo-form]"), p = parts(form), file = input.files && input.files[0];
+      p.err.hidden = true;
+      if (!file) { reset(form); return; }
+      if (!/^image\//.test(file.type)) { fail(form, "Choose an image file."); return; }
+      if (file.size > MAX) { fail(form, "Images can be up to 5 MB."); return; }
+      if (url) URL.revokeObjectURL(url);
+      url = URL.createObjectURL(file);
+      p.img.src = url; p.name.textContent = file.name;
+      p.pick.hidden = true; p.prev.hidden = false;
+    });
+    document.addEventListener("click", function (e) {
+      var cancel = e.target.closest && e.target.closest("[data-photo-cancel]");
+      if (cancel) { e.preventDefault(); reset(cancel.closest("[data-photo-form]")); }
+    });
+  })();
+
+  // Searchable single-choice fields (major, second major, minor): type to filter, arrow keys + Enter, or click.
+  // The visible input is only for searching; the hidden input holds the one real value, so free text can't be submitted.
+  function initCombo(box) {
+    var input = box.querySelector("[data-combo-input]"), hidden = box.querySelector("[data-combo-value]");
+    var list = box.querySelector('[role="listbox"]'), none = box.querySelector("[data-combo-none]"), more = box.querySelector("[data-combo-more]");
+    var limit = +box.dataset.limit || 5;  // only the best few matches are ever shown, so the screen stays tidy
+    var opts = all('[role="option"]', list), shown = [], active = -1;
+    var norm = function (s) { return " " + s.toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9]+/g, " ").replace(/\band\b/g, " ").replace(/\s+/g, " ").trim(); };
+    var keys = opts.map(function (o) { return norm(o.dataset.value); });
+    var isOpen = function () { return !list.hidden; };
+
+    function rank(q) {  // every typed word must appear; names starting with the text, then word starts, come first
+      var words = norm(q).trim().split(" ").filter(Boolean), out = [];
+      opts.forEach(function (o, i) {
+        var k = keys[i], ok = words.every(function (w) { return k.indexOf(w) !== -1; });
+        if (!ok) return;
+        var first = words.length && k.indexOf(" " + words[0]) === 0 ? 0 : (words.every(function (w) { return k.indexOf(" " + w) !== -1; }) ? 1 : 2);
+        out.push({ o: o, first: first, i: i });
+      });
+      out.sort(function (a, b) { return a.first - b.first || a.i - b.i; });
+      return out.map(function (x) { return x.o; });
+    }
+    function setActive(n, quiet) {
+      opts.forEach(function (o) { o.classList.remove("act"); });  // exactly one highlighted row, even after the list re-sorts
+      active = shown.length ? Math.max(0, Math.min(n, shown.length - 1)) : -1;
+      if (active >= 0) {
+        shown[active].classList.add("act");
+        input.setAttribute("aria-activedescendant", shown[active].id);
+        if (!quiet) shown[active].scrollIntoView({ block: "nearest" });
+      } else input.removeAttribute("aria-activedescendant");
+    }
+    function render(query) {
+      var found = query ? rank(query) : opts.slice();
+      shown = found.slice(0, limit);
+      opts.forEach(function (o) { o.hidden = shown.indexOf(o) === -1; });
+      shown.forEach(function (o) { list.insertBefore(o, none); });  // best matches first
+      none.hidden = found.length > 0;
+      more.hidden = found.length <= limit;
+      more.textContent = found.length > limit ? (found.length - limit) + " more. Keep typing to narrow." : "";
+      setActive(0);
+    }
+    function open(query) {
+      render(query || "");
+      list.hidden = false;
+      input.setAttribute("aria-expanded", "true");
+      list.scrollIntoView({ block: "nearest" });
+    }
+    function close() {
+      list.hidden = true;
+      input.setAttribute("aria-expanded", "false");
+      input.removeAttribute("aria-activedescendant");
+    }
+    function commit(value) {
+      var changed = hidden.value !== value;
+      hidden.value = value;
+      input.value = value;
+      opts.forEach(function (o) { if (o.dataset.value === value) o.setAttribute("aria-selected", "true"); else o.removeAttribute("aria-selected"); });
+      close();
+      if (changed) hidden.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    function resolve() {  // leaving the field: keep an exact name, clear if emptied, otherwise put the chosen value back
+      var text = norm(input.value).trim();
+      if (!text) { commit(""); return; }
+      var hit = opts.filter(function (o, i) { return keys[i].trim() === text; })[0];
+      commit(hit ? hit.dataset.value : hidden.value);
+    }
+
+    input.addEventListener("focus", function () { input.select(); });  // nothing opens until they type
+    input.addEventListener("input", function () { if (input.value.trim()) open(input.value); else close(); });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        if (!isOpen()) open(""); else setActive(active + (e.key === "ArrowDown" ? 1 : -1));
+      } else if (e.key === "Enter") {
+        if (isOpen() && active >= 0) { e.preventDefault(); commit(shown[active].dataset.value); }
+      } else if (e.key === "Escape") {
+        if (isOpen()) { e.preventDefault(); e.stopPropagation(); input.value = hidden.value; close(); }
+      }
+    });
+    input.addEventListener("blur", resolve);
+    list.addEventListener("mousedown", function (e) { e.preventDefault(); });  // keep focus so blur doesn't fire first
+    list.addEventListener("mouseover", function (e) {  // hover and keyboard share one highlight
+      var o = e.target.closest('[role="option"]'), n = o ? shown.indexOf(o) : -1;
+      if (n >= 0 && n !== active) setActive(n, true);
+    });
+    list.addEventListener("click", function (e) {
+      var o = e.target.closest('[role="option"]');
+      if (o && !o.hidden) commit(o.dataset.value);
+    });
+  }
+  all("[data-combo]").forEach(initCombo);
+
+
   // Interests: live "{n} selected" counter and the desktop live suggestion row.
   all("form[data-interests]").forEach(function (f) {
     var timer = null;
@@ -26,6 +153,8 @@
       var picked = all('input[name="interests"]', f).map(function (i) { return i.value; });
       var count = f.querySelector("[data-count]");
       if (count) count.textContent = picked.length + " selected";
+      var ok = picked.length >= +f.dataset.min && picked.length <= +f.dataset.max;  // pick min to max
+      all("[data-interests-go]").forEach(function (b) { b.disabled = !ok; });
       var box = f.dataset.suggest && document.getElementById(f.dataset.suggest);
       if (!box) return;
       clearTimeout(timer);
@@ -70,6 +199,24 @@
     if (!r) return;
     var f = document.getElementById(r.dataset.retry);
     if (f) { if (f.requestSubmit) f.requestSubmit(); else f.submit(); }
+  });
+
+  // Delete account confirmation: requires typing "DELETE MY ACCOUNT" exactly.
+  document.addEventListener("input", function (e) {
+    if (e.target && e.target.matches && e.target.matches("[data-delete-confirm-input]")) {
+      var form = e.target.closest("form");
+      var btn = form ? form.querySelector("[data-delete-submit-btn]") : null;
+      if (btn) {
+        btn.disabled = e.target.value.trim() !== "DELETE MY ACCOUNT";
+      }
+    }
+  });
+  document.addEventListener("turma:close", function () {
+    all("[data-delete-account-form]").forEach(function (f) {
+      f.reset();
+      var btn = f.querySelector("[data-delete-submit-btn]");
+      if (btn) btn.disabled = true;
+    });
   });
 })();
 </script>

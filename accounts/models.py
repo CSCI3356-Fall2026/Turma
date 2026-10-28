@@ -7,7 +7,7 @@ from core.ids import user_id
 
 COLOR_CHOICES = [("", "Maroon"), ("c2", "Blue"), ("c3", "Green"), ("c4", "Bronze"), ("c5", "Violet")]
 GRADIENT_CHOICES = [(f"g{i}", f"g{i}") for i in range(1, 7)]
-VISIBILITY_CHOICES = [("everyone", "Everyone"), ("bc", "BC students only"), ("connections", "Connections only")]
+VISIBILITY_CHOICES = [("everyone", "Everyone"), ("connections", "Connections only")]
 CLASS_YEAR_CHOICES = [(y, y) for y in ["2026", "2027", "2028", "2029", "Grad"]]
 
 
@@ -37,7 +37,7 @@ class User(AbstractUser):
     rating = models.FloatField(null=True, blank=True)
     reply_minutes = models.PositiveIntegerField(null=True, blank=True)
 
-    privacy_bio_interests = models.CharField(max_length=12, choices=VISIBILITY_CHOICES, default="bc")
+    privacy_bio_interests = models.CharField(max_length=12, choices=VISIBILITY_CHOICES, default="everyone")
     privacy_major_minor = models.CharField(max_length=12, choices=VISIBILITY_CHOICES, default="everyone")
 
     # Notification preferences: True = "Instant", False = "Off". In-app and System are always on.

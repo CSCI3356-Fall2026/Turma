@@ -11,6 +11,7 @@ from django.db.models import Q, QuerySet
 
 from core.clock import now
 from core.fmt import and_list, plural
+from core.interests import theme_overlap
 
 from .models import Connection, ConnectionRequestLog, EmailLog, Notification, Report, User
 
@@ -261,7 +262,8 @@ def suggest_people(me: User, by: str = "all", limit: int = 3) -> list[PersonSugg
             continue
         if by == "club" and not shared_clubs:
             continue
-        score = shared_clubs * 5 + mutual * 3 + shared_interests * 2 + (2 if same_year else 0) + (1 if u.major == me.major else 0)
+        score = (shared_clubs * 5 + mutual * 3 + shared_interests * 2 + theme_overlap(me.interests, u.interests)
+                 + (2 if same_year else 0) + (1 if u.major == me.major else 0))
         if by == "all" and score == 0:
             continue
         out.append(PersonSuggestion(u, onboarding_reason(me, u, by), score))
@@ -396,7 +398,24 @@ class SignInResult:
     blocked_email: str = ""
 
 
-def sign_in_with_google_profile(email: str, email_verified: bool, hd: str, name: str, picture: str = "") -> SignInResult:
+def split_full_name(full_name: str) -> tuple[str, str]:
+    """'Riley Q. Nguyen' -> ('Riley', 'Q. Nguyen'). Used when Google sends only a single `name`."""
+    parts = full_name.split()
+    return (parts[0], " ".join(parts[1:])) if parts else ("", "")
+
+
+def name_fields(first_name: str, last_name: str) -> dict:
+    """The stored display name ('Jordan D.') and avatar initials derived from first + last name."""
+    first, last = first_name.strip(), last_name.strip()
+    display = f"{first} {last[0].upper()}." if first and last else first or last
+    initials = (first[:1] + last[:1]).upper()
+    return {"first_name": first, "last_name": last, "name": display, "initials": initials}
+
+
+def sign_in_with_google_profile(
+    email: str, email_verified: bool, hd: str, name: str, picture: str = "",
+    given_name: str = "", family_name: str = "",
+) -> SignInResult:
     """Only verified @bc.edu Google accounts get in. Anything else is blocked and nothing is stored.
 
     This is the single entry point the real Google sign-in (accounts.google) should call after it
@@ -406,25 +425,35 @@ def sign_in_with_google_profile(email: str, email_verified: bool, hd: str, name:
     if not (email.endswith("@bc.edu") and email_verified and hd == "bc.edu"):
         return SignInResult(blocked_email=email)
     user = User.objects.filter(email__iexact=email).first()
+    # Google's own given/family names win; fall back to splitting the single `name` claim.
+    first, last = (given_name.strip(), family_name.strip()) if given_name.strip() else split_full_name(name)
     if user:
+        changed = []
         if picture and picture != user.google_photo_url:  # keep the Google photo current
             user.google_photo_url = picture
-            user.save(update_fields=["google_photo_url"])
+            changed.append("google_photo_url")
+        if first and last:  # the name is never user-editable: it always mirrors the BC Google account
+            fields = name_fields(first, last)
+            changed += [k for k, v in fields.items() if getattr(user, k) != v]
+            for k, v in fields.items():
+                setattr(user, k, v)
+        if changed:
+            user.save(update_fields=sorted(set(changed)))
         return SignInResult(user=user, is_new=False)
-    parts = name.split()
-    display = f"{parts[0]} {parts[-1][0]}." if len(parts) > 1 else (parts[0] if parts else email.split("@")[0])
-    initials = "".join(p[0] for p in parts[:2]).upper() if parts else email[:2].upper()
+    fields = name_fields(first, last)
+    if not fields["name"]:  # Google sent no name at all
+        fields.update(name=email.split("@")[0], initials=email[:2].upper())
     user = User.objects.create(
-        username=email, email=email, name=display, initials=initials, color="c2",
-        google_photo_url=picture, onboarding_complete=False, gradient="g2",
+        username=email, email=email, color="c2", google_photo_url=picture,
+        onboarding_complete=False, gradient="g2", **fields,
     )
     return SignInResult(user=user, is_new=True)
 
 
 # ---------------------------------------------------------------- onboarding, profile & settings helpers
 
-PRIVACY_SHORT = {"everyone": "Everyone", "bc": "BC only", "connections": "Connections"}
-PRIVACY_LONG = {"everyone": "Everyone", "bc": "BC students only", "connections": "Connections only"}
+PRIVACY_SHORT = {"everyone": "Everyone", "connections": "Connections"}
+PRIVACY_LONG = {"everyone": "Everyone", "connections": "Connections only"}
 PREF_FIELDS = [
     "pref_connection_requests", "pref_messages", "pref_rsvps", "pref_event_reminders",
     "pref_clubs", "pref_market", "pref_email",
@@ -451,7 +480,8 @@ def onboarding_people(me: User, by: str = "year", limit: int = 3) -> list[tuple[
         if by == "club" and not shared_clubs:
             continue
         mutual = mutual_friend_count(me, u)
-        score = shared_clubs * 5 + mutual * 3 + shared_interests * 2 + (2 if same_year else 0) + (1 if u.major == me.major else 0)
+        score = (shared_clubs * 5 + mutual * 3 + shared_interests * 2 + theme_overlap(me.interests, u.interests)
+                 + (2 if same_year else 0) + (1 if u.major == me.major else 0))
         rows.append(PersonSuggestion(u, onboarding_reason(me, u, by), score))
     rows.sort(key=lambda s: (-s.score, s.user.name))
     return [(s, "sent" if s.user.pk in sent else "none") for s in rows[:limit]]
@@ -477,18 +507,15 @@ def onboarding_event(me: User):
     return best
 
 
-def major_line(user: User, *, short: bool = True, year: bool = True) -> str:
-    """'CS major · Econ minor · Class of 2029' (missing parts omitted)."""
-    from core.fmt import major_profile_short
-
-    f = major_profile_short if short else (lambda m: m or "")
+def major_line(user: User, *, year: bool = True) -> str:
+    """'Computer Science major · Economics minor · Class of 2029' (missing parts omitted; never abbreviated)."""
     parts = []
     if user.major and user.second_major:
-        parts.append(f"{f(user.major)} and {f(user.second_major)} majors")
+        parts.append(f"{user.major} and {user.second_major} majors")
     elif user.major:
-        parts.append(f"{f(user.major)} major")
+        parts.append(f"{user.major} major")
     if user.minor:
-        parts.append(f"{f(user.minor)} minor")
+        parts.append(f"{user.minor} minor")
     if year and user.class_year:
         parts.append("Grad student" if user.class_year == "Grad" else f"Class of {user.class_year}")
     return " · ".join(parts)
@@ -511,3 +538,53 @@ def save_preferences(me: User, data) -> None:
 
 def blocked_people(me: User) -> QuerySet[User]:
     return me.blocked.all().order_by("name")
+
+
+def delete_user_account(user: User) -> None:
+    """Permanently delete an account and completely wipe associated data.
+
+    - Deletes any group chats created by the user (Option A).
+    - Deletes 1-on-1 DMs and market threads involving the user.
+    - Removes user from any other group chats; dissolves chats that drop below 2 participants.
+    - Removes all connections and connection requests.
+    - Cleans up pending clubs created by user.
+    - Cleans up uploaded photo.
+    - Cascades deletion of the User record (posts, comments, listings, RSVPs, ratings, notifications).
+    """
+    from clubs.models import Club
+    from messaging.models import Thread
+
+    with transaction.atomic():
+        # 1. Group chats created by the user
+        Thread.objects.filter(kind="group", created_by=user).delete()
+        for t in Thread.objects.filter(kind="group", created_by__isnull=True, participants=user):
+            first_msg = t.messages.order_by("created_at").first()
+            if first_msg and first_msg.sender_id == user.pk:
+                t.delete()
+
+        # 2. DMs and market threads involving the user
+        Thread.objects.filter(kind__in=["dm", "market"], participants=user).delete()
+
+        # 3. For any remaining group chats where user was merely a participant:
+        for t in Thread.objects.filter(kind="group", participants=user):
+            t.participants.remove(user)
+            if t.participants.count() < 2:
+                t.delete()
+
+        # 4. Pending clubs created by user
+        Club.objects.filter(created_by=user, status="pending").delete()
+
+        # 5. Connections
+        Connection.objects.filter(Q(from_user=user) | Q(to_user=user)).delete()
+        ConnectionRequestLog.objects.filter(user=user).delete()
+
+        # 6. User photo
+        if user.photo:
+            try:
+                user.photo.delete(save=False)
+            except Exception:
+                pass
+
+        # 7. Delete user (Django cascade handles all related rows)
+        user.delete()
+

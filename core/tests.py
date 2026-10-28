@@ -179,3 +179,13 @@ class SearchPageTests(CoreTestBase):
         r = self.client.get("/search?q=running&fail=1")
         self.assertIn("Couldn’t load results.", r.content.decode())
         self.client.get("/search?fail=0")
+
+
+class AssetTagTests(TestCase):
+    def test_css_and_js_urls_change_when_the_file_does(self):
+        """Browsers cache static files; a stale turma.js once sent photo uploads to the wrong URL."""
+        from django.template import Context, Template
+
+        html = Template("{% asset 'js/turma.js' %} {% asset 'css/turma.css' %}").render(Context())
+        self.assertRegex(html, r"^/static/js/turma\.js\?v=\d+ /static/css/turma\.css\?v=\d+$")
+        self.assertRegex(self.client.get("/welcome").content.decode(), r'src="/static/js/turma\.js\?v=\d+"')

@@ -483,7 +483,8 @@
   async function send(form, submitter) {
     const fd = new FormData(form);
     if (submitter && submitter.name) fd.append(submitter.name, submitter.value);
-    const res = await fetch(form.action || window.location.href, {
+    // getAttribute, not form.action: a field named "action" (e.g. the photo forms) shadows that property.
+    const res = await fetch(form.getAttribute("action") || window.location.href, {
       method: "POST", body: fd, credentials: "same-origin",
       headers: { "X-Requested-With": "fetch", "X-CSRFToken": csrf() },
     });
