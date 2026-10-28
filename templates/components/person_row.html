@@ -11,7 +11,7 @@ Actions post to /people/<id>/… with fetch and reload the page so every list, c
   {% if rel == "connected" %}
     <form method="post" action="/people/{{ u.pk }}/dm" data-ajax>{% csrf_token %}<button class="btn sm sec">Message</button></form>
   {% elif rel == "sent" %}
-    <form method="post" action="/people/{{ u.pk }}/cancel" data-ajax data-reload>{% csrf_token %}<button class="btn sm ghost">Pending</button></form>
+    <form method="post" action="/people/{{ u.pk }}/cancel" data-ajax data-reload>{% csrf_token %}<button class="btn sm ghost" aria-label="Cancel request to {{ u.name }}">Pending · Cancel</button></form>
   {% elif rel == "received" %}
     <form method="post" action="/people/{{ u.pk }}/accept" data-ajax data-reload>{% csrf_token %}<button class="btn sm">Accept</button></form>
   {% elif rel == "none" %}

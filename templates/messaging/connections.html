@@ -7,11 +7,7 @@
 
 {% block m_under_header %}
 {% if not failed %}
-<div class="tabs" data-tabs data-param="tab" role="tablist" aria-label="Connections">
-  <button type="button" role="tab" data-tab="m-conn-req" data-tab-value="requests" class="{% if tab == 'req' %}on{% endif %}" aria-selected="{% if tab == 'req' %}true{% else %}false{% endif %}">Requests · {{ received|length }}</button>
-  <button type="button" role="tab" data-tab="m-conn-sent" data-tab-value="sent" class="{% if tab == 'sent' %}on{% endif %}" aria-selected="{% if tab == 'sent' %}true{% else %}false{% endif %}">Sent · {{ sent|length }}</button>
-  <button type="button" role="tab" data-tab="m-conn-conn" data-tab-value="connected" class="{% if tab == 'conn' %}on{% endif %}" aria-selected="{% if tab == 'conn' %}true{% else %}false{% endif %}">Connected · {{ connected|length }}</button>
-</div>
+{% include "messaging/_connection_tabs.html" with p="m" %}
 {% endif %}
 {% endblock %}
 
@@ -20,6 +16,7 @@
   {% include "messaging/_error.html" with what="connections" %}
 {% else %}
   {% include "messaging/_search.html" with p="m" %}
+  {% include "messaging/_search_state.html" with p="m" %}
   <div id="m-conn-results" class="stack" style="gap:10px"{% if not q %} hidden{% endif %}>{% if q %}{% include "messaging/_results.html" %}{% endif %}</div>
   <div id="m-conn-panels" class="stack" style="gap:12px"{% if q %} hidden{% endif %}>
     <div id="m-conn-req" role="tabpanel" class="stack" style="gap:10px"{% if tab != 'req' %} hidden{% endif %}>
@@ -58,11 +55,7 @@
   <div class="pad row between"><b class="h2">Messaging</b></div>
   <div class="seg" style="margin:0 14px 10px" role="group" aria-label="Messaging view"><button type="button" data-href="/messages" aria-pressed="false">Messages</button><button type="button" class="on" aria-pressed="true" style="white-space:nowrap">Connections{% if pending %} · {{ pending }}{% endif %}</button></div>
   {% if not failed %}
-  <div class="list">
-    <a class="item" href="#d-conn-req"><div class="grow"><b>Requests</b><span class="xs muted">{{ received|length }} waiting for you</span></div>{% if received %}<span class="badge gold">{{ received|length }}</span>{% endif %}</a>
-    <a class="item" href="#d-conn-sent"><div class="grow"><b>Sent</b><span class="xs muted">{{ sent|length }} pending</span></div></a>
-    <a class="item" href="#d-conn-conn"><div class="grow"><b>Connected</b><span class="xs muted">{{ connected|length }} {% if connected|length == 1 %}person{% else %}people{% endif %}</span></div></a>
-  </div>
+  {% include "messaging/_connection_tabs.html" with p="d" %}
   {% endif %}
 </div>
 <div class="stack" style="padding:20px;gap:14px">
@@ -70,15 +63,20 @@
   {% if failed %}
     {% include "messaging/_error.html" with what="connections" %}
   {% else %}
+    {% include "messaging/_search_state.html" with p="d" %}
     <div id="d-conn-results" class="stack" style="gap:10px"{% if not q %} hidden{% endif %}>{% if q %}{% include "messaging/_results.html" %}{% endif %}</div>
     <div id="d-conn-panels" class="stack" style="gap:14px"{% if q %} hidden{% endif %}>
-      <div class="card pad stack" id="d-conn-req" style="scroll-margin-top:84px"><div class="h3">Requests received · {{ received|length }}</div>
+      <div id="d-conn-req" role="tabpanel" class="stack" style="gap:10px"{% if tab != 'req' %} hidden{% endif %}><div class="h3">Requests received · {{ received|length }}</div>
         {% for x in received %}{% include "messaging/_received.html" %}{% empty %}<div class="sm muted">No requests right now.</div>{% endfor %}
       </div>
-      <div class="card pad stack" id="d-conn-sent" style="scroll-margin-top:84px"><div class="h3">Sent · {{ sent|length }}</div>
+      <div id="d-conn-sent" role="tabpanel" class="stack" style="gap:10px"{% if tab != 'sent' %} hidden{% endif %}><div class="h3">Sent · {{ sent|length }}</div>
         {% for x in sent %}{% include "messaging/_sent_row.html" %}{% empty %}<div class="sm muted">No pending requests.</div>{% endfor %}
+        {% if suggestions %}
+          <div class="h3" style="margin-top:6px">People you may know</div>
+          {% for x in suggestions %}{% include "messaging/_suggest.html" %}{% endfor %}
+        {% endif %}
       </div>
-      <div class="card pad stack" id="d-conn-conn" style="scroll-margin-top:84px"><div class="h3">Connected · {{ connected|length }}</div>
+      <div id="d-conn-conn" role="tabpanel" class="stack" style="gap:10px"{% if tab != 'conn' %} hidden{% endif %}><div class="h3">Connected · {{ connected|length }}</div>
         {% for x in connected %}{% include "messaging/_connected.html" with p="d" %}{% empty %}<div class="sm muted">No connections yet. Find people at BC to connect with.</div>{% endfor %}
       </div>
     </div>
@@ -96,35 +94,4 @@
 </div>
 {% endblock %}
 
-{% block scripts %}
-<script>
-document.addEventListener("DOMContentLoaded", function () {
-  "use strict";
-  // "Find people at BC": typing shows people results in place of the panels (server-rendered rows).
-  Array.prototype.slice.call(document.querySelectorAll("input[data-people-search]")).forEach(function (input) {
-    var results = document.getElementById(input.dataset.results);
-    var panels = document.getElementById(input.dataset.panels);
-    var timer = null;
-    input.addEventListener("input", function () {
-      clearTimeout(timer);
-      timer = setTimeout(function () {
-        var q = input.value.trim();
-        var url = new URL(window.location.href);
-        if (q) url.searchParams.set("q", q); else url.searchParams.delete("q");
-        history.replaceState(null, "", url);
-        if (!q) { results.hidden = true; results.innerHTML = ""; panels.hidden = false; return; }
-        fetch("/connections?q=" + encodeURIComponent(q), { headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })
-          .then(function (r) { return r.json(); })
-          .then(function (d) {
-            if (input.value.trim() !== q) return;
-            results.innerHTML = d.html || "";
-            results.hidden = false;
-            panels.hidden = true;
-          })
-          .catch(function () {});
-      }, 200);
-    });
-  });
-});
-</script>
-{% endblock %}
+{% block scripts %}<script src="{% asset 'js/connections.js' %}" defer></script>{% endblock %}

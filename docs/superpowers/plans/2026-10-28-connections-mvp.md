@@ -68,15 +68,15 @@ new JavaScript behavior tests if a runnable Node harness is available.
 **Interfaces:** Reuse `data-ajax`, `data-reload`, confirmation overlays and the existing
 `/connections?q=...` JSON fragment response; preserve `?tab=requests|sent|connected`.
 
-- [ ] Add rendered-page tests for both tab sets, one selected panel per layout,
+- [x] Add rendered-page tests for both tab sets, one selected panel per layout,
   suggestions on desktop/mobile and enhanced action forms; exercise search loading,
   failure/retry, stale responses and clearing search with a browser or JS harness.
-- [ ] Run new tests before implementation and observe expected failures.
-- [ ] Use consistent tabs; enable existing AJAX feedback/reloads on row actions;
+- [x] Run new tests before implementation and observe expected failures.
+- [x] Use consistent tabs; enable existing AJAX feedback/reloads on row actions;
   expose suggestions on both layouts; extract search code with visible loading/error
   states, retry, response validation and stale-request suppression.
-- [ ] Verify focused tests and meaningful browser/JS interactions.
-- [ ] Commit: `feat(connections): complete responsive tabs and search feedback`.
+- [x] Verify focused tests and meaningful browser/JS interactions.
+- [x] Commit: `feat(connections): complete responsive tabs and search feedback`.
 
 ## Task 4: Complete messaging and reconnection integration
 
