@@ -146,14 +146,31 @@ class Notification(models.Model):
 
 
 class EmailLog(models.Model):
-    """One row per notification email sent (the email itself goes through Django's EMAIL_BACKEND)."""
+    """One notification email and its delivery state (spec §8).
+
+    Every email is saved here before it is sent, so a failed send is retried by the scheduled
+    `send_notification_emails` command instead of being lost. Failures are logged and visible in
+    the Django admin. Bodies never contain message text or connections-only profile details."""
+
+    PENDING, SENDING, SENT, FAILED = "pending", "sending", "sent", "failed"
+    STATUS_CHOICES = [(PENDING, "Pending"), (SENDING, "Sending"), (SENT, "Sent"), (FAILED, "Failed")]
 
     to = models.EmailField()
     subject = models.CharField(max_length=300)
+    body = models.TextField(blank=True, default="")
+    status = models.CharField(max_length=8, choices=STATUS_CHOICES, default=PENDING)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    last_error = models.CharField(max_length=300, blank=True, default="")
+    claimed_at = models.DateTimeField(null=True, blank=True)  # when a sender took it (stale = retry)
+    sent_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(default=now)
 
     class Meta:
         ordering = ["-created_at"]
+        indexes = [models.Index(fields=["status", "created_at"], name="emaillog_status_idx")]
+
+    def __str__(self) -> str:
+        return f"{self.subject} → {self.to} ({self.status})"
 
 
 class Report(models.Model):

@@ -7,7 +7,7 @@ from django.conf import settings
 from django.db import transaction
 
 from accounts.models import User
-from accounts.services import ServiceError, are_connected, blocked_ids, notify, send_notification_email, student_users
+from accounts.services import ServiceError, are_connected, blocked_ids, notify, queue_notification_email, student_users
 from core.clock import now
 from core.fmt import plural
 
@@ -223,31 +223,47 @@ def _notify_recipients(me: User, t: Thread, msg: Message) -> None:
 EMAIL_AFTER = timedelta(minutes=10)
 
 
-def _unread_for_email(me: User, cutoff) -> tuple[dict[str, int], dict[str, User], list[tuple[ThreadState | None, Thread, object]]]:
-    """Messages to `me` that are unread, at least 10 minutes old and not yet emailed.
-    Returns (count per sender id, sender by id, [(state, thread, newest message time)])."""
+@dataclass
+class PendingThread:
+    """Unread, not-yet-emailed messages in one chat, and the marker this run saw for it."""
+    state: ThreadState
+    seen_emailed_at: object  # last_emailed_at when selected; the claim only succeeds if unchanged
+    newest: object           # newest message covered; becomes the new last_emailed_at
+    counts: dict[str, int]   # sender id -> number of messages
+
+
+def _unread_for_email(me: User, cutoff) -> tuple[list[PendingThread], dict[str, User]]:
+    """Messages to `me` that are unread, at least 10 minutes old and not yet emailed, per chat."""
     hidden = blocked_ids(me)
-    counts: dict[str, int] = {}
     senders: dict[str, User] = {}
-    covered = []
+    pending = []
     for t in Thread.objects.filter(participants=me).distinct():
         if not can_read_history(me, t):
             continue
-        st = ThreadState.objects.filter(thread=t, user=me).first()
-        if st and st.muted:
+        st = _state(me, t)
+        if st.muted:
             continue
-        since = max([d for d in (st and st.last_read_at, st and st.last_emailed_at) if d], default=None)
+        since = max([d for d in (st.last_read_at, st.last_emailed_at) if d], default=None)
         msgs = t.messages.exclude(sender=me).exclude(sender_id__in=hidden).filter(created_at__lte=cutoff)
         if since:
             msgs = msgs.filter(created_at__gt=since)
+        counts: dict[str, int] = {}
         newest = None
         for m in msgs.select_related("sender"):
             counts[m.sender_id] = counts.get(m.sender_id, 0) + 1
             senders[m.sender_id] = m.sender
             newest = m.created_at if newest is None or m.created_at > newest else newest
         if newest:
-            covered.append((st, t, newest))
-    return counts, senders, covered
+            pending.append(PendingThread(st, st.last_emailed_at, newest, counts))
+    return pending, senders
+
+
+def _claim(p: PendingThread) -> bool:
+    """Atomically mark these messages as emailed. Fails if another run already claimed them, so
+    two overlapping runs can never both email the same messages."""
+    rows = ThreadState.objects.filter(pk=p.state.pk)
+    rows = rows.filter(last_emailed_at=p.seen_emailed_at) if p.seen_emailed_at else rows.filter(last_emailed_at__isnull=True)
+    return rows.update(last_emailed_at=p.newest) == 1
 
 
 def message_email(counts: dict[str, int], senders: dict[str, User]) -> tuple[str, str]:
@@ -262,25 +278,33 @@ def message_email(counts: dict[str, int], senders: dict[str, User]) -> tuple[str
 
 
 def send_unread_message_emails() -> int:
-    """Run on a schedule (`manage.py send_message_emails`). Emails each student who chose Email or
-    Both for messages about messages still unread after 10 minutes, one email grouped by sender.
-    Reading a chat within 10 minutes means no email; no message is ever emailed twice.
-    Returns how many emails were sent."""
+    """Run on a schedule (`manage.py send_notification_emails`). Emails each student who chose Email
+    or Both for messages about messages still unread after 10 minutes, one email grouped by sender.
+
+    Per student, the chats are claimed and the email is queued in one transaction: either both
+    happen or neither does. Only chats this run claimed go in the email, so overlapping runs never
+    email a message twice, and a failed send is retried from the email queue rather than lost.
+    Returns how many emails were queued."""
     cutoff = now() - EMAIL_AFTER
-    sent = 0
+    queued = 0
     for me in User.objects.filter(notify_messages__in=["email", "both"], is_active=True):
-        counts, senders, covered = _unread_for_email(me, cutoff)
-        if not counts:
+        pending, senders = _unread_for_email(me, cutoff)
+        if not pending:
             continue
-        subject, body = message_email(counts, senders)
-        if not send_notification_email(me, subject, body):
-            continue
-        sent += 1
-        for st, t, newest in covered:
-            st = st or _state(me, t)
-            st.last_emailed_at = newest
-            st.save(update_fields=["last_emailed_at"])
-    return sent
+        with transaction.atomic():
+            counts: dict[str, int] = {}
+            for p in pending:
+                if _claim(p):
+                    for sender_id, n in p.counts.items():
+                        counts[sender_id] = counts.get(sender_id, 0) + n
+            if not counts:
+                continue
+            subject, body = message_email(counts, senders)
+            if queue_notification_email(me, subject, body) is None:
+                transaction.set_rollback(True)  # no BC address: leave the messages unclaimed
+                continue
+            queued += 1
+    return queued
 
 
 # ---------------------------------------------------------------- starting chats
