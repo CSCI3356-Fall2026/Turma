@@ -3,7 +3,7 @@
 {# Another student's profile (spec §11.9): connected vs not connected, privacy-filtered. #}
 {% block m_header %}
 <div class="mhdr">
-  <a class="iconbtn plain" href="{% if from_market %}/market{% else %}/{% endif %}" data-back aria-label="Back">{% icon "back" %}</a>
+  <a class="iconbtn plain" href="/" data-back aria-label="Back">{% icon "back" %}</a>
   <div class="ttl sp" style="font-size:17px">{{ u.name }}</div>
   <button type="button" class="iconbtn plain" data-open="m-more" aria-label="Report or block" aria-haspopup="dialog" aria-expanded="false">{% icon "more" %}</button>
 </div>
@@ -13,10 +13,9 @@
   <div class="row" style="gap:14px">
     {% avatar u "lg" %}
     <div>
-      <div class="h2">{{ u.name_year }} {% vt %}</div>
+      <div class="h2 name-plain">{{ u.name_year }} {% vt %}</div>
       <span class="badge ok">Connected</span>
       {% if connected_line %}<div class="sm muted">{{ connected_line }}</div>{% endif %}
-      {% if u.sales %}<div class="sm"><b>{{ u.rating_text }}</b> · {{ u.sales|plural_of:"sale" }}</div>{% endif %}
     </div>
   </div>
   {% include "accounts/_bio_block.html" %}
@@ -24,18 +23,12 @@
     <form method="post" action="/people/{{ u.pk }}/dm" data-ajax class="sp" style="display:flex">{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t open the chat. Try again."><button class="btn sp">{% icon "chat" %}Message</button></form>
     <button type="button" class="btn ghost" data-report="user:{{ u.pk }}" data-report-title="Report {{ u.name }}">{% icon "shield" %}Report</button>
   </div>
-  {% if fail_mode %}
-    {% include "accounts/_err.html" with what="listings" %}
-  {% elif tiles %}
-    <div class="h2">Listings</div>
-    <div class="tiles">{% for t in tiles %}{% include "components/tile.html" with item=t.item saved=t.saved %}{% endfor %}</div>
-  {% endif %}
-  {% if since %}<div class="xs muted row">{% icon "check" %}Connected since {{ since|month_day }}. You can see their bio and clubs.</div>{% endif %}
+  {% if since %}<div class="xs muted row">{% icon "check" %}Connected since {{ since|month_day }}. </div>{% endif %}
 {% else %}
   <div class="row" style="gap:14px">
     {% avatar u "lg" %}
     <div>
-      <div class="h2">{{ u.name_year }} {% vt %}</div>
+      <div class="h2 name-plain">{{ u.name_year }} {% vt %}</div>
       {% if plain_line %}<div class="sm muted">{{ plain_line }}</div>{% endif %}
       <span class="badge">Not connected</span>
     </div>
@@ -72,10 +65,9 @@
       {% avatar u "xl" %}
       <div class="row between" style="align-items:flex-end;gap:16px">
         <div>
-          <h1 class="h1" style="margin:0">{{ u.name_year }} {% vt %}</h1>
+          <h1 class="h1 name-plain" style="margin:0">{{ u.name_year }} {% vt %}</h1>
           {% if plain_line %}<div class="sm muted">{{ plain_line }}</div>{% endif %}
           {% if connected %}<span class="badge ok">Connected</span>{% else %}<span class="badge">Not connected</span>{% endif %}
-          {% if connected and u.sales %}<div class="sm"><b>{{ u.rating_text }}</b> · {{ u.sales|plural_of:"sale" }}</div>{% endif %}
         </div>
         <div class="row">
           {% if connected %}
@@ -89,37 +81,10 @@
       </div>
       {% include "accounts/_bio_block.html" %}
     </div>
-    {% if connected %}
-    <div class="tabs" role="tablist" aria-label="{{ u.name }}" data-tabs data-param="tab">
-      <button type="button" role="tab" data-tab="d-u-clubs" data-tab-value="clubs" class="{% if tab == 'clubs' %}on{% endif %}" aria-selected="{% if tab == 'clubs' %}true{% else %}false{% endif %}">Clubs · {{ memberships|length }}</button>
-      <button type="button" role="tab" data-tab="d-u-listings" data-tab-value="listings" class="{% if tab == 'listings' %}on{% endif %}" aria-selected="{% if tab == 'listings' %}true{% else %}false{% endif %}">Listings · {{ tiles|length }}</button>
-    </div>
-    {% endif %}
   </div>
   {% if connected %}
-    <div id="d-u-clubs" role="tabpanel"{% if tab != 'clubs' %} hidden{% endif %}>
-      <div class="card pad stack"><div class="h2">Clubs · {{ memberships|length }}</div>
-        {% if fail_mode %}{% include "accounts/_err.html" with what="clubs" %}{% else %}
-        {% for m in memberships %}
-          <a class="item" href="/clubs/{{ m.club.pk }}">{% avatar m.club extra="sq" %}<div class="grow"><b class="sm">{{ m.club.name }}</b><span class="xs muted">{% if m.is_officer %}Officer{% else %}Member{% endif %} · {{ m.club.member_count|plural_of:"member" }}</span></div></a>
-        {% empty %}
-          <p class="sm muted" style="margin:0">Not in any clubs yet.</p>
-        {% endfor %}
-        {% endif %}
-      </div>
-    </div>
-    <div id="d-u-listings" role="tabpanel"{% if tab != 'listings' %} hidden{% endif %}>
-      <div class="card pad stack"><div class="h2">Listings</div>
-        {% if fail_mode %}{% include "accounts/_err.html" with what="listings" %}{% else %}
-        {% if tiles %}<div class="tiles d3">{% for t in tiles %}{% include "components/tile.html" with item=t.item saved=t.saved %}{% endfor %}</div>
-        {% else %}<p class="sm muted" style="margin:0">No listings yet.</p>{% endif %}
-        {% endif %}
-      </div>
-    </div>
-    {% if since %}<div class="xs muted row">{% icon "check" %}Connected since {{ since|month_day }}. You can see their bio and clubs.</div>{% endif %}
-  {% else %}
-    {% include "accounts/_lock_card.html" %}
-  {% endif %}
+    {% if since %}<div class="xs muted row">{% icon "check" %}Connected since {{ since|month_day }}.</div>{% endif %}
+  {% else %}{% include "accounts/_lock_card.html" %}{% endif %}
 </div>
 <div class="rail">
   <div class="card pad stack">

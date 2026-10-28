@@ -8,9 +8,6 @@ from django.urls import include, path
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("", include("accounts.urls")),
-    path("", include("events.urls")),
-    path("", include("clubs.urls")),
-    path("", include("market.urls")),
     path("", include("messaging.urls")),
     path("", include("core.urls")),
     path("", include("feed.urls")),  # Home "/" last

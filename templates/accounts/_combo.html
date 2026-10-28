@@ -1,0 +1,19 @@
+{% comment %}
+Searchable single-choice field (type to filter, arrow keys + Enter, click). The page script (_scripts.html)
+turns every [data-combo] on. Shows at most data-limit (5) best matches, and only once the student types. Params: name, label, options, value, p (unique id prefix), placeholder, error,
+err_for (adds the "differs from major" message slot), cls.
+{% endcomment %}
+<div class="f combo{% if cls %} {{ cls }}{% endif %}" data-combo data-limit="5">
+  <label for="{{ p }}-{{ name }}-in" id="{{ p }}-{{ name }}-l">{{ label }}</label>
+  <div class="combo-box">
+    <input type="text" id="{{ p }}-{{ name }}-in" class="combo-in" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="{{ p }}-{{ name }}-list" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="{{ placeholder }}" value="{{ value }}"{% if required %} required{% endif %}{% if error %} aria-invalid="true"{% endif %} data-combo-input>
+    <input type="hidden" name="{{ name }}" value="{{ value }}" data-combo-value>
+    <ul class="combo-list" id="{{ p }}-{{ name }}-list" role="listbox" aria-labelledby="{{ p }}-{{ name }}-l" hidden>
+      {% for o in options %}<li role="option" id="{{ p }}-{{ name }}-o{{ forloop.counter }}" data-value="{{ o }}"{% if o == value %} aria-selected="true"{% endif %}>{{ o }}</li>{% endfor %}
+      <li class="none" role="presentation" data-combo-none hidden>No match. Try another word.</li>
+      <li class="none" role="presentation" data-combo-more hidden></li>
+    </ul>
+  </div>
+  {% if error and not err_for %}<span class="err">{{ error }}</span>{% endif %}
+  {% if err_for %}<span class="err" data-err-for="{{ name }}"{% if not error %} hidden{% endif %}>Pick a different subject than your major.</span>{% endif %}
+</div>

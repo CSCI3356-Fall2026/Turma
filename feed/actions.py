@@ -1,4 +1,4 @@
-"""Shared post actions: like and comment (used on Home and club pages)."""
+"""Shared post actions: like and comment."""
 
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404
@@ -9,19 +9,18 @@ from accounts.services import ServiceError
 from core.http import done
 
 from . import services as svc
-from .models import Post
 
 
 @require_POST
 def like(request: HttpRequest, post_id: str) -> HttpResponse:
-    post = get_object_or_404(Post, pk=post_id)
+    post = get_object_or_404(svc.visible_posts(request.user), pk=post_id)
     liked, count = svc.toggle_like(request.user, post)
     return done(request, liked=liked, count=count)
 
 
 @require_POST
 def comment(request: HttpRequest, post_id: str) -> HttpResponse:
-    post = get_object_or_404(Post, pk=post_id)
+    post = get_object_or_404(svc.visible_posts(request.user), pk=post_id)
     try:
         cm = svc.add_comment(request.user, post, request.POST.get("text", ""))
     except ServiceError as e:

@@ -1,9 +1,0 @@
-{# Desktop Market rail navigation (spec §11.7 [D]). active = browse | saved | mine #}
-<div class="side-h">Marketplace</div>
-<div class="stack" style="gap:2px">
-  <a class="side-link{% if active == 'browse' %} on{% endif %}" href="/market"{% if active == 'browse' %} aria-current="page"{% endif %}>{% icon "bag" %}Browse all</a>
-  <a class="side-link{% if active == 'saved' %} on{% endif %}" href="/market/saved"{% if active == 'saved' %} aria-current="page"{% endif %}>{% icon "heart" %}Saved · {{ saved_count }}</a>
-  <a class="side-link" href="/messages?filter=market">{% icon "chat" %}Inbox</a>
-  <a class="side-link{% if active == 'mine' %} on{% endif %}" href="/market/mine"{% if active == 'mine' %} aria-current="page"{% endif %}>{% icon "user" %}Your listings</a>
-</div>
-<a class="btn block" href="/market/new">{% icon "plus" %}Create listing</a>

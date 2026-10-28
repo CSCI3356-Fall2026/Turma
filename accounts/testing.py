@@ -12,13 +12,17 @@ from django.test import Client, override_settings
 FAKE_GOOGLE = {"GOOGLE_CLIENT_ID": "test-client.apps.googleusercontent.com", "GOOGLE_CLIENT_SECRET": "test-secret"}
 
 
-def claims_for(email: str, *, verified: bool = True, hd: str | None = None, name: str = "Test Student") -> dict:
+def claims_for(email: str, *, verified: bool = True, hd: str | None = None, name: str = "Test Student",
+               given_name: str | None = None, family_name: str | None = None) -> dict:
     domain = email.split("@")[-1]
+    given, _, family = name.partition(" ")
     return {
         "email": email,
         "email_verified": verified,
         "hd": hd if hd is not None else (domain if domain == "bc.edu" else ""),
         "name": name,
+        "given_name": given if given_name is None else given_name,
+        "family_name": family if family_name is None else family_name,
         "picture": "",
     }
 

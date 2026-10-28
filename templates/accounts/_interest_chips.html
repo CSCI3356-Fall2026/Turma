@@ -1,5 +1,9 @@
-{# Interest chips, multi-select (full taxonomy). chips = [{name, icon, on}] #}
-<div class="chips wrap" data-chips="multi" data-name="interests" role="group" aria-label="Interests"{% if style %} style="{{ style }}"{% endif %}>
-  {% for c in chips %}<button type="button" class="chip{% if c.on %} on{% endif %}" data-value="{{ c.name }}">{% if c.icon %}{% icon c.icon %}{% endif %}{{ c.name }}</button>{% endfor %}
-  {% for c in chips %}{% if c.on %}<input type="hidden" name="interests" value="{{ c.name }}" data-chip-input="interests">{% endif %}{% endfor %}
+{# Interest chips grouped by theme, multi-select. chips = [{theme, chips: [{name, on}]}]; errors.interests shows under. #}
+<div class="chips" data-chips="multi" data-name="interests" role="group" aria-label="Interests" style="display:block;overflow:visible;{{ style }}">
+  {% for g in chips %}<div class="stack" style="gap:8px;margin-bottom:14px">
+    <div class="h3" style="font-size:13px">{{ g.theme }}</div>
+    <div class="chips wrap" style="gap:8px">{% for c in g.chips %}<button type="button" class="chip{% if c.on %} on{% endif %}" data-value="{{ c.name }}">{{ c.name }}</button>{% endfor %}</div>
+  </div>{% endfor %}
+  {% for g in chips %}{% for c in g.chips %}{% if c.on %}<input type="hidden" name="interests" value="{{ c.name }}" data-chip-input="interests">{% endif %}{% endfor %}{% endfor %}
 </div>
+{% if error %}<span class="xs" role="alert" style="color:var(--danger);font-weight:600">{{ error }}</span>{% elif errors.interests %}<span class="xs" role="alert" style="color:var(--danger);font-weight:600">{{ errors.interests }}</span>{% endif %}

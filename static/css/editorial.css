@@ -9,12 +9,14 @@
 }
 
 /* ---------- typography ---------- */
-.h1, .h2, .mhdr .ttl, .side-h, .club-cover .h1, .flyer .bot .t, .modal .h2, .sheet .h2 {
+.h1, .h2, .mhdr .ttl, .side-h, .modal .h2, .sheet .h2 {
   font-family: var(--serif);
   font-weight: 600;
   letter-spacing: -0.015em;
 }
 .h1 { line-height: 1.12; }
+/* A student's name on a profile uses the body typeface, like the text around it (not the editorial serif). */
+.h1.name-plain, .h2.name-plain { font-family: inherit; font-weight: 800; letter-spacing: -0.02em; }
 .h3 { letter-spacing: .12em; }
 .btn, .chip, .seg button, .tabs button { letter-spacing: .01em; }
 .btn { font-weight: 600; }
@@ -26,16 +28,14 @@
 /* ---------- square corners everywhere except people ---------- */
 .btn, .chip, .seg, .seg button, .badge, .iconbtn, .glass, .price, .date,
 input, select, textarea, .switch, .switch:after, .progress i, .state, .safe, .note,
-.toast, .sheet, .sheet:before, .modal, .ndrop, .skel, .flyer, .evrow, .evrow .art,
-.cal span, .cal span a, .composer .fake, .mapbox, .tile .art, .tile .save, .side-link,
-.side-link .ic, .range, .chk:before, .bubble, .club-page .card, .club-post, .cp-media,
+.toast, .sheet, .sheet:before, .modal, .ndrop, .skel,
+.composer .fake, .side-link,
+.side-link .ic, .chk:before, .bubble, .post-card, .cp-media,
 .lock-card .lk, .tabbar .plus span, .dock-pill, .dock-panel, .dnav .search,
-.club-hero .av, .av.sq, .stars button, .tk-date, .event-strip .card {
+.av.sq {
   border-radius: 0;
 }
 /* Vendor-specific selectors go in separate rules: one unknown selector voids a whole list. */
-.range-dual input[type=range]::-webkit-slider-thumb { border-radius: 0; }
-.range-dual input[type=range]::-moz-range-thumb { border-radius: 0; }
 .bubble.them, .bubble.me { border-radius: 0; }
 
 /* ---------- banners and callouts get the landing page's left rule ---------- */
@@ -78,11 +78,11 @@ input:focus, select:focus, textarea:focus { border-color: var(--text); }
 
 /* ---------- smoother controls: a small radius and soft transitions (cards and photos stay square) ---------- */
 .btn, .chip, .seg, .seg button, .iconbtn, input, select, textarea, .composer .fake, .dnav .search,
-.dock-pill, .tabbar .plus span, .tile .save, .side-link, .stars button, .glass, .price, .date { border-radius: 6px; }
+.dock-pill, .tabbar .plus span, .side-link, .glass, .price, .date { border-radius: 6px; }
 .badge { border-radius: 4px; }
 .switch { border-radius: 999px; }
 .switch:after { border-radius: 50%; }
-.btn, .chip, .iconbtn, .side-link, .seg button, .tile .save, .dock-pill {
+.btn, .chip, .iconbtn, .side-link, .seg button, .dock-pill {
   transition: background-color .18s ease, border-color .18s ease, color .18s ease, box-shadow .18s ease, transform .08s ease;
 }
 .btn:active, .chip:active, .iconbtn:active { transform: translateY(1px); }
@@ -93,9 +93,4 @@ input:focus, select:focus, textarea:focus { border-color: var(--text); }
 .iconbtn:hover { background: var(--hover); }
 .iconbtn.plain:hover { background: var(--chip); }
 .side-link:hover:not(.on) { background: var(--hover); }
-@media (prefers-reduced-motion: reduce) { .btn, .chip, .iconbtn, .side-link, .seg button, .tile .save, .dock-pill { transition: none; } }
-
-/* ---------- real photos on club covers ---------- */
-.club-cover > img.cover-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
-.club-cover.has-photo .wm, .club-cover.has-photo.pattern:before { display: none; }
-.club-cover.has-photo:after { background: linear-gradient(rgba(10,4,6,.15) 0%, rgba(10,4,6,.2) 35%, rgba(10,4,6,.72)); }
+@media (prefers-reduced-motion: reduce) { .btn, .chip, .iconbtn, .side-link, .seg button, .dock-pill { transition: none; } }

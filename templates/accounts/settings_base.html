@@ -11,6 +11,7 @@
 {% block m_extra %}{% endblock %}
 {% include "components/confirm.html" with id="m-signout" kind="sheet" title="Sign out of Turma?" text="You can sign back in anytime with your BC Google account." keep="Cancel" go="Sign out" danger=True %}
 {% include "components/confirm.html" with id="m-discard" kind="sheet" title="Discard changes?" text="Your changes haven’t been saved." keep="Keep editing" go="Discard" danger=True %}
+{% include "accounts/_delete_account_modal.html" with p="m" %}
 {% endblock %}
 {% block d_body_class %}two{% endblock %}
 {% block desktop %}
@@ -20,5 +21,6 @@
 {% block d_overlays %}
 {% include "components/confirm.html" with id="d-signout" kind="modal" title="Sign out of Turma?" text="You can sign back in anytime with your BC Google account." keep="Cancel" go="Sign out" danger=True %}
 {% include "components/confirm.html" with id="d-discard" kind="modal" title="Discard changes?" text="Your changes haven’t been saved." keep="Keep editing" go="Discard" danger=True %}
+{% include "accounts/_delete_account_modal.html" with p="d" %}
 {% endblock %}
 {% block scripts %}{% include "accounts/_scripts.html" %}{% endblock %}

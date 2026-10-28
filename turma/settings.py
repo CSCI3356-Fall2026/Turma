@@ -31,10 +31,10 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "core",
     "accounts",
-    "clubs",
-    "events",
+    "clubs",  # Historical migrations only; no active models or routes.
+    "events",  # Historical migrations only.
     "feed",
-    "market",
+    "market",  # Historical migrations only.
     "messaging",
 ]
 

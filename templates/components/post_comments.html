@@ -1,4 +1,4 @@
-{# Comments list + add-comment form for a post (inside club_post.html). #}
+{# Comments list + add-comment form for a post (inside post.html). #}
 <div class="stack post-cmts-{{ post.pk }}" style="gap:8px">
   {% for cm in post.comments.all %}{% include "components/post_comment.html" %}{% empty %}<p class="sm muted post-nocmts-{{ post.pk }}" style="margin:0">No comments yet.</p>{% endfor %}
 </div>

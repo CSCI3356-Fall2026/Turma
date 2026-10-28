@@ -1,12 +1,14 @@
-{# Desktop sidebar (spec §5.2): logo, six links, Create button + Create menu dropdown. #}
+{# Desktop sidebar (spec §5.2): logo, retained links, Create button + Create menu dropdown. #}
 <aside class="snav" aria-label="Main">
   <a class="logo" href="/" aria-label="Turma home"><i>t</i><span>turma</span></a>
   {% with s=shell.side %}
   <a class="side-link{% if s == 'home' %} on{% endif %}" href="/"{% if s == 'home' %} aria-current="page"{% endif %}>{% icon "home" %}<span>Home</span></a>
-  <a class="side-link{% if s == 'calendar' %} on{% endif %}" href="/calendar"{% if s == 'calendar' %} aria-current="page"{% endif %}>{% icon "cal" %}<span>Calendar</span></a>
-  <a class="side-link{% if s == 'events' %} on{% endif %}" href="/events"{% if s == 'events' %} aria-current="page"{% endif %}>{% icon "ticket" %}<span>Events</span></a>
-  <a class="side-link{% if s == 'market' %} on{% endif %}" href="/market"{% if s == 'market' %} aria-current="page"{% endif %}>{% icon "bag" %}<span>Market</span></a>
-  <a class="side-link{% if s == 'clubs' %} on{% endif %}" href="/clubs"{% if s == 'clubs' %} aria-current="page"{% endif %}>{% icon "users" %}<span>Clubs</span></a>
+  <button type="button" class="side-link nav-placeholder" disabled aria-disabled="true" title="Not available yet">{% icon "cal" %}<span>Calendar</span></button>
+  <button type="button" class="side-link nav-placeholder" disabled aria-disabled="true" title="Not available yet">{% icon "ticket" %}<span>Events</span></button>
+  <button type="button" class="side-link nav-placeholder" disabled aria-disabled="true" title="Not available yet">{% icon "bag" %}<span>Market</span></button>
+  <button type="button" class="side-link nav-placeholder" disabled aria-disabled="true" title="Not available yet">{% icon "users" %}<span>Clubs</span></button>
+  <a class="side-link{% if s == 'messages' %} on{% endif %}" href="/messages"{% if s == 'messages' %} aria-current="page"{% endif %}>{% icon "chat" %}<span>Messages</span></a>
+  <a class="side-link{% if s == 'connections' %} on{% endif %}" href="/connections"{% if s == 'connections' %} aria-current="page"{% endif %}>{% icon "users" %}<span>Connections</span></a>
   <a class="side-link{% if s == 'profile' %} on{% endif %}" href="/profile"{% if s == 'profile' %} aria-current="page"{% endif %}>{% icon "user" %}<span>Profile</span></a>
   {% endwith %}
   <button type="button" class="btn" data-open="d-create" aria-haspopup="menu" aria-expanded="false" style="margin-top:12px">{% icon "plus" %}<span>Create</span></button>
@@ -15,8 +17,5 @@
   <div class="h3" style="padding:12px 14px 2px">Create</div>
   <div class="stack" style="padding:6px 8px 10px">
     <a class="side-link" href="/?compose=1">{% icon "chat" %}<span>Post</span></a>
-    <a class="side-link" href="/events/new">{% icon "ticket" %}<span>Event</span></a>
-    <a class="side-link" href="/market/new">{% icon "bag" %}<span>Listing</span></a>
-    <a class="side-link" href="/clubs?create=1">{% icon "users" %}<span>Club or group</span></a>
   </div>
 </div>

@@ -46,7 +46,20 @@ class GoogleSignInTests(TestCase):
         self.assertRedirects(r, "/onboarding/year-major", fetch_redirect_response=False)
         user = User.objects.get(email="riley.nguyen@bc.edu")
         self.assertEqual(user.name, "Riley N.")
+        self.assertEqual((user.first_name, user.last_name), ("Riley", "Nguyen"))  # captured from Google
         self.assertTrue(user.needs_onboarding)
+
+    def test_google_given_and_family_names_win_over_the_full_name(self) -> None:
+        google_sign_in(self.client, "mary.ann@bc.edu", name="Mary Ann Smith-Jones",
+                       given_name="Mary Ann", family_name="Smith-Jones")
+        user = User.objects.get(email="mary.ann@bc.edu")
+        self.assertEqual((user.first_name, user.last_name), ("Mary Ann", "Smith-Jones"))
+        self.assertEqual((user.name, user.initials), ("Mary Ann S.", "MS"))
+
+    def test_name_follows_the_google_account_at_every_sign_in(self) -> None:
+        google_sign_in(self.client, "jdoe27@bc.edu", name="Jordan Doe")
+        user = User.objects.get(email="jdoe27@bc.edu")
+        self.assertEqual((user.first_name, user.last_name, user.name, user.initials), ("Jordan", "Doe", "Jordan D.", "JD"))
 
     def test_returning_student_goes_home_or_where_they_were_going(self) -> None:
         r = google_sign_in(self.client, "jdoe27@bc.edu")

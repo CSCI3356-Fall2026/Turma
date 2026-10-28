@@ -2,9 +2,6 @@
 {% for n in shell.notifications %}
   <a class="item{% if mobile %} card pad{% endif %}" href="/notifications/{{ n.pk }}/open">
     {% if n.kind == "connection_request" or n.kind == "connection_accepted" %}{% avatar icon="users" color="c2" %}
-    {% elif n.kind == "rsvp_to_your_event" %}{% avatar icon="ticket" color="c3" %}
-    {% elif n.kind == "event_reminder" %}{% avatar icon="ticket" color="c4" %}
-    {% elif n.club %}{% avatar n.club %}
     {% elif n.actor %}{% avatar n.actor %}
     {% else %}{% avatar icon="bell" color="c5" %}{% endif %}
     <div class="grow"><b class="sm">{{ n.text }}</b><span class="xs muted">{{ n.meta }} · {{ n.created_at|rel_notif }}</span></div>

@@ -18,11 +18,6 @@ Open them with data-report="type:id", data-block="user_id" data-block-name="Name
     <div class="row"><button type="button" class="btn ghost sp" data-close>Cancel</button><button class="btn danger sp">Block</button></div>
   </form>
 </div>
-<div class="sheet" id="m-leave" hidden aria-labelledby="m-leave-t">
-  <div class="h2" id="m-leave-t">Leave <span data-confirm-name>this club</span>?</div>
-  <p class="sm muted" style="margin:0">You’ll stop seeing its posts and group chat. You can follow again anytime.</p>
-  <div class="row"><button type="button" class="btn ghost sp" data-close>Cancel</button><button type="button" class="btn danger sp" data-confirm-go>Leave</button></div>
-</div>
 <div class="sheet" id="m-safety" hidden aria-labelledby="m-safety-t">
   <div class="between row"><div class="h2" id="m-safety-t">Safety tips</div><button type="button" class="link" data-close>Close</button></div>
   {% include "components/safety_list.html" %}
@@ -42,13 +37,6 @@ Open them with data-report="type:id", data-block="user_id" data-block-name="Name
     <p class="sm muted" style="margin:0">They won’t be able to see your profile or message you. You can unblock in Settings.</p>
     <div class="row"><button type="button" class="btn ghost sp" data-close>Cancel</button><button class="btn danger sp">Block</button></div>
   </form>
-</div>
-<div class="modal-scrim" id="d-leave" hidden>
-  <div class="modal" aria-labelledby="d-leave-t">
-    <div class="h2" id="d-leave-t">Leave <span data-confirm-name>this club</span>?</div>
-    <p class="sm muted" style="margin:0">You’ll stop seeing its posts and group chat. You can follow again anytime.</p>
-    <div class="row"><button type="button" class="btn ghost sp" data-close>Cancel</button><button type="button" class="btn danger sp" data-confirm-go>Leave</button></div>
-  </div>
 </div>
 <div class="modal-scrim" id="d-safety" hidden>
   <div class="modal" aria-labelledby="d-safety-t">

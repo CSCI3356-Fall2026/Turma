@@ -1,8 +1,0 @@
-{% comment %}Officer dashboard "Announce to members" card (1 per calendar week). p = "m" / "d". Re-rendered after sending.{% endcomment %}
-<form method="post" action="/clubs/{{ club.pk }}/announce" class="card pad stack" id="{{ p }}-announce" data-ajax data-announce>
-  {% csrf_token %}<input type="hidden" name="_err" value="Couldn’t send. Try again.">
-  <div class="h2">Announce to members</div>
-  <input name="text" placeholder="Write an update…" aria-label="Announcement" maxlength="500"{% if not available %} disabled{% endif %}>
-  <button class="btn block sm"{% if not available %} disabled{% endif %}>Send announcement</button>
-  <div class="xs muted row">{% icon "shield" %}{% if available %}1 announcement per week keeps the feed quiet{% else %}Next announcement available Monday{% endif %}</div>
-</form>

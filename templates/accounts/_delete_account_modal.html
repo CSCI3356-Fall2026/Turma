@@ -1,0 +1,44 @@
+{% comment %}
+Delete account confirmation pop-up (mobile sheet / desktop modal).
+Requires the user to type "DELETE MY ACCOUNT" exactly to enable deletion.
+Explains that profile, connections, messages, posts, and group chats created by the user will be permanently deleted.
+{% endcomment %}
+{% if p == "m" %}
+<div class="sheet" id="m-delete-account" hidden aria-labelledby="m-delete-account-t">
+  <div class="h2" id="m-delete-account-t" style="color:var(--danger)">Delete account?</div>
+  <p class="sm muted" style="margin:0;line-height:1.45">
+    This action is permanent and cannot be undone. All of your profile data, connections, messages, posts, and <b>any group chats you created will be permanently deleted</b> from the database.
+  </p>
+  <form method="post" action="/settings/delete-account" data-ajax data-delete-account-form class="stack" style="gap:12px;margin-top:12px">
+    {% csrf_token %}
+    <label class="stack" style="gap:6px">
+      <span class="xs muted">To confirm, type <b>DELETE MY ACCOUNT</b> below:</span>
+      <input type="text" name="confirmation" placeholder="DELETE MY ACCOUNT" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" required data-delete-confirm-input style="width:100%;box-sizing:border-box">
+    </label>
+    <div class="row">
+      <button type="button" class="btn ghost sp" data-close>Cancel</button>
+      <button type="submit" class="btn danger sp" disabled data-delete-submit-btn style="background:var(--danger);color:#fff">Delete permanently</button>
+    </div>
+  </form>
+</div>
+{% else %}
+<div class="modal-scrim" id="d-delete-account" hidden>
+  <div class="modal" aria-labelledby="d-delete-account-t" style="max-width:440px">
+    <div class="h2" id="d-delete-account-t" style="color:var(--danger)">Delete account?</div>
+    <p class="sm muted" style="margin:0;line-height:1.45">
+      This action is permanent and cannot be undone. All of your profile data, connections, messages, posts, and <b>any group chats you created will be permanently deleted</b> from the database.
+    </p>
+    <form method="post" action="/settings/delete-account" data-ajax data-delete-account-form class="stack" style="gap:12px;margin-top:12px">
+      {% csrf_token %}
+      <label class="stack" style="gap:6px">
+        <span class="xs muted">To confirm, type <b>DELETE MY ACCOUNT</b> below:</span>
+        <input type="text" name="confirmation" placeholder="DELETE MY ACCOUNT" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" required data-delete-confirm-input style="width:100%;box-sizing:border-box">
+      </label>
+      <div class="row">
+        <button type="button" class="btn ghost sp" data-close>Cancel</button>
+        <button type="submit" class="btn danger sp" disabled data-delete-submit-btn style="background:var(--danger);color:#fff">Delete permanently</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}

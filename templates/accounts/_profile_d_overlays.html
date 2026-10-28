@@ -1,5 +1,4 @@
-{# [D] Your profile overlays: edit modal, photo modal, remove-connection confirm, mark-sold flows. #}
+{# [D] Your profile overlays: edit modal, photo modal, remove-connection confirm. #}
 {% include "accounts/_edit_modal.html" %}
 {% include "accounts/_photo_overlay.html" with p="d" %}
 {% include "accounts/_remove_confirm.html" with p="d" %}
-{% if has_mark_sold %}{% for l in listings %}{% if not l.is_sold %}{% include "components/mark_sold.html" with item=l p="d" %}{% endif %}{% endfor %}{% endif %}
