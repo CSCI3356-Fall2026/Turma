@@ -1,0 +1,2 @@
+{# "Mark all as read" in the notifications panels; only shown while something is unread. #}
+{% if shell.unread_notifications %}<form method="post" action="/notifications/read-all" data-ajax>{% csrf_token %}<button class="link sm">Mark all as read</button></form>{% endif %}

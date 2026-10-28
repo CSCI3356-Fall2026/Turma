@@ -40,6 +40,21 @@ Read state, mute preferences, throttled message notifications, and message histo
 remain. Legacy system-message metadata stays in the schema solely to preserve old
 messages; those messages render as plain text, without sold/rating controls.
 
+## Notifications
+
+`accounts.services` owns delivery. `NOTIFICATION_TYPES` lists each type with its `User` channel
+field (`notify_connection_requests`, `notify_messages`: `in_app` / `email` / `both`) and whether
+email goes out immediately. `notify()` creates the in-app row and/or sends the email, skipping
+self-actions and blocked users; `send_notification_email()` only sends to `@bc.edu` addresses
+and logs each email in `EmailLog`. Message emails are sent by `messaging.services.send_unread_message_emails()`
+(`manage.py send_message_emails`): messages unread after 10 minutes, grouped by sender, with
+`ThreadState.last_emailed_at` ensuring nothing is emailed twice. Muted chats are skipped.
+All reads go through `request.user.notifications`, so a student can only see, open or mark
+their own. The shell's `unread_notifications` drives the bell count. To add RSVP notifications
+when events return: add a channel field and migration, an entry in `NOTIFICATION_TYPES` and the
+kind in `TYPE_FOR_KIND`, then call `notify()` for each organizer/club admin (skipping the RSVPer
+when they own the event, which `notify()` already does for self-actions).
+
 ## Templates and shared UI
 
 `base.html` provides mobile/desktop shells; CSS switches at 768px. Both layouts

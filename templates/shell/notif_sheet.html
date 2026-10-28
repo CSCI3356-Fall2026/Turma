@@ -1,6 +1,6 @@
 {# Mobile notifications sheet, opened by the bell in the Home header (spec §5.4). #}
 <div class="sheet notif-panel" id="m-notifs" hidden aria-labelledby="m-notifs-t">
-  <div class="between row"><b class="h2" id="m-notifs-t">Notifications</b><button type="button" class="link sm" data-close>Close</button></div>
+  <div class="between row"><b class="h2" id="m-notifs-t">Notifications</b><span class="row" style="gap:12px">{% include "shell/notif_read_all.html" %}<button type="button" class="link sm" data-close>Close</button></span></div>
   <div class="stack">{% include "shell/notif_rows.html" with mobile=True %}</div>
   <a class="link sm" href="/settings" style="display:block;text-align:center;padding:10px">Notification settings</a>
 </div>

@@ -1,11 +1,11 @@
-{# Notification rows (spec §5.4). `mobile` = separate cards without unread dots. Each row links to its target. #}
+{# Notification rows (spec §5.4, §8), newest first. Opening one marks it read and goes to its page. #}
 {% for n in shell.notifications %}
   <a class="item{% if mobile %} card pad{% endif %}" href="/notifications/{{ n.pk }}/open">
     {% if n.kind == "connection_request" or n.kind == "connection_accepted" %}{% avatar icon="users" color="c2" %}
     {% elif n.actor %}{% avatar n.actor %}
     {% else %}{% avatar icon="bell" color="c5" %}{% endif %}
     <div class="grow"><b class="sm">{{ n.text }}</b><span class="xs muted">{{ n.meta }} · {{ n.created_at|rel_notif }}</span></div>
-    {% if not mobile and not n.read %}<span class="unread" aria-label="Unread"></span>{% endif %}
+    {% if not n.read %}<span class="unread" aria-label="Unread"></span>{% endif %}
   </a>
 {% empty %}
   <div class="xs muted" style="text-align:center;padding:20px">You’re all caught up.</div>

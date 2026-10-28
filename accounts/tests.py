@@ -287,34 +287,34 @@ class OtherProfileTests(SeededTestCase):
 class SettingsTests(SeededTestCase):
     def test_settings_both_layouts(self):
         html = self.text(self.client.get("/settings"))
-        for s in ["Notify me about", "When someone wants to connect, or accepts", "Sent to jdoe27@bc.edu",
+        for s in ["Notify me about", "New requests to you, and when yours is accepted", "Emails go to jdoe27@bc.edu",
                   "Accepted connections only", "Report, block and safety",
                   "Save changes", "Sign out", "Sign out of Turma?", "Discard changes?", 'data-discard="m-discard"',
                   "Delete account", "DELETE MY ACCOUNT", "any group chats you created will be permanently deleted",
-                  "Notification preferences", "Off", "Instant", "Deliver via",
-                  "In-app · always on", "Safety and verification only", "Couldn’t save. ", "Connections only"]:
+                  "Notification preferences", "In-app", "Email", "Both", "Changes apply to your next notification",
+                  "Safety and verification only", "Couldn’t save. ", "Connections only"]:
             self.assertIn(s, html)
         self.assertNotIn("BC students only", html)
         self.assertNotIn("Errors show", html)
 
     def test_save_preferences(self):
-        r = self.client.post("/settings", {"pref_messages": "0", "pref_email": "0", "privacy_major_minor": "connections"}, **AJAX)
+        r = self.client.post("/settings", {"notify_messages": "both", "privacy_major_minor": "connections"}, **AJAX)
         self.assertEqual(r.json(), {**r.json(), "ok": True, "toast": "Preferences saved"})
         self.jordan.refresh_from_db()
-        self.assertFalse(self.jordan.pref_messages)
-        self.assertFalse(self.jordan.pref_email)
-        self.assertTrue(self.jordan.pref_connection_requests)  # untouched preference
+        self.assertEqual(self.jordan.notify_messages, "both")
+        self.assertEqual(self.jordan.notify_connection_requests, "both")  # untouched preference
         self.assertEqual(self.jordan.privacy_major_minor, "connections")
         html = self.text(self.client.get("/settings"))
-        self.assertIn('<input type="hidden" id="d-pref_messages" name="pref_messages" value="0">', html)
+        self.assertIn('<input type="hidden" id="d-notify_messages" name="notify_messages" value="both">', html)
+        self.assertIn('<input type="hidden" id="m-notify_messages" name="notify_messages" value="both">', html)
 
     def test_save_fails_in_fail_mode(self):
         self.client.get("/settings?fail=1")
-        r = self.client.post("/settings", {"pref_messages": "0", "_err": "Couldn’t save. Try again."}, **AJAX)
+        r = self.client.post("/settings", {"notify_messages": "both", "_err": "Couldn’t save. Try again."}, **AJAX)
         self.assertEqual(r.status_code, 503)
         self.assertFalse(r.json()["ok"])
         self.jordan.refresh_from_db()
-        self.assertTrue(self.jordan.pref_messages)
+        self.assertEqual(self.jordan.notify_messages, "in_app")
 
     def test_privacy_page(self):
         html = self.text(self.client.get("/settings/privacy"))

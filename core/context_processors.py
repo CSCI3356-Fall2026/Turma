@@ -34,10 +34,11 @@ class Shell:
         self.show_dock = not request.path.startswith(("/messages", "/connections"))
 
     @cached_property
-    def has_unseen(self) -> bool:
-        from accounts.services import has_unseen_notifications
+    def unread_notifications(self) -> int:
+        """Bell badge: my unread notifications, recounted on every page load."""
+        from accounts.services import unread_notification_count
 
-        return has_unseen_notifications(self.user)
+        return unread_notification_count(self.user)
 
     @cached_property
     def notifications(self):

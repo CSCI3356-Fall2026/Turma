@@ -28,6 +28,26 @@ to connect with. Club selection is no longer a step. Home supports student posts
 links, interest tags and filters, All/Friends/Suggested tabs, likes, and comments.
 Messaging supports direct and group chats between accepted connections.
 
+## Notifications
+
+Students are notified of connection requests (and accepted requests) and new messages. In
+**Settings → Notifications** each type is delivered **In-app**, by **Email**, or **Both**.
+Connection requests default to Both and are emailed immediately; messages default to In-app.
+The bell shows an unread count on every page; opening a notification marks it read and goes to
+the requests page or the conversation. Notifications name people as "First L." only and never
+include message text or anything limited to connections.
+
+Message emails are throttled. Run this every few minutes (e.g. with cron) to email students
+about messages still unread after 10 minutes, grouped by sender:
+
+```bash
+.venv/bin/python manage.py send_message_emails
+```
+
+Use `DEMO_CLOCK=off` when scheduling it, because the demo clock restarts in each process.
+Emails print to the `runserver` console by default. To really send them, set `EMAIL_HOST`,
+`EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and `SITE_URL` (used for links) in `.env`.
+
 Optional demo data:
 
 ```bash

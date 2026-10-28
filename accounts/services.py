@@ -6,6 +6,8 @@ Views call these functions instead of touching models directly, so every rule li
 from dataclasses import dataclass
 from datetime import timedelta
 
+from django.conf import settings
+from django.core.mail import send_mail
 from django.db import transaction
 from django.db.models import Q, QuerySet
 
@@ -274,56 +276,111 @@ def can_see_major(me: User, other: User) -> bool:
 
 # ---------------------------------------------------------------- notifications
 
-PREF_FOR_KIND = {
-    "connection_request": "pref_connection_requests",
-    "connection_accepted": "pref_connection_requests",
-    "message": "pref_messages",
+#
+# Spec §8. Each notification type has a per-student delivery channel (In-app, Email or Both) stored
+# on the User. To add a type (e.g. RSVPs when events return): add a CharField to User, a migration,
+# an entry in NOTIFICATION_TYPES and its kinds in TYPE_FOR_KIND. The settings page picks it up.
+#
+# Privacy: notification text names people only by User.name, which is always "First L.", and never
+# includes connection notes, message text or anything a student limited to connections.
+
+@dataclass(frozen=True)
+class NotificationType:
+    field: str          # User field holding the channel
+    title: str          # settings label
+    desc: str
+    icon: str
+    color: str
+    meta: str           # label shown before the time in the bell list
+    immediate_email: bool  # False = emailed later by a scheduled command (messages)
+
+
+NOTIFICATION_TYPES = {
+    "connection_requests": NotificationType(
+        "notify_connection_requests", "Connection requests", "New requests to you, and when yours is accepted",
+        "users", "c2", "Connections", immediate_email=True,
+    ),
+    "messages": NotificationType(
+        "notify_messages", "Messages", "New direct and group messages. Emails wait 10 minutes and skip what you’ve read",
+        "chat", "c5", "Message", immediate_email=False,
+    ),
 }
-META_FOR_KIND = {
-    "connection_request": "Connections",
-    "connection_accepted": "Connections",
-    "message": "Message",
+TYPE_FOR_KIND = {
+    "connection_request": "connection_requests",
+    "connection_accepted": "connection_requests",
+    "message": "messages",
 }
+CHANNELS = {"in_app": "In-app", "email": "Email", "both": "Both"}
+CHANNEL_FIELDS = [t.field for t in NOTIFICATION_TYPES.values()]
+
+
+def wants_in_app(user: User, type_key: str) -> bool:
+    return getattr(user, NOTIFICATION_TYPES[type_key].field) in ("in_app", "both")
+
+
+def wants_email(user: User, type_key: str) -> bool:
+    return getattr(user, NOTIFICATION_TYPES[type_key].field) in ("email", "both")
+
+
+def send_notification_email(user: User, subject: str, body: str) -> bool:
+    """Email a student at their verified BC address. Returns False if nothing was sent."""
+    if not user.email.lower().endswith("@bc.edu"):
+        return False
+    footer = f"\n\nChange which notifications you get by email: {settings.SITE_URL}/settings"
+    sent = send_mail(subject, body + footer, settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=True)
+    if sent:
+        EmailLog.objects.create(to=user.email, subject=subject)
+    return bool(sent)
 
 
 def notify(
-    user: User, kind: str, text: str, *, href: str, actor: User | None = None,
-    thread=None, meta: str | None = None,
+    user: User, kind: str, text: str, *, href: str, actor: User | None = None, thread=None,
 ) -> Notification | None:
-    """Deliver a notification if the matching pref is on. In-app is always on when it's
-    delivered; email is logged only if the user's email pref is on (spec §8.11)."""
+    """Deliver one notification using the student's channel for its type (spec §8).
+
+    In-app (or Both) creates the bell row. Email (or Both) sends an email straight away for
+    types with immediate_email; messages are emailed later by `send_message_emails`.
+    Nothing is delivered for your own actions or from someone either of you blocked.
+    Returns the in-app notification, or None if there isn't one.
+    """
     if actor is not None and actor.pk == user.pk:
         return None
     if actor is not None and actor.pk in blocked_ids(user):
         return None
-    if not getattr(user, PREF_FOR_KIND[kind]):
-        return None
-    n = Notification.objects.create(
-        user=user, kind=kind, text=text, meta=meta or META_FOR_KIND[kind], href=href,
-        actor=actor, thread=thread,
-    )
-    if user.pref_email:
-        EmailLog.objects.create(to=user.email, subject=text)
+    type_key = TYPE_FOR_KIND[kind]
+    ntype = NOTIFICATION_TYPES[type_key]
+    n = None
+    if wants_in_app(user, type_key):
+        n = Notification.objects.create(
+            user=user, kind=kind, text=text, meta=ntype.meta, href=href, actor=actor, thread=thread,
+        )
+    if ntype.immediate_email and wants_email(user, type_key):
+        send_notification_email(user, f"{text} on Turma", f"{text}.\n\nOpen Turma: {settings.SITE_URL}{href}")
     return n
 
 
-def has_unseen_notifications(me: User) -> bool:
-    return me.notifications.filter(seen=False).exists()
+def _visible_notifications(me: User) -> QuerySet[Notification]:
+    """Only my own notifications, minus anything from people either of us blocked."""
+    return me.notifications.exclude(actor_id__in=blocked_ids(me))
+
+
+def unread_notification_count(me: User) -> int:
+    return _visible_notifications(me).filter(read=False).count()
 
 
 def recent_notifications(me: User, limit: int = 20) -> list[Notification]:
-    hidden = blocked_ids(me)
-    rows = me.notifications.select_related("actor")[: limit + 10]
-    return [n for n in rows if n.actor_id is None or n.actor_id not in hidden][:limit]
+    """Newest first."""
+    return list(_visible_notifications(me).select_related("actor").order_by("-created_at", "-pk")[:limit])
 
 
-def mark_all_seen(me: User) -> None:
-    me.notifications.filter(seen=False).update(seen=True)
+def mark_all_read(me: User) -> None:
+    me.notifications.filter(read=False).update(read=True, seen=True)
 
 
 def mark_read(me: User, notification_id: int) -> Notification | None:
+    """Open one of MY notifications. Someone else's ID finds nothing, so it can't be read or marked."""
     n = me.notifications.filter(pk=notification_id).first()
-    if n:
+    if n and not n.read:
         n.read = True
         n.seen = True
         n.save(update_fields=["read", "seen"])
@@ -405,9 +462,6 @@ def sign_in_with_google_profile(
 
 PRIVACY_SHORT = {"everyone": "Everyone", "connections": "Connections"}
 PRIVACY_LONG = {"everyone": "Everyone", "connections": "Connections only"}
-PREF_FIELDS = [
-    "pref_connection_requests", "pref_messages", "pref_email",
-]
 
 
 def onboarding_people(me: User, by: str = "year", limit: int = 3) -> list[tuple[PersonSuggestion, str]]:
@@ -451,11 +505,12 @@ def major_line(user: User, *, year: bool = True) -> str:
 
 
 def save_preferences(me: User, data) -> None:
-    """Notification prefs ('1'/'0') and privacy levels. Only keys present in `data` change."""
+    """Notification channels (in_app / email / both) and privacy levels. Only valid keys present in
+    `data` change, and they apply from the next notification on."""
     fields = []
-    for key in PREF_FIELDS:
-        if key in data:
-            setattr(me, key, data.get(key) == "1")
+    for key in CHANNEL_FIELDS:
+        if data.get(key) in CHANNELS:
+            setattr(me, key, data.get(key))
             fields.append(key)
     for key in ("privacy_bio_interests", "privacy_major_minor"):
         if data.get(key) in PRIVACY_LONG:

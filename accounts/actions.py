@@ -113,14 +113,16 @@ def report(request: HttpRequest) -> HttpResponse:
 # ---------------------------------------------------------------- notifications
 
 @require_POST
-def notifications_seen(request: HttpRequest) -> HttpResponse:
-    svc.mark_all_seen(request.user)
-    return done(request)
+def notifications_read_all(request: HttpRequest) -> HttpResponse:
+    svc.mark_all_read(request.user)
+    return done(request, toast="All notifications marked as read", reload=True)
 
 
 def notification_open(request: HttpRequest, notification_id: int) -> HttpResponse:
+    """Mark one of my notifications read and go to its page. Another student's ID just goes Home."""
     n = svc.mark_read(request.user, notification_id)
-    return HttpResponseRedirect(n.href if n else "/")
+    href = n.href if n and n.href.startswith("/") and not n.href.startswith("//") else "/"
+    return HttpResponseRedirect(href)
 
 
 # ---------------------------------------------------------------- sign-in (Google)

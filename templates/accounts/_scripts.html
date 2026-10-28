@@ -166,7 +166,7 @@
     setTimeout(function () { if (window.Turma) window.Turma.close(); }, 120);
   });
 
-  // Off / Instant segmented controls bound to a hidden input (desktop Settings).
+  // In-app / Email / Both segmented controls bound to a hidden input (Settings).
   document.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest(".seg[data-pref] button");
     if (!b) return;
