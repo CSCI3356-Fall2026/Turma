@@ -85,14 +85,14 @@ new reconnect partial, `messaging/tests.py`.
 **Interfaces:** Preserve `dm_with(me, other) -> Thread`, `start_chat(...) -> Thread`
 and `can_send(me, thread) -> tuple[bool, str]`; reconnect must reuse existing DM IDs.
 
-- [ ] Test never-connected/pending thread views hide history, removal retains read-only
+- [x] Test never-connected/pending thread views hide history, removal retains read-only
   history for both users, reconnect exposes the correct action, and acceptance reuses
   the same thread. Test blocked/missing/unconnected DM creation errors are equivalent.
-- [ ] Run focused tests and inspect expected failures.
-- [ ] Protect DM creation against blocks/ineligible targets, gate never-connected
+- [x] Run focused tests and inspect expected failures.
+- [x] Protect DM creation against blocks/ineligible targets, gate never-connected
   thread content, and add relationship-aware reconnect actions without enabling sends.
-- [ ] Run all messaging and lifecycle integration tests.
-- [ ] Commit: `fix(connections): enforce messaging gates and support reconnecting`.
+- [x] Run all messaging and lifecycle integration tests.
+- [x] Commit: `fix(connections): enforce messaging gates and support reconnecting`.
 
 ## Task 5: Final proof and handoff
 

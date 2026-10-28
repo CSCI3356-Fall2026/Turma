@@ -13,6 +13,9 @@ class Thread(models.Model):
     kind = models.CharField(max_length=6, choices=KIND_CHOICES)
     participants = models.ManyToManyField(settings.AUTH_USER_MODEL, blank=True, related_name="threads")
     name = models.CharField(max_length=80, blank=True, default="")
+    # Retain legitimate DM history after removing a connection, but never expose
+    # a thread that has not been opened between accepted connections.
+    connection_established = models.BooleanField(default=False)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True, related_name="+")
     created_at = models.DateTimeField(default=now)
 
