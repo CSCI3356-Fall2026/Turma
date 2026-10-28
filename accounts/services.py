@@ -33,8 +33,13 @@ def blocked_ids(me: User) -> set[str]:
     return mine | theirs
 
 
+def student_users() -> QuerySet[User]:
+    """Active BC students; Google sign-in owns address verification."""
+    return User.objects.filter(is_active=True, is_staff=False, email__iendswith="@bc.edu")
+
+
 def visible_users(me: User) -> QuerySet[User]:
-    return User.objects.exclude(pk__in=blocked_ids(me)).filter(is_staff=False)
+    return student_users().exclude(pk__in=blocked_ids(me))
 
 
 def block(me: User, other: User) -> None:
@@ -91,7 +96,7 @@ def are_connected(a: User, b: User) -> bool:
 
 def friends(me: User) -> QuerySet[User]:
     """Accepted connections, minus blocks."""
-    return User.objects.filter(pk__in=connected_ids(me) - blocked_ids(me))
+    return student_users().filter(pk__in=connected_ids(me) - blocked_ids(me))
 
 
 def request_connection(me: User, other: User, note: str = "") -> Connection:
@@ -103,6 +108,8 @@ def request_connection(me: User, other: User, note: str = "") -> Connection:
 
 
 def _request_connection(me: User, other: User, note: str) -> Connection:
+    if student_users().filter(pk__in=[me.pk, other.pk]).count() != 2:
+        raise ServiceError("You can’t connect with this person.")
     rel = relation(me, other)
     if rel in ("self", "blocked"):
         raise ServiceError("You can’t connect with this person.")
@@ -139,6 +146,8 @@ def _request_connection(me: User, other: User, note: str) -> Connection:
 
 def accept_connection(me: User, c: Connection) -> None:
     with transaction.atomic():
+        if student_users().filter(pk__in=[me.pk, c.from_user_id]).count() != 2:
+            raise ServiceError("That request isn’t available anymore.")
         accepted_at = now()
         updated = Connection.objects.filter(
             pk=c.pk, to_user=me, status=Connection.PENDING,
@@ -253,7 +262,7 @@ def suggest_people(me: User, by: str = "all", limit: int = 3) -> list[PersonSugg
     pending = Connection.objects.filter(Q(from_user=me) | Q(to_user=me), status=Connection.PENDING)
     exclude |= {c.other(me).pk for c in pending.select_related("from_user", "to_user")}
     out: list[PersonSuggestion] = []
-    for u in User.objects.exclude(pk__in=exclude).filter(onboarding_complete=True, is_staff=False):
+    for u in student_users().exclude(pk__in=exclude).filter(onboarding_complete=True):
         shared_interests = len(set(me.interests) & set(u.interests))
         same_year = bool(me.class_year) and me.class_year == u.class_year
         mutual = mutual_friend_count(me, u)
@@ -280,7 +289,7 @@ def onboarding_reason(me: User, other: User, by: str) -> str:
 def _visible(level: str, me: User, other: User) -> bool:
     if me.pk == other.pk or level in ("everyone", "bc"):
         return True  # every signed-in user is a BC student
-    return are_connected(me, other)
+    return level == "connections" and are_connected(me, other)
 
 
 def can_see_bio(me: User, other: User) -> bool:
@@ -492,7 +501,7 @@ def onboarding_people(me: User, by: str = "year", limit: int = 3) -> list[tuple[
     exclude |= set(received)
     sent = set(Connection.objects.filter(from_user=me, status=Connection.PENDING).values_list("to_user_id", flat=True))
     rows: list[PersonSuggestion] = []
-    for u in User.objects.exclude(pk__in=exclude).filter(onboarding_complete=True, is_staff=False):
+    for u in student_users().exclude(pk__in=exclude).filter(onboarding_complete=True):
         shared_interests = len(set(me.interests) & set(u.interests))
         same_year = bool(me.class_year) and me.class_year == u.class_year
         if by == "year" and not same_year:

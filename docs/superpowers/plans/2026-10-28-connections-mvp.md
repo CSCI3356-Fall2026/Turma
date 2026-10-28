@@ -51,14 +51,14 @@ AJAX form handling. Mutations reload the page; search remains a small plain-JS e
 **Interfaces:** Keep `visible_users(me) -> QuerySet[User]`, `suggest_people(...)` and
 `reason_line(me, other) -> str`; use a shared active-BC-student eligibility predicate.
 
-- [ ] Test search/suggestions exclude inactive, staff, non-BC, blocked and self accounts;
+- [x] Test search/suggestions exclude inactive, staff, non-BC, blocked and self accounts;
   direct connection requests reject ineligible targets; private/unknown visibility
   stays hidden after acceptance and does not leak through suggestion explanations.
-- [ ] Run focused tests and confirm failures identify the missing guards.
-- [ ] Filter discovery consistently, validate request eligibility and fail closed in
+- [x] Run focused tests and confirm failures identify the missing guards.
+- [x] Filter discovery consistently, validate request eligibility and fail closed in
   `_visible`; preserve existing valid public/connection settings and OAuth verification.
-- [ ] Run account, messaging and feed tests.
-- [ ] Commit: `fix(connections): restrict discovery and protect private details`.
+- [x] Run account, messaging and feed tests.
+- [x] Commit: `fix(connections): restrict discovery and protect private details`.
 
 ## Task 3: Complete page actions and responsive discovery
 

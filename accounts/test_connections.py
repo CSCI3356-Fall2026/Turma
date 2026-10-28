@@ -125,3 +125,64 @@ class ConnectionMigrationTests(TransactionTestCase):
         MigrationExecutor(connection).migrate(before)
         self.assertEqual(OldConnection.objects.count(), 1)
 
+
+
+class DiscoveryPrivacyTests(ConnectionBase):
+    def test_search_and_suggestions_exclude_ineligible_students(self):
+        for field, value in (("is_active", False), ("is_staff", True), ("email", "dana@gmail.com")):
+            with self.subTest(field=field):
+                original = getattr(self.dana, field)
+                setattr(self.dana, field, value)
+                self.dana.save()
+                search = self.client.get("/connections?q=dana", **AJAX).json()["html"]
+                self.assertNotIn('/people/dana/connect', search)
+                self.assertNotIn(self.dana.pk, [s.user.pk for s in acc.suggest_people(self.ava)])
+                setattr(self.dana, field, original)
+                self.dana.save()
+
+    def test_connect_rejects_ineligible_targets(self):
+        for field, value in (("is_active", False), ("is_staff", True), ("email", "dana@gmail.com")):
+            with self.subTest(field=field):
+                original = getattr(self.dana, field)
+                setattr(self.dana, field, value)
+                self.dana.save()
+                with self.assertRaises(acc.ServiceError):
+                    acc.request_connection(self.ava, self.dana)
+                self.assertFalse(Connection.objects.exists())
+                setattr(self.dana, field, original)
+                self.dana.save()
+
+    def test_inactive_sender_cannot_be_accepted(self):
+        request = acc.request_connection(self.dana, self.ava)
+        User.objects.filter(pk=self.dana.pk).update(is_active=False)
+        with self.assertRaises(acc.ServiceError):
+            acc.accept_connection(self.ava, request)
+        request.refresh_from_db()
+        self.assertEqual(request.status, "pending")
+
+    def test_private_or_unknown_fields_stay_hidden_after_acceptance(self):
+        acc.accept_connection(self.ava, acc.request_connection(self.dana, self.ava))
+        for level in ("private", "unknown"):
+            with self.subTest(level=level):
+                self.dana.privacy_bio_interests = level
+                self.dana.privacy_major_minor = level
+                self.dana.bio = "Private running route"
+                self.dana.major = "Secret major"
+                self.dana.save()
+                self.assertFalse(acc.can_see_bio(self.ava, self.dana))
+                self.assertFalse(acc.can_see_major(self.ava, self.dana))
+                self.assertNotIn("Secret major", acc.reason_line(self.ava, self.dana))
+                self.assertTrue(acc.can_see_bio(self.dana, self.dana))
+                html = self.client.get("/connections?q=dana", **AJAX).json()["html"]
+                self.assertNotIn("Secret major", html)
+                self.assertNotIn("Private running route", html)
+                self.assertNotIn("dana@bc.edu", html)
+
+    def test_blocked_self_pending_and_connected_are_not_suggested(self):
+        acc.request_connection(self.ava, self.dana)
+        acc.block(self.ava, self.sam)
+        self.assertEqual(acc.suggest_people(self.ava), [])
+        self.assertNotIn('/people/sam/', self.client.get('/connections?q=sam', **AJAX).json()['html'])
+        self.assertNotIn('/people/ava/', self.client.get('/connections?q=ava', **AJAX).json()['html'])
+        acc.accept_connection(self.dana, acc.connection_with(self.ava, self.dana))
+        self.assertEqual(acc.suggest_people(self.ava), [])
