@@ -24,6 +24,8 @@
     <button type="button" class="btn ghost" data-report="user:{{ u.pk }}" data-report-title="Report {{ u.name }}">{% icon "shield" %}Report</button>
   </div>
   {% if since %}<div class="xs muted row">{% icon "check" %}Connected since {{ since|month_day }}. </div>{% endif %}
+  {% include "accounts/_profile_tabs.html" with p="m" label=u.name others=True %}
+  {% include "accounts/_activity_panels.html" with p="m" who=u.first %}
 {% else %}
   <div class="row" style="gap:14px">
     {% avatar u "lg" %}
@@ -81,8 +83,10 @@
       </div>
       {% include "accounts/_bio_block.html" %}
     </div>
+    {% if connected %}{% include "accounts/_profile_tabs.html" with p="d" label=u.name others=True %}{% endif %}
   </div>
   {% if connected %}
+    {% include "accounts/_activity_panels.html" with p="d" who=u.first %}
     {% if since %}<div class="xs muted row">{% icon "check" %}Connected since {{ since|month_day }}.</div>{% endif %}
   {% else %}{% include "accounts/_lock_card.html" %}{% endif %}
 </div>

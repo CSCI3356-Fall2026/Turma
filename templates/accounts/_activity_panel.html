@@ -1,0 +1,9 @@
+{# Placeholder panel for Upcoming / Clubs / Marketplace profile tabs until those features return. #}
+<div id="{{ id }}" role="tabpanel" class="stack"{% if tab != value %} hidden{% endif %}>
+  <div class="card pad stack" style="text-align:center;align-items:center">
+    <span style="width:44px;height:44px;background:var(--line);display:grid;place-items:center;font-size:20px" aria-hidden="true">{% icon glyph %}</span>
+    <div class="h3">{{ title }}</div>
+    <div class="sm muted">{{ text }}</div>
+    <span class="badge">Coming soon</span>
+  </div>
+</div>
