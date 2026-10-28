@@ -16,6 +16,7 @@ function element(extra = {}) {
 
 function harness() {
   const nodes = {};
+  const listeners = {};
   const inputs = ["m", "d"].map((p) => {
     const retry = element();
     const form = element();
@@ -33,12 +34,20 @@ function harness() {
   const timers = new Map();
   const pending = [];
   const window = { location: { href: "http://localhost/connections?tab=sent" } };
+  const tabs = ["m", "d"].flatMap((p) => ["req", "sent", "conn"].map((key, index) => {
+    nodes[`${p}-conn-${key}`] = element({ hidden: index !== 0 });
+    return element({
+      dataset: { tab: `${p}-conn-${key}`, tabValue: ["requests", "sent", "connected"][index] },
+      attributes: { "aria-selected": String(index === 0) },
+      classList: { toggle() {} },
+    });
+  }));
   const context = {
     window, URL, AbortController,
     history: { replaceState(_a, _b, url) { window.location.href = String(url); } },
     document: {
-      addEventListener(name, callback) { if (name === "DOMContentLoaded") callback(); },
-      querySelectorAll(selector) { return selector === "[data-people-search]" ? inputs : []; },
+      addEventListener(name, callback) { if (name === "DOMContentLoaded") callback(); else listeners[name] = callback; },
+      querySelectorAll(selector) { return selector === "[data-people-search]" ? inputs : tabs; },
       getElementById(id) { return nodes[id]; },
     },
     setTimeout(callback) { timers.set(++timerId, callback); return timerId; },
@@ -47,7 +56,7 @@ function harness() {
   };
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../../static/js/connections.js"), "utf8"), context);
   return {
-    nodes, inputs, pending, window,
+    nodes, inputs, pending, window, listeners, tabs,
     type(value) { inputs[0].value = value; inputs[0].listeners.input(); },
     flush() { const callbacks = [...timers.values()]; timers.clear(); callbacks.forEach((f) => f()); },
     async settle(index, data, ok = true) {
@@ -116,4 +125,18 @@ test("clearing search immediately restores panels and ignores outstanding result
     assert.equal(h.nodes[`${p}-conn-status`].hidden, true);
   }
   assert.equal(new URL(h.window.location.href).searchParams.has("q"), false);
+});
+
+test("selecting a tab keeps mobile and desktop on the same list", () => {
+  const h = harness();
+  h.listeners["turma:tab"]({ target: {
+    matches: () => true,
+    querySelector: () => ({ dataset: { tabValue: "connected" } }),
+  } });
+  for (const p of ["m", "d"]) {
+    assert.equal(h.nodes[`${p}-conn-req`].hidden, true);
+    assert.equal(h.nodes[`${p}-conn-sent`].hidden, true);
+    assert.equal(h.nodes[`${p}-conn-conn`].hidden, false);
+    assert.equal(h.tabs.find((tab) => tab.dataset.tab === `${p}-conn-conn`).attributes["aria-selected"], "true");
+  }
 });

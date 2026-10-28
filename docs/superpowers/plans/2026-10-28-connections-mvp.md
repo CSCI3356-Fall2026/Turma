@@ -99,12 +99,12 @@ and `can_send(me, thread) -> tuple[bool, str]`; reconnect must reuse existing DM
 **Files:** This plan and new `docs/connections-mvp.md`.
 **Interfaces:** Deliver a reviewable branch with small commits, not a merge or deployment.
 
-- [ ] Exercise two-user send/accept/message/remove/reconnect plus cancel, decline,
-  blocked actions and persisted refresh state. Verify mobile and desktop presentation.
-- [ ] Run the full Django suite, `makemigrations --check --dry-run`, and JS tests/checks.
-- [ ] Review the whole diff; fix any introduced defects with focused regression proof.
-- [ ] Record results and the exact remaining profile/club/notification gaps.
-- [ ] Commit: `docs(connections): record MVP verification and follow-ups`.
+- [x] Exercise two-user send/accept/message/remove/reconnect plus cancel, decline,
+  blocked actions and persisted refresh state. Verify both rendered layouts and JS state; attempt visual QA and record permission limitations.
+- [x] Run the full Django suite, `makemigrations --check --dry-run`, and JS tests/checks.
+- [x] Review the whole diff; fix any introduced defects with focused regression proof.
+- [x] Record results and the exact remaining profile/club/notification gaps.
+- [x] Commit: `docs(connections): record MVP verification and follow-ups`.
 
 ## Execution record
 
@@ -112,3 +112,15 @@ and `can_send(me, thread) -> tuple[bool, str]`; reconnect must reuse existing DM
 - Executor: inline, as requested; each task gets focused verification and a commit.
 - Local Python runtime: `/private/tmp/turma-pr5.3XDeGi/.venv/bin/python` (installed
   project requirements from the earlier PR review; not a new repo dependency).
+
+- Task 1: `a5430da` — request invariants; 191 Django tests passed.
+- Task 2: `9fb4194` — discovery/privacy; 196 Django tests passed.
+- Task 3: `98ebd46` — responsive tabs/search; 198 Django and 6 JS tests passed.
+- Task 4: `562a8b2` — messaging/reconnect; 205 Django tests passed.
+- Review fixes: `c138e91` — SQLite request/acceptance concurrency and hidden-field
+  recommendation inference; regression tests observed failing before fixes.
+- Final verification: 207 Django tests and 7 JS tests pass; migration check reports
+  no changes; JS syntax and whitespace checks pass. Live localhost page/search
+  return HTTP 200. Browser visual QA was blocked by Computer Use permissions.
+- Final handoff: `docs/connections-mvp.md` records rollout, manual demo, review
+  decisions and remaining adjacent-feature requirements. Keep this branch local.
