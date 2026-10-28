@@ -37,14 +37,17 @@ The bell shows an unread count on every page; opening a notification marks it re
 the requests page or the conversation. Notifications name people as "First L." only and never
 include message text or anything limited to connections.
 
-Message emails are throttled. Run this every few minutes (e.g. with cron) to email students
-about messages still unread after 10 minutes, grouped by sender:
+Every email is saved before it is sent. Failed sends are logged, kept as "failed" rows in the
+admin (**Accounts → Email logs**) and retried. Run this every few minutes (e.g. with cron): it
+retries failed emails (up to 5 attempts) and emails students about messages still unread after
+10 minutes, grouped by sender. Overlapping runs are safe.
 
 ```bash
-.venv/bin/python manage.py send_message_emails
+.venv/bin/python manage.py send_notification_emails
 ```
 
-Use `DEMO_CLOCK=off` when scheduling it, because the demo clock restarts in each process.
+`send_message_emails` still works as the old name. Use `DEMO_CLOCK=off` for both the server and
+the scheduled command, because the demo clock restarts in each process.
 Emails print to the `runserver` console by default. To really send them, set `EMAIL_HOST`,
 `EMAIL_PORT`, `EMAIL_HOST_USER`, `EMAIL_HOST_PASSWORD` and `SITE_URL` (used for links) in `.env`.
 

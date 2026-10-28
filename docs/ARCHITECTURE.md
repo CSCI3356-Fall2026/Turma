@@ -44,11 +44,18 @@ messages; those messages render as plain text, without sold/rating controls.
 
 `accounts.services` owns delivery. `NOTIFICATION_TYPES` lists each type with its `User` channel
 field (`notify_connection_requests`, `notify_messages`: `in_app` / `email` / `both`) and whether
-email goes out immediately. `notify()` creates the in-app row and/or sends the email, skipping
-self-actions and blocked users; `send_notification_email()` only sends to `@bc.edu` addresses
-and logs each email in `EmailLog`. Message emails are sent by `messaging.services.send_unread_message_emails()`
-(`manage.py send_message_emails`): messages unread after 10 minutes, grouped by sender, with
-`ThreadState.last_emailed_at` ensuring nothing is emailed twice. Muted chats are skipped.
+email goes out immediately. `notify()` creates the in-app row and/or queues the email, skipping
+self-actions and blocked users. `queue_notification_email()` (only for `@bc.edu` addresses) saves
+an `EmailLog` row and sends it with `transaction.on_commit`, so a rolled-back action sends nothing.
+`deliver_email()` first claims the row with a conditional UPDATE (pending/failed → sending), so a
+row is sent at most once even across overlapping runs; failures are recorded on the row
+(`status`, `attempts`, `last_error`), logged to `turma.notifications`, and retried by
+`retry_pending_emails()` up to 5 times. Rows stuck in "sending" for 10 minutes are retried.
+Message emails come from `messaging.services.send_unread_message_emails()`: messages unread after
+10 minutes, grouped by sender. Each chat is claimed by compare-and-set on
+`ThreadState.last_emailed_at` in the same transaction that queues the email, so overlapping runs
+never email the same messages. Muted chats are skipped. `manage.py send_notification_emails` runs
+retries and message emails; schedule it every few minutes.
 All reads go through `request.user.notifications`, so a student can only see, open or mark
 their own. The shell's `unread_notifications` drives the bell count. To add RSVP notifications
 when events return: add a channel field and migration, an entry in `NOTIFICATION_TYPES` and the

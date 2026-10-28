@@ -3,6 +3,7 @@
 Views call these functions instead of touching models directly, so every rule lives in one place.
 """
 
+import logging
 from dataclasses import dataclass
 from datetime import timedelta
 
@@ -322,15 +323,74 @@ def wants_email(user: User, type_key: str) -> bool:
     return getattr(user, NOTIFICATION_TYPES[type_key].field) in ("email", "both")
 
 
-def send_notification_email(user: User, subject: str, body: str) -> bool:
-    """Email a student at their verified BC address. Returns False if nothing was sent."""
+# ---- email delivery
+#
+# Every notification email is saved as an EmailLog row first and sent once the surrounding
+# database transaction commits. A send that fails stays in the table as "failed" and is retried by
+# the scheduled `send_notification_emails` command, so an Email-only student never silently loses
+# a notification. Each send first claims its row with a conditional UPDATE, so two overlapping
+# runs can never send the same email twice.
+
+EMAIL_MAX_ATTEMPTS = 5
+EMAIL_CLAIM_TIMEOUT = timedelta(minutes=10)  # a "sending" row older than this was abandoned
+email_log = logging.getLogger("turma.notifications")
+
+
+def queue_notification_email(user: User, subject: str, body: str) -> EmailLog | None:
+    """Save an email to a student's verified BC address and send it after the current transaction
+    commits. Returns None (nothing queued) for non-BC addresses."""
     if not user.email.lower().endswith("@bc.edu"):
-        return False
+        return None
     footer = f"\n\nChange which notifications you get by email: {settings.SITE_URL}/settings"
-    sent = send_mail(subject, body + footer, settings.DEFAULT_FROM_EMAIL, [user.email], fail_silently=True)
-    if sent:
-        EmailLog.objects.create(to=user.email, subject=subject)
-    return bool(sent)
+    row = EmailLog.objects.create(to=user.email, subject=subject, body=body + footer)
+    transaction.on_commit(lambda: deliver_email(row.pk))
+    return row
+
+
+def _claim_email(pk: int) -> bool:
+    """Atomically take a row that is due for sending. Only one caller can win."""
+    t = now()
+    due = Q(status__in=[EmailLog.PENDING, EmailLog.FAILED]) | Q(status=EmailLog.SENDING, claimed_at__lt=t - EMAIL_CLAIM_TIMEOUT)
+    return EmailLog.objects.filter(due, pk=pk, attempts__lt=EMAIL_MAX_ATTEMPTS).update(
+        status=EmailLog.SENDING, claimed_at=t,
+    ) == 1
+
+
+def deliver_email(pk: int) -> bool:
+    """Send one queued email if no one else is sending it. Returns True if it was sent now."""
+    if not _claim_email(pk):
+        return False
+    row = EmailLog.objects.get(pk=pk)
+    attempts = row.attempts + 1
+    try:
+        if not send_mail(row.subject, row.body, settings.DEFAULT_FROM_EMAIL, [row.to], fail_silently=False):
+            raise RuntimeError("the mail backend accepted no messages")
+    except Exception as e:  # noqa: BLE001: any backend error must be recorded, not raised into the request
+        error = f"{type(e).__name__}: {e}"[:300]
+        EmailLog.objects.filter(pk=pk).update(status=EmailLog.FAILED, attempts=attempts, last_error=error)
+        final = " Giving up." if attempts >= EMAIL_MAX_ATTEMPTS else " Will retry."
+        email_log.error("Notification email %s to %s failed (attempt %d of %d): %s.%s",
+                        pk, row.to, attempts, EMAIL_MAX_ATTEMPTS, error, final)
+        return False
+    EmailLog.objects.filter(pk=pk).update(status=EmailLog.SENT, attempts=attempts, sent_at=now(), last_error="")
+    return True
+
+
+def retry_pending_emails() -> tuple[int, int]:
+    """Send every email that is pending, failed (with attempts left) or abandoned mid-send.
+    Returns (sent, still_failing)."""
+    stale = now() - EMAIL_CLAIM_TIMEOUT
+    due = EmailLog.objects.filter(
+        Q(status__in=[EmailLog.PENDING, EmailLog.FAILED]) | Q(status=EmailLog.SENDING, claimed_at__lt=stale),
+        attempts__lt=EMAIL_MAX_ATTEMPTS,
+    ).order_by("created_at").values_list("pk", flat=True)
+    sent = failed = 0
+    for pk in list(due):
+        if deliver_email(pk):
+            sent += 1
+        elif EmailLog.objects.filter(pk=pk, status=EmailLog.FAILED).exists():
+            failed += 1
+    return sent, failed
 
 
 def notify(
@@ -355,7 +415,7 @@ def notify(
             user=user, kind=kind, text=text, meta=ntype.meta, href=href, actor=actor, thread=thread,
         )
     if ntype.immediate_email and wants_email(user, type_key):
-        send_notification_email(user, f"{text} on Turma", f"{text}.\n\nOpen Turma: {settings.SITE_URL}{href}")
+        queue_notification_email(user, f"{text} on Turma", f"{text}.\n\nOpen Turma: {settings.SITE_URL}{href}")
     return n
 
 

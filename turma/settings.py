@@ -122,6 +122,14 @@ if EMAIL_HOST:
 else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
+# Failed notification emails are logged here (and kept as "failed" EmailLog rows in the admin).
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "handlers": {"console": {"class": "logging.StreamHandler"}},
+    "loggers": {"turma.notifications": {"handlers": ["console"], "level": "INFO", "propagate": False}},
+}
+
 # Demo clock: unless DEMO_CLOCK=off, "now" is Fri Oct 17, 2025, 5:30pm ET,
 # advancing in real time from server start (spec §3.1).
 DEMO_CLOCK = os.environ.get("DEMO_CLOCK", "on") != "off"

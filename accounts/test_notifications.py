@@ -7,7 +7,9 @@ from django.core import mail
 from django.core.management import call_command
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
-from django.test import TestCase, TransactionTestCase
+from django.test import TransactionTestCase
+from unittest import mock
+import smtplib
 from datetime import timedelta
 
 from accounts import services as acc
@@ -31,7 +33,8 @@ def connect(a: User, b: User) -> None:
     Connection.objects.create(from_user=a, to_user=b, status=Connection.ACCEPTED)
 
 
-class NotificationTestBase(TestCase):
+class NotificationTestBase(TransactionTestCase):
+    """Real commits, so emails queued with transaction.on_commit() are sent as in production."""
     def setUp(self):
         clock.reset()
         self.addCleanup(clock.reset)
@@ -291,7 +294,7 @@ class MessageEmailTests(NotificationTestBase):
         self.later()
         out = StringIO()
         call_command("send_message_emails", stdout=out, stderr=StringIO())
-        self.assertIn("Sent 1 message email.", out.getvalue())
+        self.assertIn("queued 1 message email.", out.getvalue())
 
 
 # ---------------------------------------------------------------- upgrading old preferences
@@ -324,4 +327,149 @@ class PreferenceMigrationTests(TransactionTestCase):
             "all-on": ("both", "both"),
             "no-email": ("in_app", "in_app"),
             "messages-off": ("both", "in_app"),
+        })
+
+
+# ---------------------------------------------------------------- review follow-ups
+
+class EmailQueueTests(NotificationTestBase):
+    """A failed connection-request email is kept, logged and retried instead of lost."""
+
+    def test_failed_send_is_kept_logged_and_retried(self):
+        self.ava.notify_connection_requests = "email"
+        self.ava.save()
+        with mock.patch("accounts.services.send_mail", side_effect=smtplib.SMTPException("server down")), \
+             self.assertLogs("turma.notifications", level="ERROR") as logs:
+            acc.request_connection(self.dana, self.ava)  # the request itself still succeeds
+        self.assertTrue(Connection.objects.filter(from_user=self.dana, to_user=self.ava).exists())
+        row = EmailLog.objects.get(to="ava@bc.edu")
+        self.assertEqual((row.status, row.attempts), ("failed", 1))
+        self.assertIn("server down", row.last_error)
+        self.assertIn("Will retry", logs.output[0])
+        self.assertEqual(mail.outbox, [])
+
+        out, err = StringIO(), StringIO()
+        call_command("send_notification_emails", stdout=out, stderr=err)
+        row.refresh_from_db()
+        self.assertEqual((row.status, row.attempts), ("sent", 2))
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("Dana L. sent you a connection request", mail.outbox[0].subject)
+        self.assertIn("Retried 1 email", out.getvalue())
+
+    def test_gives_up_after_max_attempts(self):
+        with mock.patch("accounts.services.send_mail", side_effect=smtplib.SMTPException("nope")), \
+             self.assertLogs("turma.notifications", level="ERROR") as logs:
+            acc.request_connection(self.dana, self.ava)
+            for _ in range(acc.EMAIL_MAX_ATTEMPTS + 2):
+                acc.retry_pending_emails()
+        row = EmailLog.objects.get(to="ava@bc.edu")
+        self.assertEqual((row.status, row.attempts), ("failed", acc.EMAIL_MAX_ATTEMPTS))
+        self.assertIn("Giving up", logs.output[-1])
+
+    def test_email_rolled_back_with_its_transaction_is_never_sent(self):
+        from django.db import transaction
+
+        with self.assertRaises(RuntimeError), transaction.atomic():
+            acc.request_connection(self.dana, self.ava)
+            raise RuntimeError("request failed after the notification")
+        self.assertEqual(mail.outbox, [])
+        self.assertFalse(EmailLog.objects.exists())
+
+    def test_a_row_is_sent_only_once(self):
+        acc.request_connection(self.dana, self.ava)
+        row = EmailLog.objects.get()
+        self.assertFalse(acc.deliver_email(row.pk))  # already sent: claim fails
+        self.assertEqual(acc.retry_pending_emails(), (0, 0))
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_abandoned_send_is_picked_up_later(self):
+        row = EmailLog.objects.create(to="ava@bc.edu", subject="s", body="b", status="sending", claimed_at=clock.now())
+        self.assertEqual(acc.retry_pending_emails(), (0, 0))  # another sender may still be on it
+        clock.advance(acc.EMAIL_CLAIM_TIMEOUT + timedelta(minutes=1))
+        self.assertEqual(acc.retry_pending_emails(), (1, 0))
+        row.refresh_from_db()
+        self.assertEqual(row.status, "sent")
+
+
+class OverlappingRunTests(NotificationTestBase):
+    """Two scheduled runs overlapping must not both email the same messages."""
+
+    def setUp(self):
+        super().setUp()
+        connect(self.dana, self.ava)
+        self.ava.notify_messages = "both"
+        self.ava.save()
+        self.dm = msg.dm_with(self.dana, self.ava)
+
+    def test_second_run_starting_mid_run_sends_nothing_extra(self):
+        msg.send(self.dana, self.dm, "hello")
+        clock.advance(timedelta(minutes=11))
+        real = msg._unread_for_email
+        inner_ran = []
+
+        def overlapping(me, cutoff):
+            selected = real(me, cutoff)   # run A has selected the unread messages...
+            if not inner_ran:
+                inner_ran.append(None)
+                inner_ran[0] = msg.send_unread_message_emails()  # ...when run B runs to completion
+            return selected
+
+        with mock.patch.object(msg, "_unread_for_email", side_effect=overlapping):
+            outer = msg.send_unread_message_emails()
+        self.assertEqual((inner_ran, outer), ([1], 0))
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_failed_message_email_is_retried_not_resent_as_new(self):
+        msg.send(self.dana, self.dm, "hello")
+        clock.advance(timedelta(minutes=11))
+        with mock.patch("accounts.services.send_mail", side_effect=smtplib.SMTPException("down")), \
+             self.assertLogs("turma.notifications", level="ERROR"):
+            self.assertEqual(msg.send_unread_message_emails(), 1)
+        self.assertEqual(mail.outbox, [])
+        call_command("send_notification_emails", stdout=StringIO(), stderr=StringIO())
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("1 message from Dana L.", mail.outbox[0].body)
+        self.assertEqual(msg.send_unread_message_emails(), 0)
+
+    def test_old_command_name_still_works(self):
+        out = StringIO()
+        call_command("send_message_emails", stdout=out, stderr=StringIO())
+        self.assertIn("queued 0 message emails", out.getvalue())
+
+
+class SanitizeMigrationTests(TransactionTestCase):
+    """Message notifications created before the privacy rule lose their snippets on upgrade."""
+
+    before = [("accounts", "0007_notification_channels"), ("messaging", "0004_threadstate_last_emailed_at")]
+    after = [("accounts", "0008_sanitize_message_notifications")]
+
+    def setUp(self):
+        super().setUp()
+        executor = MigrationExecutor(connection)
+        self.latest = executor.loader.graph.leaf_nodes()
+        executor.migrate(self.before)
+        self.addCleanup(lambda: MigrationExecutor(connection).migrate(self.latest))
+
+    def test_snippets_are_removed(self):
+        apps = MigrationExecutor(connection).loader.project_state(self.before).apps
+        U, T, N = (apps.get_model(*m) for m in [("accounts", "User"), ("messaging", "Thread"), ("accounts", "Notification")])
+        dana = U.objects.create(id="m-dana", username="m-dana", name="Dana L.")
+        ava = U.objects.create(id="m-ava", username="m-ava", name="Ava M.")
+        dm = T.objects.create(id="m-dm", kind="dm")
+        group = T.objects.create(id="m-group", kind="group", name="Study group")
+        common = dict(user=ava, kind="message", meta="Message")
+        N.objects.create(id=1, text="Dana: “my room is Walsh 402”", href="/messages/m-dm", actor=dana, thread=dm, **common)
+        N.objects.create(id=2, text="Dana: “group secret”", href="/messages/m-group", actor=dana, thread=group, **common)
+        N.objects.create(id=3, text="Someone: “orphan secret”", href="/messages", **common)
+        N.objects.create(id=4, user=ava, kind="connection_request", meta="Connections", href="/connections",
+                         text="Dana L. sent you a connection request", actor=dana)
+
+        executor = MigrationExecutor(connection)
+        executor.migrate(self.after)
+        N2 = executor.loader.project_state(self.after).apps.get_model("accounts", "Notification")
+        self.assertEqual(dict(N2.objects.values_list("id", "text")), {
+            1: "Dana L. sent you a message",
+            2: "Dana L. sent a message in Study group",
+            3: "You have a new message",
+            4: "Dana L. sent you a connection request",
         })
