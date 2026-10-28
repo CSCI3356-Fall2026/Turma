@@ -1,19 +1,8 @@
-{% comment %}
-Thread body entries (views.Item): day separators, sender names (group/club), bubbles, system cards and
-the buyer's rating prompt (each star posts to /market/<listing>/rate with `to` = the seller).
-{% endcomment %}
+{# Thread entries retain historical system messages as plain text. #}
 {% for it in items %}
   {% if it.kind == "day" %}<div class="xs muted" style="text-align:center">{{ it.text }}</div>
   {% elif it.kind == "name" %}<div class="xs muted" style="margin-bottom:-10px">{{ it.text }}</div>
   {% elif it.kind == "msg" %}<div class="bubble {% if it.mine %}me{% else %}them{% endif %}">{{ it.text|linebreaksbr }}</div>
-  {% elif it.kind == "system" %}<div class="state ok">{% icon "check" %}<span>{{ it.text }}</span></div>
-  {% elif it.kind == "rate" %}
-    <form method="post" action="/market/{{ listing.pk }}/rate" class="state ok" style="flex-direction:column" data-ajax data-reload>
-      {% csrf_token %}<input type="hidden" name="to" value="{{ it.extra.to }}"><input type="hidden" name="_err" value="Couldn’t save your rating. Try again.">
-      <div class="row">{% icon "star" %}<span>{{ it.text }}</span></div>
-      <div class="stars" role="group" aria-label="Rating">
-        {% for v in "12345" %}<button name="stars" value="{{ v }}" aria-label="{{ v }} star{{ v|pluralize }}">{% icon "star" %}</button>{% endfor %}
-      </div>
-    </form>
+  {% else %}<div class="xs muted" style="text-align:center">{{ it.text|linebreaksbr }}</div>
   {% endif %}
 {% endfor %}

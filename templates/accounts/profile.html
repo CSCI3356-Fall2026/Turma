@@ -23,7 +23,6 @@
 {% block m_overlays %}
 {% include "accounts/_photo_overlay.html" with p="m" %}
 {% include "accounts/_remove_confirm.html" with p="m" %}
-{% if has_mark_sold %}{% for l in listings %}{% if not l.is_sold %}{% include "components/mark_sold.html" with item=l p="m" %}{% endif %}{% endfor %}{% endif %}
 {% endblock %}
 
 {% block d_body_attrs %}style="grid-template-columns:minmax(0,1fr) 300px"{% endblock %}

@@ -5,7 +5,6 @@
 @media (min-width:768px){.m-shell,.m-only{display:none!important}}
 @media (max-width:767.98px){.d-shell,.d-only{display:none!important}}
 body{background:var(--bg)}
-body[data-theme=mkt]{background:#fff}
 
 /* Mobile shell: replaces the .phone mockup frame */
 .m-shell{min-height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--text)}
@@ -57,15 +56,6 @@ input[aria-invalid=true],select[aria-invalid=true],textarea[aria-invalid=true]{b
 /* "Community Guidelines" and other inline links: underline on hover/focus */
 .link.u:hover,.link.u:focus-visible{text-decoration:underline}
 
-/* Dual-thumb price range over the .range look */
-.range-dual{position:relative;height:24px;margin:6px 4px}
-.range-dual .range{position:absolute;left:0;right:0;top:9px;margin:0}
-.range-dual input[type=range]{position:absolute;inset:0;width:100%;min-height:0;height:24px;margin:0;padding:0;border:0;background:none;pointer-events:none;-webkit-appearance:none;appearance:none}
-.range-dual input[type=range]::-webkit-slider-thumb{pointer-events:auto;-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:#fff;border:2px solid var(--accent);cursor:pointer}
-.range-dual input[type=range]::-moz-range-thumb{pointer-events:auto;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid var(--accent);cursor:pointer}
-.range-dual input[type=range]::-webkit-slider-runnable-track{background:none}
-.range-dual input[type=range]::-moz-range-track{background:none}
-
 /* Chips / checks / radios rendered as buttons keep the design look */
 button.chip{font:inherit;font-size:13px;font-weight:600;color:inherit}
 button.chip.on{color:var(--bg)}
@@ -78,18 +68,9 @@ label.row input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;acce
 /* Clickable cards */
 [data-href]{cursor:pointer}
 
-/* Star rating buttons (44px, gold when selected) */
-.stars{display:flex;gap:6px}
-.stars button{width:44px;height:44px;border-radius:50%;border:0;background:var(--chip);color:var(--muted);font-size:22px;display:grid;place-items:center;cursor:pointer}
-.stars button.on{background:var(--gold-soft);color:var(--gold)}
-.stars button.on .ic svg path{fill:currentColor}
-
 /* Real photos inside avatars and art boxes */
 .av img{width:100%;height:100%;border-radius:inherit;object-fit:cover}
 .art>img.photo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
-.gallery{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none}
-.gallery::-webkit-scrollbar{display:none}
-.gallery>*{flex:0 0 100%;scroll-snap-align:start}
 
 /* Offline bar under the header / top bar */
 .offline-bar{border-radius:0;padding:8px 14px;font-size:12.5px}

@@ -3,26 +3,21 @@
 {% block head %}{% include "messaging/_head.html" %}{% endblock %}
 
 {% block m_header %}
-<div class="mhdr"><a class="iconbtn plain" href="/messages" aria-label="Back">{% icon "back" %}</a>{% if other %}{% avatar other %}{% elif t.club_id %}{% avatar t.club %}{% else %}{% avatar row %}{% endif %}<div class="sp"><b>{{ row.title }}{% if row.verified %} {% vt %}{% endif %}</b>{% if subline %}<div class="xs muted">{{ subline }}</div>{% endif %}</div>{% if not failed %}<button type="button" class="iconbtn plain" data-open="m-thread-more" aria-label="Report or block" aria-haspopup="dialog">{% icon "more" %}</button>{% endif %}</div>
+<div class="mhdr"><a class="iconbtn plain" href="/messages" aria-label="Back">{% icon "back" %}</a>{% if other %}{% avatar other %}{% else %}{% avatar row %}{% endif %}<div class="sp"><b>{{ row.title }}{% if row.verified %} {% vt %}{% endif %}</b>{% if subline %}<div class="xs muted">{{ subline }}</div>{% endif %}</div>{% if not failed %}<button type="button" class="iconbtn plain" data-open="m-thread-more" aria-label="Report or block" aria-haspopup="dialog">{% icon "more" %}</button>{% endif %}</div>
 {% endblock %}
 
 {% block mobile %}
 {% if failed %}
   {% include "messaging/_error.html" with what="messages" %}
 {% else %}
-  {% if listing %}
-  <a class="item card pad" href="/market/{{ listing.pk }}"><div class="art {{ listing.gradient }} msg-art" style="width:48px;height:48px;border-radius:0;--ic:22px">{% if listing.photo_url %}<img class="photo" src="{{ listing.photo_url }}" alt="{{ listing.title }}" loading="lazy">{% endif %}{% icon listing.icon %}</div><div class="grow"><b>{{ listing.title }} · {{ listing.price|money }}</b><span class="xs muted">{% if listing.is_sold %}Sold{% else %}Available{% endif %} · {{ spot }}</span></div></a>
-  <div class="safe">{% icon "shield" %}Meet on campus. Don’t share your phone number or payment info outside Turma.</div>
-  {% endif %}
   <div id="m-bubbles" style="display:flex;flex-direction:column;gap:12px" data-scroll-bottom>{% include "messaging/_items.html" %}</div>
   {% if not can_send %}
   <div class="state warn">{% icon "lock" %}<span>{{ cant_reason }}</span></div>
   {% else %}
   <div style="position:sticky;bottom:calc(66px + env(safe-area-inset-bottom));margin:auto -12px -12px;z-index:5">
-    {% if quick %}<div class="chips" style="padding:8px 12px;background:var(--card)">{% for q in quick %}<button type="button" class="chip" data-insert="{{ q.text }}" data-target="m-msg-input">{% if q.icon %}{% icon q.icon %}{% endif %}{{ q.label }}</button>{% endfor %}</div>{% endif %}
     <form method="post" action="/messages/{{ t.pk }}/send" class="inputbar" data-msg-send data-list="m-bubbles">
-      {% csrf_token %}{% if prefill_text %}<input type="hidden" name="prefill" value="1">{% endif %}<input type="hidden" name="_err" value="Message not sent.">
-      <input id="m-msg-input" name="text" placeholder="Message" aria-label="Message" style="border-radius:0" autocomplete="off" maxlength="2000" value="{{ prefill_text }}">
+      {% csrf_token %}<input type="hidden" name="_err" value="Message not sent.">
+      <input id="m-msg-input" name="text" placeholder="Message" aria-label="Message" style="border-radius:0" autocomplete="off" maxlength="2000">
       <button class="btn" type="submit" style="padding:0 14px" aria-label="Send">{% icon "send" %}</button>
     </form>
   </div>
@@ -32,7 +27,6 @@
 {% block m_overlays %}
 {% if not failed %}
   {% include "messaging/_more.html" with p="m" %}
-  {% if show_mark_sold %}{% include "components/mark_sold.html" with item=listing p="m" %}{% endif %}
 {% endif %}
 {% endblock %}
 
@@ -43,7 +37,6 @@
 {% include "messaging/_newchat.html" with p="d" %}
 {% if not failed %}
   {% include "messaging/_more.html" with p="d" %}
-  {% if show_mark_sold %}{% include "components/mark_sold.html" with item=listing p="d" %}{% endif %}
 {% endif %}
 {% endblock %}
 {% block scripts %}{% include "messaging/_scripts.html" %}{% endblock %}

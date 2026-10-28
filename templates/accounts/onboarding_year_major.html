@@ -19,7 +19,7 @@
 
 {% block desktop %}
 <h1 class="h1" style="font-size:30px;margin:8px 0 0">Class year and major</h1>
-<p class="muted">Step 2 of 5 · Google gave us your name and photo, but not your year or major, so we need these two. Home stays locked until they’re saved.</p>
+<p class="muted">Step 2 of 4 · Google gave us your name and photo, but not your year or major, so we need these two. Home stays locked until they’re saved.</p>
 <form method="post" action="/onboarding/year-major" id="d-ob-form" class="stack" style="gap:16px" data-ym>
   {% csrf_token %}<input type="hidden" name="_err" value="Couldn’t save. Try again.">
   {% include "accounts/_photo_row.html" with p="d" %}

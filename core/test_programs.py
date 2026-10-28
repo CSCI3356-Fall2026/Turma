@@ -7,7 +7,7 @@ from django.test import SimpleTestCase, TestCase
 
 from accounts.forms import clean_year_major
 from accounts.models import User
-from clubs.services import MAJOR_INTERESTS
+from core.programs import MAJOR_INTERESTS
 from core.constants import MAJORS, MINORS
 from core.interests import THEME_OF
 

@@ -1,130 +1,89 @@
-# Turma — how the code is organized
+# Turma architecture after the project reset
 
-Turma is a server-rendered **Django 5.2** app. Django renders every page and a small plain-JavaScript
-file (`static/js/turma.js`) adds the interactive behaviors. There is no front-end framework or build step.
+Django 5.2 renders both mobile and desktop layouts. Plain JavaScript adds overlays,
+forms, chips, feed tabs, likes, comments, photo previews, and messaging behavior.
+There is no frontend framework or build step. See [local setup](../README.md).
 
-The product spec is `BUILD-SPEC.md` (in `swe-design-deliverable-1/`). The look comes from the approved
-mockups. `static/css/turma.css` is the mockups' stylesheet **verbatim**, and the markup uses the same class names.
-
-## Run it
-
-See `README.md`. Sign-in is real Google sign-in (`docs/google-auth.md`). The Client ID and secret are
-committed in `.env`, so any verified `@bc.edu` Google account can sign in to a fresh clone.
-
-**Demo clock.** The app believes it is **Fri Oct 17, 2025, 5:30pm ET**. The clock advances in real time from server start, so "tonight" and "this week" match the mockups. Set `DEMO_CLOCK=off` to use the real time.
-
-**Test modes.**
-- `?fail=1` makes data views render their error state and makes every action fail. `?fail=0` turns it off.
-- `?offline=1` shows the offline bar.
-
-Both settings stick for the session.
-
-## Apps
+## Active apps
 
 | App | Owns |
-|---|---|
-| `core` | Demo clock, formatters (`fmt.py`), icons, constants, template tags, middleware, shell context, Calendar, Search, 404, `seed` command |
-| `accounts` | `User`, connections, notifications, reports, blocking, sign-in, onboarding, profile, settings |
-| `feed` | Posts, likes and comments; Home and New post |
-| `events` | Events, RSVPs, waitlist, interested, comments, calendar agenda, reminders, .ics |
-| `clubs` | Clubs, memberships, join requests, alerts, files, announcements |
-| `market` | Listings, photos, saves, mark as sold, ratings |
-| `messaging` | Threads, messages, read state; Messages and Connections pages |
+| --- | --- |
+| `accounts` | BC Google OAuth, user profiles, four-step onboarding, connections, blocking, notifications, reports, settings and account deletion |
+| `feed` | Student posts, links, interest tags/filters, feed suggestions, likes and comments |
+| `messaging` | Direct/group conversations, connection permissions, message history, read state, muting, inbox and Connections page |
+| `core` | Clock, shared formatting/icons/profile choices, request gates, shell context, photo credits, 404 and optional demo seed command |
 
-Each app has three layers:
-- **`models.py`** holds the data.
-- **`services.py`** holds the business rules. Views never re-implement a rule; they call a service.
-- **`actions.py` and `views.py`** handle the web side:
-  - `actions.py` holds the shared POST endpoints used from many pages (Like, RSVP, Follow, Save, Connect, Report, Block).
-  - `views.py` holds the page views. Each app's `urls.py` lists the actions first, then `*views.urlpatterns`.
+Models hold persisted state; services implement rules; views/actions handle HTTP.
+App URL modules are included by `turma/urls.py`. The homepage at `/` is registered
+last. `/welcome` is public; authenticated pages use the existing sign-in and
+class-year/major onboarding gate. Onboarding proceeds through Google login,
+year/major, interests, and people. The Google callback still verifies state,
+nonce, token signature, verified email and the BC domain.
 
-Rules that cross apps live in one place each:
-- `accounts.services.notify()` delivers every notification. It respects preferences and logs a mock email.
-- `accounts.services.relation()` answers connected / sent / received / none.
-- The privacy checks are `can_see_bio`, `can_see_major` and `can_see_connection_details`.
-- `ServiceError(message)` means a rule was broken. Its message is the user-facing error toast.
+`accounts.services` owns connection relationships, privacy checks, notifications,
+and account deletion. Devan's profile name/photo/program/interest improvements
+and Jack's privacy/account-deletion behavior are retained. The academic interest
+hint mapping moved from the retired club service to `core/programs.py`.
 
-## One page, two layouts
+## Homepage and messages
 
-Every page template extends `templates/base.html` and fills **both** layouts:
-- The mobile shell is the 390px phone design.
-- The desktop shell is the 1280px design.
+Home uses student-authored posts only. Friends includes the student and accepted
+connections. Suggested matches other students' post tags to the viewer's interests;
+All retains a small suggestion mix. Interest filters persist in the session.
+There are no event, club or marketplace queries or widgets.
 
-CSS shows one of them: below 768px you get mobile, otherwise desktop (`static/css/app-shell.css`).
+Direct chats and groups use explicit participants. Sending requires accepted
+connections and respects blocks. New groups require at least two other accepted
+connections and a name. Deleting an account deletes its owned groups and direct
+chats, removes it from remaining groups, and dissolves groups below two members.
+Read state, mute preferences, throttled message notifications, and message history
+remain. Legacy system-message metadata stays in the schema solely to preserve old
+messages; those messages render as plain text, without sold/rating controls.
 
-```django
-{% extends "base.html" %}
-{% block title %}Events{% endblock %}
+## Templates and shared UI
 
-{% block m_header %}<div class="mhdr">…</div>{% endblock %}
-{% block mobile %} … phone content (inside .pbody) … {% endblock %}
-{% block m_overlays %} … sheets with ids starting "m-" … {% endblock %}
+`base.html` provides mobile/desktop shells; CSS switches at 768px. Both layouts
+exist in the DOM, so IDs use `m-` and `d-` prefixes. Inactive feed panels park their
+content in `<template>` elements to avoid repeated post/comment IDs.
 
-{% block d_body_class %}two{% endblock %}          {# .dbody grid: "" = 220|1fr|280, "two" = 260|1fr, "one" #}
-{% block desktop %} … desktop content … {% endblock %}
-{% block d_overlays %} … modals / dropdowns with ids starting "d-" … {% endblock %}
-```
+`templates/components/post.html` renders the common student post card with
+`feed.services.PostCard` and the shell prefix. `post_comments.html`,
+`post_comment.html`, `person_row.html`, and shared report/block/confirmation
+components support the retained pages. Photo editing and academic combobox code
+remain in `accounts/_scripts.html`.
 
-Other blocks:
-- `m_class` adds a class to the mobile shell (`no-nav`, `club-page`).
-- `tabbar` can be emptied for screens with no tab bar. Also set `tabbar_state` to `off` on those screens.
-- `m_under_header` holds full-width tabs that sit directly under the header.
-- `m_body_attrs` and `d_body_attrs` take inline styles, for example `style="padding:0;gap:0"`.
+The lazy `core.context_processors.Shell` supplies active navigation, notification
+state, pending connections and the message dock. `core.http.done()` returns JSON
+to fetch requests and redirects/messages to ordinary forms. Shared frontend
+behavior lives in `static/js/turma.js`; feature-specific handlers were removed.
+`turma.css`, `app-shell.css` and `editorial.css` style retained app pages;
+`landing.css` and campus photos remain unchanged.
 
-Both layouts are in the DOM at once, so **ids must be unique**. Prefix them `m-` and `d-`.
+## Retired areas and schema history
 
-Shared context, available in every template:
-- `me` is the signed-in user.
-- `shell.tab` and `shell.side` are the active nav items.
-- `shell.has_unseen`, `shell.notifications`, `shell.dock_rows`, `shell.unread_threads` and `shell.pending_requests` drive the badges and panels.
-- `shell.trending` is the "Trending at BC" list.
-- `fail_mode` and `offline` are the test-mode flags.
+Marketplace, events, clubs, their actions/components/styles/demo photos and
+backends have been removed, along with their calendar and global search pages.
+Connections retains its people search. The landing page's original marketing
+copy describes the wider intended product, rather than current feature status.
 
-## Template tags (always loaded)
+The `clubs`, `events`, and `market` app registrations/packages remain for
+**migration history only**. Old migrations are unchanged, including the settings
+and profile contributors' migrations. New forward migrations first materialize
+club chat memberships, convert old thread kinds, detach notifications and student
+posts, and only then drop retired tables. Generic ID functions referenced by old
+migrations must remain importable in `core/ids.py`.
 
-`{% icon "ticket" %}`, `{% vt %}` (verified check), `{% avatar user %}`, `{% avatar club "lg" %}`,
-`{% avatar icon="users" color="c2" %}`, `{% qs request page=2 %}`.
+Upgrading intentionally removes retired feature rows. It preserves existing chat
+participants/messages/read state, students, student-authored posts and their
+comments/likes/media, connections, and retained preferences. Conversion does not
+create new connections; historical chats still require the normal connections to
+send new messages. Schema reversal alone cannot reconstruct deleted feature data;
+restore a pre-upgrade database backup for a complete rollback.
 
-Formatter filters from `core/fmt.py`, written exactly as the spec writes them:
-- **Times:** `rel_short` (20m), `rel_ago` (2m ago), `rel_notif`, `time_text` (7pm), `eyebrow` (SAT · 8PM).
-- **Dates:** `date_tile`, `flyer_date`, `when_short`, `long_date`/`day_range`/`range_with` (each takes the end as its argument).
-- **Text and numbers:** `name_year` (Amara K. ’29), `money` ($40 / Free), `compact_count` (1.2k), `plural_of`, `major_short`.
+## Verification
 
-## Shared components (`templates/components/`)
-
-| Component | Use |
-|---|---|
-| `club_post.html` | The one post card (`c` = `feed.services.PostCard`, `p` = "m"/"d", `on_club`) |
-| `rsvp_button.html` | Every RSVP control (`ev`, `state`, `style` flyer/card/ticket/cta/desk/onboard, `uid`) → POST `/events/<id>/rsvp` |
-| `follow_button.html` | Every Follow control (`club`, `member`, `requested`, `style` post/first/card/onboard/sm, `uid`) |
-| `tile.html` | Listing tile with save heart (`item`, `saved`, `variant`) |
-| `evrow.html`, `evcard.html`, `flyer_top.html` | Event row, infinite-list card, flyer art + date badge + price |
-| `date_tile.html`, `cal.html` | Date tile; month calendar (build context with `core.views_helpers.calendar_context`) |
-| `person_row.html` | Person + the right Connect / Pending / Accept / Message action |
-| `confirm.html` | Generic confirm sheet/modal for `<form data-confirm="id">` |
-| `shared_overlays.html` | Report, Block, Leave and Safety-tips overlays. Already in `base.html`. Open them with `data-report="listing:l_1"`, `data-block="u_1" data-block-name="Dana L."`, `data-safety` |
-
-## Actions: every button works with or without JavaScript
-
-Mutating views finish with `core.http.done(request, toast=…, error=…, redirect=…, **data)`:
-- A `fetch()` from turma.js gets JSON back.
-- A plain form post gets a redirect plus a toast.
-
-On the template side:
-- Add `data-ajax` to a form to send it with fetch.
-- Add `<input type="hidden" name="_err" value="Couldn’t RSVP…">` to give the specific error copy.
-
-The full `data-` attribute API is documented at the top of `static/js/turma.js`:
-- **Overlays:** `data-open`, `data-close`
-- **Tabs and filters:** `data-tabs`, `data-f`
-- **Inputs:** `data-chips`, `.switch`, `.chk`, `data-stars`
-- **Lists and counts:** `data-infinite`, `data-count-url`
-- **Sharing:** `data-share`, `data-copy`
-- **Messages:** `data-insert`
-
-## Sign-in
-
-`/welcome` is the public landing page (`templates/accounts/welcome.html`, `static/css/landing.css`).
-Its buttons start Sign in with Google (`accounts/google.py`). The callback calls
-`accounts.services.sign_in_with_google_profile(email, email_verified, hd, name, picture)`, which enforces
-the @bc.edu + verified + `hd` rule. Full walkthrough: `docs/google-auth.md`.
+The suite covers retained flows, missing retired URLs, privacy and messaging
+permissions, ownership-sensitive deletion, migration of old conversations/student
+posts and the original vocabulary/program migrations using historical model
+states. Migration tests use isolated Django test databases. `seed` contains only
+optional retained-feature fixtures and must not be used to upgrade a database.

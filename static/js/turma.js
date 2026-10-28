@@ -11,12 +11,12 @@
  *    Overlay events: "turma:open" / "turma:close" fire on the overlay element.
  *
  *  TOASTS     Turma.toast("Saved", {error:false})   · server messages are shown automatically
- *             <a data-toast="Calendar file downloaded">    shows a toast on click (downloads)
+ *             <a data-toast="Saved">    shows a toast on click (downloads)
  *
  *  TABS       <div class="tabs" data-tabs data-param="tab"><button data-tab="p-posts" class="on">…
- *             panels: <div id="p-posts" role="tabpanel">  · <button data-tab-go="p-events"> switches from elsewhere
+ *             panels: <div id="p-posts" role="tabpanel">  · <button data-tab-go="p-posts"> switches from elsewhere
  *             .seg[data-tabs] works the same way.
- *  FILTER     <div data-fscope> … <button data-f="market">  hides [data-k] rows whose kind differs ("all" shows all)
+ *  FILTER     <div data-fscope> … <button data-f="dm">  hides [data-k] rows whose kind differs ("all" shows all)
  *
  *  CHIPS      <div class="chips" data-chips="single|single-x|multi" data-name="when">
  *               <button type="button" class="chip on" data-value="tonight">Tonight</button>
@@ -25,7 +25,6 @@
  *             (hidden input value 1/0). data-bind="visibility" data-on="invite" data-off="public" instead
  *             binds it to a hidden input shared with a chips group that has the same data-bind.
  *  CHECKBOX   <button type="button" class="chk on" role="checkbox" data-name="area" data-value="Upper">
- *  STARS      <div class="stars" data-stars data-name="stars"><button type="button" data-v="1">…
  *
  *  AJAX FORM  <form method="post" data-ajax>  → fetch; JSON {ok,toast,error,redirect,reload,open:id,replace:{sel:html},append:{sel:html},remove:[sel]}
  *             data-ajax="like" (optimistic .liked + count) · data-ajax="save" (optimistic .on/aria-pressed)
@@ -34,18 +33,13 @@
  *             data-reset clears the form after success
  *  CONFIRM    <form data-confirm="m-confirm-leave"> opens that overlay first; its [data-confirm-go] submits
  *  DISCARD    <a href="/" data-discard="m-discard" data-form="post-form">  confirms when the form is dirty
- *  CARD LINK  <div data-href="/events/e_1">     whole card navigates (buttons/links inside still work)
- *  INFINITE   <div data-infinite data-next="/events/all/page?…" data-end="You’re all caught up.">
- *               … items … then <div class="row xs muted loader">Loading more…</div>   (JSON {html,next})
- *  LIVE COUNT <form data-count-url="/events/count"> + <span data-count-label="Show {n} events">
+ *  CARD LINK  <div data-href="/u/1">     whole card navigates (buttons/links inside still work)
  *  AUTOSUBMIT <form data-autosubmit>   submits (GET) whenever a control changes
- *  SHARE      <button data-share data-title="…" data-url="/events/e_1">   Web Share or copy link
+ *  SHARE      <button data-share data-title="…" data-url="/u/1">   Web Share or copy link
  *  COPY       <button data-copy="https://…" data-copy-toast="Invite link copied">
  *  INSERT     <button data-insert="Still available?" data-target="msg-input">  quick replies
- *  PREVIEW    <input type="file" data-preview="flyer-box">   shows the chosen image as the box background
- *  RANGE      <div class="range-dual" data-range> two input[type=range] + [data-range-min]/[data-range-max] labels
  *  SCROLL     <div data-scroll-bottom>   scrolled to the bottom on load (message threads)
- *  REPORT     <button data-report="listing:l_fridge" data-report-title="Report listing">  shared report overlay
+ *  REPORT     <button data-report="user:1" data-report-title="Report profile">  shared report overlay
  *  BLOCK      <button data-block="u_dana" data-block-name="Dana L." data-block-next="/">   shared block confirm
  *  SAFETY     <button data-safety>   shared safety tips overlay
  *  TOGGLE     <button data-toggle="cmts-d-p_1">  shows/hides an inline element (desktop comments)
@@ -249,7 +243,6 @@
     if ((el = t.closest(".chips[data-chips] .chip, [data-chips] > .chip"))) { e.preventDefault(); chipClick(el); return; }
     if ((el = t.closest("button.switch"))) { e.preventDefault(); switchClick(el); return; }
     if ((el = t.closest("button.chk[role=checkbox]"))) { e.preventDefault(); checkClick(el); return; }
-    if ((el = t.closest("[data-stars] [data-v]"))) { e.preventDefault(); starClick(el); return; }
     if ((el = t.closest("[data-share]"))) { e.preventDefault(); share(el); return; }
     if ((el = t.closest("[data-copy]"))) { e.preventDefault(); copy(el.dataset.copy, el.dataset.copyToast || "Link copied"); return; }
     if ((el = t.closest("[data-insert]"))) {
@@ -451,16 +444,6 @@
     });
   }
 
-  function starClick(btn) {
-    const box = btn.closest("[data-stars]");
-    const v = +btn.dataset.v;
-    $$("[data-v]", box).forEach((b) => { const on = +b.dataset.v <= v; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false"); });
-    const input = $(`input[name="${box.dataset.name || "stars"}"]`, formOf(box));
-    if (input) input.value = String(v);
-    const submit = $("button[type=submit]", formOf(box));
-    if (submit) submit.disabled = false;
-  }
-
   // ------------------------------------------------------------------ share / copy
   function copy(text, msg) {
     const done = () => toast(msg || "Link copied");
@@ -569,69 +552,15 @@
     }
   });
 
-  // Like/save/RSVP buttons inside clickable cards must not open the card.
+  // Action buttons inside clickable cards must not open the card.
   document.addEventListener("click", (e) => {
     const f = e.target.closest("form[data-stop], [data-stop]");
     if (f && e.target.closest("button,a,input,label,select")) e.stopPropagation();
   }, true);
 
-  // ------------------------------------------------------------------ infinite lists
-  function initInfinite(root) {
-    $$("[data-infinite]", root).forEach((list) => {
-      if (list.dataset.bound) return;
-      list.dataset.bound = "1";
-      const loader = $(".loader", list.parentNode) || list.nextElementSibling;
-      let busy = false;
-      const more = async () => {
-        if (busy || !list.dataset.next) return;
-        busy = true;
-        const skel = document.createElement("div");
-        skel.className = "skel";
-        skel.style.minHeight = (list.dataset.skel || "220") + "px";
-        list.appendChild(skel);
-        const started = Date.now();
-        try {
-          const res = await fetch(list.dataset.next, { headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" });
-          const data = await res.json();
-          await new Promise((r) => setTimeout(r, Math.max(0, 500 - (Date.now() - started))));
-          skel.remove();
-          if (!res.ok || data.ok === false) throw new Error("load");
-          list.insertAdjacentHTML("beforeend", data.html || "");
-          list.dataset.next = data.next || "";
-          initAll(list);
-          if (!data.next && loader) loader.textContent = list.dataset.end || "You’re all caught up.";
-        } catch (_) {
-          skel.remove();
-          if (loader) loader.textContent = "Couldn’t load more. Scroll to retry.";
-        } finally {
-          busy = false;
-        }
-      };
-      if (!list.dataset.next && loader) loader.textContent = list.dataset.end || "You’re all caught up.";
-      if (loader && "IntersectionObserver" in window) {
-        new IntersectionObserver((es) => es.forEach((en) => { if (en.isIntersecting) more(); }), { rootMargin: "300px" }).observe(loader);
-      }
-    });
-  }
-
-  // ------------------------------------------------------------------ live counts / autosubmit
+  // ------------------------------------------------------------------ forms / autosubmit
   function initForms(root) {
     $$("form[data-track]", root).forEach((f) => { if (f.dataset.initial === undefined) f.dataset.initial = snapshot(f); });
-    $$("form[data-count-url]", root).forEach((f) => {
-      if (f.dataset.countBound) return;
-      f.dataset.countBound = "1";
-      const update = async () => {
-        const q = new URLSearchParams(new FormData(f));
-        q.delete("csrfmiddlewaretoken");
-        try {
-          const res = await fetch(f.dataset.countUrl + "?" + q.toString(), { headers: { "X-Requested-With": "fetch" } });
-          const data = await res.json();
-          $$("[data-count-label]", f).forEach((el) => { el.textContent = el.dataset.countLabel.replace("{n}", data.count); });
-        } catch (_) { /* keep last count */ }
-      };
-      f.addEventListener("change", update);
-      f.addEventListener("input", update);
-    });
     $$("form[data-autosubmit]", root).forEach((f) => {
       if (f.dataset.autoBound) return;
       f.dataset.autoBound = "1";
@@ -641,70 +570,12 @@
     });
   }
 
-  // ------------------------------------------------------------------ file previews & range sliders
-  function initPreviews(root) {
-    $$("input[type=file][data-preview]", root).forEach((input) => {
-      if (input.dataset.bound) return;
-      input.dataset.bound = "1";
-      input.addEventListener("change", () => {
-        const box = document.getElementById(input.dataset.preview);
-        const file = input.files && input.files[0];
-        if (!box || !file) return;
-        const max = +(input.dataset.maxMb || 5) * 1024 * 1024;
-        if (file.size > max) { toast(`Images can be up to ${input.dataset.maxMb || 5} MB.`, { error: true }); input.value = ""; return; }
-        const url = URL.createObjectURL(file);
-        if (input.multiple) {
-          const strip = document.getElementById(input.dataset.thumbs);
-          if (strip) {
-            strip.innerHTML = "";
-            Array.from(input.files).slice(0, 6).forEach((f) => {
-              const img = document.createElement("img");
-              img.src = URL.createObjectURL(f); img.alt = ""; img.style.cssText = "width:64px;height:64px;object-fit:cover;border-radius:10px";
-              strip.appendChild(img);
-            });
-            strip.hidden = false;
-          }
-        }
-        let img = box.querySelector("img.photo");
-        if (!img) { img = document.createElement("img"); img.className = "photo"; img.alt = ""; box.prepend(img); }
-        img.src = url;
-        box.classList.add("has-photo");
-        $$("[data-preview-hide]", box).forEach((n) => { n.hidden = true; });
-        $$("[data-preview-show]", box).forEach((n) => { n.hidden = false; });
-      });
-    });
-  }
-
-  function initRanges(root) {
-    $$("[data-range]", root).forEach((box) => {
-      if (box.dataset.bound) return;
-      box.dataset.bound = "1";
-      const [a, b] = $$("input[type=range]", box);
-      const bar = $(".range", box);
-      const scope = box.closest("form") || box.parentNode;
-      const paint = () => {
-        let lo = +a.value, hi = +b.value;
-        if (lo > hi) { [lo, hi] = [hi, lo]; }
-        const max = +a.max || 500;
-        const p1 = (lo / max) * 100, p2 = (hi / max) * 100;
-        if (bar) bar.style.background = `linear-gradient(90deg,var(--line) 0 ${p1}%,var(--accent) ${p1}% ${p2}%,var(--line) ${p2}%)`;
-        $$("[data-range-min]", scope).forEach((n) => { n.textContent = "$" + lo; });
-        $$("[data-range-max]", scope).forEach((n) => { n.textContent = "$" + hi; });
-      };
-      [a, b].forEach((i) => i.addEventListener("input", paint));
-      paint();
-    });
-  }
-
   // ------------------------------------------------------------------ init
   function initAll(root) {
     initChips(root);
     initSwitches(root);
     initChecks(root);
     initForms(root);
-    initInfinite(root);
-    initPreviews(root);
-    initRanges(root);
     $$("[data-scroll-bottom]", root).forEach((el) => { el.scrollTop = el.scrollHeight; window.scrollTo(0, document.body.scrollHeight); });
   }
 

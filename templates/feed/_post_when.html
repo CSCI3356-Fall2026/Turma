@@ -1,3 +1,0 @@
-<label class="f{% if cls %} {{ cls }}{% endif %}">{{ label }}<select name="when" data-reveal="{{ p }}-when-at" data-reveal-on="custom"{% if form.errors.when %} aria-invalid="true"{% endif %}>
-  {% for v, t in form.when_choices %}<option value="{{ v }}"{% if form.when == v %} selected{% endif %}>{{ t }}</option>{% endfor %}
-</select><input type="datetime-local" name="when_at" id="{{ p }}-when-at" value="{{ form.when_at }}" aria-label="Date and time"{% if form.when != "custom" %} hidden{% endif %}>{% if form.errors.when %}<span class="err">{{ form.errors.when }}</span>{% endif %}</label>

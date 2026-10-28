@@ -1,36 +1,70 @@
 # Turma
 
-The verified social platform for Boston College students: events, clubs, a campus marketplace,
-messaging and connections. Built with Django 5.2 (server-rendered) and a small plain-JavaScript file.
+A verified student community for Boston College, built with Django 5.2,
+server-rendered templates, and plain JavaScript.
 
-## Run it locally
+The current implementation includes the landing page, Google sign-in, onboarding,
+a student homepage feed, messaging/connections, profiles, and settings.
+Marketplace, events, and clubs are reserved for future team development; their
+active implementations have been removed. The landing page keeps its original
+product vision and campus photos.
+
+## Run locally
 
 ```bash
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 .venv/bin/python manage.py migrate
-.venv/bin/python manage.py seed --as you@bc.edu --name "Your N."   # demo data on your account
 .venv/bin/python manage.py runserver
 ```
 
-Open http://localhost:8000 and click **Continue with your BC Google account**. Any verified
-`@bc.edu` Google account can sign in; other accounts are blocked. The Google client is already in the
-committed `.env`, so there is nothing to set up. See `docs/google-auth.md`.
+Open http://localhost:8000 and choose **Continue with your BC Google account**.
+Any verified `@bc.edu` Google account can sign in. The shared Google client remains
+in the committed `.env`; see [Google sign-in](docs/google-auth.md).
 
-The app runs on a **demo clock**: Fri Oct 17, 2025, 5:30pm ET, so "tonight" matches the mockups.
-`seed` resets all data. Without `--as`, it loads the demo data for a sample student nobody can sign in as.
+Onboarding collects a photo, academic programs and interests, then offers people
+to connect with. Club selection is no longer a step. Home supports student posts,
+links, interest tags and filters, All/Friends/Suggested tabs, likes, and comments.
+Messaging supports direct and group chats between accepted connections.
 
-- Test the error states with `?fail=1` (turn off with `?fail=0`) and the offline bar with `?offline=1`.
-
-## Tests
+Optional demo data:
 
 ```bash
-.venv/bin/python manage.py test
+.venv/bin/python manage.py seed --as you@bc.edu --name "Your N."
 ```
 
-## More
+`seed` resets existing demo data. Skip it to start with an empty project database.
+It now creates only student profiles, connections, student posts, and one direct
+conversation. The demo clock starts on October 17, 2025 at 5:30pm ET; set
+`DEMO_CLOCK=off` to use real time. Session flags `?fail=1` and `?offline=1` still
+exercise error/offline states; set either to `0` to clear it.
 
-- `docs/ARCHITECTURE.md` explains how the code is organized and the shared components.
-- `docs/landing-page-copy.md` and `docs/landing-page-structure.md` describe the landing page.
-- Landing page photos are from Wikimedia Commons under free licenses; credits are in the page footer
-  and `accounts/landing.py`.
+## Existing databases
+
+Back up the database and uploads before upgrading. `migrate` preserves students,
+student-authored posts, connections, and messages, but **drops events, clubs,
+marketplace data, club-authored posts, and retired feature preferences**.
+Existing marketplace conversations become direct chats; club conversations become
+group chats with their members preserved. Restoring the pre-upgrade database
+backup is required to recover retired feature data.
+
+The `clubs/`, `events/`, and `market/` packages contain only historical migrations
+and minimal app registrations. Keep them installed so both fresh databases and
+older project databases can migrate correctly. They expose no feature models,
+services, pages, or actions.
+
+## Tests and documentation
+
+```bash
+.venv/bin/python manage.py check
+.venv/bin/python manage.py makemigrations --check --dry-run
+.venv/bin/python manage.py test --noinput
+```
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Cleanup scope, contributor preservation, migrations and verification](docs/RESET-ASSESSMENT.md)
+- [Approved reset design](docs/superpowers/specs/2026-10-28-project-reset-design.md)
+- [Landing page structure](docs/landing-page-structure.md) and [copy](docs/landing-page-copy.md)
+
+Landing photos retain their original licenses and attribution in the footer,
+[photo credits](/credits), and `accounts/landing.py`.

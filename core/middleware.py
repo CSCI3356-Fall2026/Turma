@@ -66,7 +66,4 @@ class AuthGateMiddleware:
         if path.startswith("/onboarding") and user.onboarding_complete:  # type: ignore[attr-defined]
             return HttpResponseRedirect("/")
 
-        from events.services import run_reminders
-
-        run_reminders(user)  # type: ignore[arg-type]
         return self.get_response(request)

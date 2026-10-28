@@ -10,8 +10,8 @@
 {% if not failed %}
 <form class="tabs" method="get" action="/messages" role="tablist" aria-label="Filter messages" data-msg-filter>
   <button name="filter" value="all" role="tab" class="{% if filter == 'all' %}on{% endif %}" aria-selected="{% if filter == 'all' %}true{% else %}false{% endif %}">All</button>
-  <button name="filter" value="market" role="tab" class="{% if filter == 'market' %}on{% endif %}" aria-selected="{% if filter == 'market' %}true{% else %}false{% endif %}">Market · {{ counts.market }}</button>
-  <button name="filter" value="club" role="tab" class="{% if filter == 'club' %}on{% endif %}" aria-selected="{% if filter == 'club' %}true{% else %}false{% endif %}">Clubs · {{ counts.club }}</button>
+  <button name="filter" value="dm" role="tab" class="{% if filter == 'dm' %}on{% endif %}" aria-selected="{% if filter == 'dm' %}true{% else %}false{% endif %}">Direct · {{ counts.dm }}</button>
+  <button name="filter" value="group" role="tab" class="{% if filter == 'group' %}on{% endif %}" aria-selected="{% if filter == 'group' %}true{% else %}false{% endif %}">Groups · {{ counts.group }}</button>
 </form>
 {% endif %}
 {% endblock %}
@@ -25,7 +25,7 @@
   <div class="list card" id="m-thread-list" style="border-radius:0;border-width:0 0 1px">
     {% if pending %}<a class="item" href="/connections" style="background:var(--gold-soft)">{% avatar icon="users" color="c4" %}<div class="grow"><b>Connection requests · {{ pending }}</b><span class="xs muted">{{ banner }}</span></div>{% icon "arrow" %}</a>{% endif %}
     {% for r in rows %}
-      <a class="item" data-k="{{ r.filter_kind }}"{% if filter != "all" and r.filter_kind != filter %} hidden{% endif %} href="{{ r.href }}">{% avatar r %}<div class="grow"><b>{{ r.title }}{% if r.verified %} {% vt %}{% endif %}</b><span class="xs muted">{{ r.preview }}</span></div>{% if r.is_club %}{% if r.unread %}<span class="badge gold" aria-label="{{ r.unread }} unread">{{ r.unread }}</span>{% endif %}{% elif r.unread %}<span class="unread" role="img" aria-label="Unread"></span>{% endif %}</a>
+      <a class="item" data-k="{{ r.filter_kind }}"{% if filter != "all" and r.filter_kind != filter %} hidden{% endif %} href="{{ r.href }}">{% avatar r %}<div class="grow"><b>{{ r.title }}{% if r.verified %} {% vt %}{% endif %}</b><span class="xs muted">{{ r.preview }}</span></div>{% if r.unread %}<span class="unread" role="img" aria-label="Unread"></span>{% endif %}</a>
     {% endfor %}
   </div>
   {% endif %}
@@ -46,7 +46,6 @@
 {% include "messaging/_newchat.html" with p="d" %}
 {% if t and not failed %}
   {% include "messaging/_more.html" with p="d" %}
-  {% if show_mark_sold %}{% include "components/mark_sold.html" with item=listing p="d" %}{% endif %}
 {% endif %}
 {% endblock %}
 {% block scripts %}{% include "messaging/_scripts.html" %}{% endblock %}

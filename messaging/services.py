@@ -4,11 +4,9 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Q
 
 from accounts.models import User
 from accounts.services import ServiceError, are_connected, blocked_ids, notify
-from clubs.models import Club
 from core.clock import now
 
 from .models import Message, Thread, ThreadState
@@ -19,35 +17,29 @@ NOTIFY_EVERY = timedelta(minutes=10)
 # ---------------------------------------------------------------- access
 
 def is_participant(me: User, t: Thread) -> bool:
-    if t.is_group_chat:
-        return bool(t.club_id) and t.club.memberships.filter(user=me).exists()
     return t.participants.filter(pk=me.pk).exists()
 
 
+
 def other_user(me: User, t: Thread) -> User | None:
-    if t.kind in ("dm", "market"):
+    if t.kind == "dm":
         return t.participants.exclude(pk=me.pk).first()
     return None
 
 
 def threads_for(me: User) -> list[Thread]:
-    my_clubs = list(me.memberships.values_list("club_id", flat=True))
-    qs = (
-        Thread.objects.filter(Q(participants=me) | Q(kind="club", inquiry=False, club_id__in=my_clubs))
-        .distinct()
-        .select_related("club", "listing")
-    )
     hidden = blocked_ids(me)
     out = []
-    for t in qs:
-        o = other_user(me, t)
-        if o is not None and o.pk in hidden:
+    for thread in Thread.objects.filter(participants=me).distinct():
+        other = other_user(me, thread)
+        if other is not None and other.pk in hidden:
             continue
-        if not t.messages.exists() and t.kind != "club":
-            continue  # empty draft threads stay hidden until the first message
-        out.append(t)
-    out.sort(key=lambda t: last_at(t), reverse=True)
+        if not thread.messages.exists():
+            continue
+        out.append(thread)
+    out.sort(key=last_at, reverse=True)
     return out
+
 
 
 def last_message(t: Thread) -> Message | None:
@@ -107,12 +99,8 @@ class ThreadRow:
     preview: str
     short_preview: str
     unread: int
-    filter_kind: str  # "market" | "club" | "dm"
+    filter_kind: str  # "dm" | "group"
     href: str
-
-    @property
-    def is_club(self) -> bool:
-        return self.filter_kind == "club"
 
     @property
     def name(self) -> str:  # lets {% avatar row %} use the title as the photo alt text
@@ -120,32 +108,17 @@ class ThreadRow:
 
 
 def thread_row(me: User, t: Thread) -> ThreadRow:
-    from core.fmt import first_name, price_text
+    from core.fmt import first_name
 
     m = last_message(t)
     text = m.text if m else ""
     o = other_user(me, t)
     unread = unread_count(me, t)
-    if t.kind == "club":
-        club = t.club
-        title = f"{club.short_name} chat" if t.is_group_chat else club.name
-        preview = f"{first_name(m.sender.name)}: “{text}”" if m and m.sender_id != me.pk else (f"You: {text}" if m else "")
-        short = f"{unread} new" if unread else text
-        return ThreadRow(t, title, club.initials, club.color, "", False, preview, short, unread, "club", f"/messages/{t.pk}")
-    if t.kind == "market":
-        item = t.listing
-        title = o.name if o else "Market"
-        preview = f"{item.title} · “{text}”" if item else text
-        short = f"{item.title} {price_text(item.price)}" if item else text
-        return ThreadRow(
-            t, title, o.initials if o else "", o.color if o else "", o.photo_url if o else "", True, preview, short, unread,
-            "market", f"/messages/{t.pk}",
-        )
     if t.kind == "group":
         names = [u.first for u in t.participants.exclude(pk=me.pk)[:3]]
         title = t.name or ", ".join(names)
         preview = f"{first_name(m.sender.name)}: {text}" if m and m.sender_id != me.pk else text
-        return ThreadRow(t, title, "".join(n[0] for n in names[:2]), "c3", "", False, preview, text, unread, "dm", f"/messages/{t.pk}")
+        return ThreadRow(t, title, "".join(n[0] for n in names[:2]), "c3", "", False, preview, text, unread, "group", f"/messages/{t.pk}")
     title = o.name if o else "Conversation"
     return ThreadRow(
         t, title, o.initials if o else "", o.color if o else "", o.photo_url if o else "", True, text, text, unread,
@@ -154,47 +127,35 @@ def thread_row(me: User, t: Thread) -> ThreadRow:
 
 
 def rows_for(me: User, kind: str = "all") -> list[ThreadRow]:
-    """kind: all | market | club. DM and group threads only show under All."""
+    """Filter direct and group conversations."""
     rows = [thread_row(me, t) for t in threads_for(me)]
-    if kind in ("market", "club"):
+    if kind in ("dm", "group"):
         rows = [r for r in rows if r.filter_kind == kind]
     return rows
 
 
-def counts(me: User) -> dict[str, int]:
-    rows = rows_for(me)
-    return {
-        "market": sum(1 for r in rows if r.filter_kind == "market"),
-        "club": sum(1 for r in rows if r.filter_kind == "club"),
-    }
 
 
-def market_role(me: User, t: Thread) -> str:
-    """'seller' | 'buyer' | ''."""
-    if t.kind != "market" or not t.listing_id:
-        return ""
-    return "seller" if t.listing.seller_id == me.pk else "buyer"
+
+
 
 
 def member_count(t: Thread) -> int:
-    if t.club_id and t.is_group_chat:
-        return t.club.member_count
     return t.participants.count()
+
 
 
 # ---------------------------------------------------------------- permissions
 
 def can_send(me: User, t: Thread) -> tuple[bool, str]:
-    """Messaging is connections-only, except club group chats (members) and club inquiries."""
+    """Only participants who remain connected may send messages."""
     if not is_participant(me, t):
         return False, "You’re not part of this conversation."
-    if t.kind == "club":
-        return True, ""
     others = list(t.participants.exclude(pk=me.pk))
     hidden = blocked_ids(me)
     if any(o.pk in hidden for o in others):
         return False, "You can’t message this person."
-    if t.kind in ("dm", "market") and others and not are_connected(me, others[0]):
+    if t.kind == "dm" and others and not are_connected(me, others[0]):
         return False, "You’re no longer connected. Connect again to message."
     if t.kind == "group" and not all(are_connected(me, o) for o in others):
         return False, "You’re no longer connected. Connect again to message."
@@ -213,8 +174,7 @@ def send(me: User, t: Thread, text: str) -> Message:
     with transaction.atomic():
         msg = Message.objects.create(thread=t, sender=me, text=text[:2000])
         mark_read(me, t)
-        if t.kind != "club" or t.inquiry:
-            _notify_recipients(me, t, msg)
+        _notify_recipients(me, t, msg)
     return msg
 
 
@@ -228,12 +188,7 @@ def _notify_recipients(me: User, t: Thread, msg: Message) -> None:
         if st.last_notified_at and now() - st.last_notified_at < NOTIFY_EVERY:
             continue
         snippet = msg.text if len(msg.text) <= 60 else msg.text[:57] + "…"
-        if t.kind == "market" and t.listing and t.listing.seller_id == r.pk:
-            n = notify(r, "market_inquiry", f"{me.first} asked about {t.listing.title}: “{snippet}”",
-                       href=f"/messages/{t.pk}", actor=me, thread=t)
-        else:
-            meta = "Market message" if t.kind == "market" else "Message"
-            n = notify(r, "message", f"{me.first}: “{snippet}”", href=f"/messages/{t.pk}", actor=me, thread=t, meta=meta)
+        n = notify(r, "message", f"{me.first}: “{snippet}”", href=f"/messages/{t.pk}", actor=me, thread=t)
         if n:
             st.last_notified_at = now()
             st.save(update_fields=["last_notified_at"])
@@ -276,46 +231,16 @@ def existing_dm(me: User, other: User) -> Thread | None:
     return Thread.objects.filter(kind="dm", participants=me).filter(participants=other).first()
 
 
-def market_thread(me: User, listing) -> tuple[Thread, bool]:
-    """Opens or creates the market thread with the seller. Returns (thread, created)."""
-    if listing.seller_id == me.pk:
-        raise ServiceError("This is your listing.")
-    if not are_connected(me, listing.seller):
-        raise ServiceError(f"Messaging opens once {listing.seller.first} accepts.")
-    t = Thread.objects.filter(kind="market", listing=listing, participants=me).first()
-    if t:
-        return t, False
-    with transaction.atomic():
-        t = Thread.objects.create(kind="market", listing=listing)
-        t.participants.add(me, listing.seller)
-    return t, True
 
 
-def club_inquiry(me: User, club: Club) -> Thread:
-    """Club 'Message': an inquiry thread with the club's officers (allowed for any student)."""
-    t = Thread.objects.filter(kind="club", inquiry=True, club=club, participants=me).first()
-    if t:
-        return t
-    officers = [m.user for m in club.memberships.filter(role="officer").select_related("user")]
-    with transaction.atomic():
-        t = Thread.objects.create(kind="club", inquiry=True, club=club, name=club.name)
-        t.participants.add(me, *[o for o in officers if o.pk != me.pk])
-    return t
 
 
-def ensure_group_thread(club: Club) -> Thread:
-    t = Thread.objects.filter(kind="club", inquiry=False, club=club).first()
-    if t:
-        return t
-    return Thread.objects.create(kind="club", club=club, name=f"{club.short_name} chat")
 
 
-def group_chat_for(me: User, club: Club) -> Thread:
-    if not club.memberships.filter(user=me).exists():
-        raise ServiceError("The group chat is members only.")
-    if not club.has_group_chat:
-        return club_inquiry(me, club)
-    return ensure_group_thread(club)
+
+
+
+
 
 
 def recent_contacts(me: User) -> list[User]:
@@ -324,7 +249,7 @@ def recent_contacts(me: User) -> list[User]:
 
     people = list(friends(me))
     last: dict[str, object] = {}
-    for t in Thread.objects.filter(kind__in=["dm", "group", "market"], participants=me):
+    for t in Thread.objects.filter(kind__in=["dm", "group"], participants=me):
         when = last_at(t)
         for u in t.participants.exclude(pk=me.pk):
             if u.pk not in last or when > last[u.pk]:  # type: ignore[operator]
@@ -334,27 +259,9 @@ def recent_contacts(me: User) -> list[User]:
     return people
 
 
-QUICK_REPLIES_BUYER = ["Still available?", "Lowest price?"]
-QUICK_REPLIES_SELLER = ["Suggest another time"]
 
 
-def quick_replies(me: User, t: Thread) -> list[dict[str, str]]:
-    """Chips under market threads. 'label' is shown, 'text' is inserted into the input."""
-    role = market_role(me, t)
-    if not role:
-        return []
-    spot = t.listing.meetup_spot
-    if role == "buyer":
-        short = spot.replace(" Library lobby", " lobby")
-        return [
-            {"label": short, "text": f"Can we meet at {spot}?", "icon": "pin"},
-            {"label": "Still available?", "text": "Still available?", "icon": ""},
-            {"label": "Lowest price?", "text": "Lowest price?", "icon": ""},
-        ]
-    return [
-        {"label": "Insert safe spot", "text": f"Let’s meet at {spot}, it’s a campus safe spot.", "icon": "pin"},
-        {"label": "Suggest another time", "text": "Could we do another time? I’m free ", "icon": ""},
-    ]
+
 
 
 # ---------------------------------------------------------------- page helpers (Messages / Connections views)
@@ -392,8 +299,3 @@ def connected_since(me: User, other: User):
 
     c = connection_with(me, other)
     return c.accepted_at if c and c.status == Connection.ACCEPTED else None
-
-
-def short_spot(listing) -> str:
-    """'O’Neill Library lobby' → 'O’Neill lobby' (listing cards and the buyer quick reply)."""
-    return listing.meetup_spot.replace(" Library lobby", " lobby")

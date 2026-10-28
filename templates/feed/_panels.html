@@ -1,51 +1,13 @@
-{% comment %}
-The three Home feed panels for one shell (p = "m" / "d"). Inactive panels are parked inside a
-<template> (restored on tab switch) so ids inside repeated posts stay unique in the live DOM.
-{% endcomment %}
-{% if failed %}
-  {% include "feed/_feed_error.html" %}
-{% else %}
+{% if failed %}{% include "feed/_feed_error.html" %}{% else %}
 <div id="{{ p }}-feed-all" role="tabpanel" class="stack"{% if tab != "all" %} hidden{% endif %}>{% if tab != "all" %}<template data-parked>{% endif %}
-  {% if p == "m" %}
-    {% if flyers %}
-    <div class="strip">
-      {% for fl in flyers %}
-      <div style="flex:0 0 250px"><div class="flyer" style="aspect-ratio:4/4.6" data-href="/events/{{ fl.ev.pk }}" role="link" tabindex="0" aria-label="{{ fl.ev.title }}">{% include "components/flyer_top.html" with ev=fl.ev %}<div class="bot"><div class="t">{{ fl.ev.title }}</div><div class="row between" style="margin-top:6px;align-items:center"><div class="xs">{{ fl.meta }}</div>{% include "components/rsvp_button.html" with ev=fl.ev state=fl.state style="flyer" uid="m" home=True %}</div></div></div></div>
-      {% endfor %}
-    </div>
-    {% else %}{% include "feed/_tonight_empty.html" %}{% endif %}
-    {% for c in posts_all %}
-      {% include "components/club_post.html" with p="m" %}
-      {% if forloop.first %}{% include "feed/_market_row.html" %}{% endif %}
-    {% empty %}
-      {% include "feed/_feed_empty.html" %}
-      {% include "feed/_market_row.html" %}
-    {% endfor %}
-    {% if banner %}<a class="card pad" href="{{ banner.href }}" style="display:block;background:linear-gradient(135deg,var(--maroon),var(--maroon-d));color:#fff;border:0"><div class="h3" style="color:var(--gold)">{{ banner.eyebrow }}</div><div class="sm">{{ banner.line }}</div></a>{% endif %}
-  {% else %}
-    <div class="row between"><div class="h2">Happening tonight</div></div>
-    {% if flyers %}
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">{% for fl in flyers %}{% include "feed/_flyer_wide.html" with ev=fl.ev line=fl.meta %}{% endfor %}</div>
-    {% else %}{% include "feed/_tonight_empty.html" %}{% endif %}
-    {% for c in posts_all %}{% include "components/club_post.html" with p="d" %}{% empty %}{% include "feed/_feed_empty.html" %}{% endfor %}
-  {% endif %}
+{% for c in posts_all %}{% include "components/post.html" %}{% empty %}{% include "feed/_feed_empty.html" %}{% endfor %}
 {% if tab != "all" %}</template>{% endif %}</div>
-
 <div id="{{ p }}-feed-friends" role="tabpanel" class="stack"{% if tab != "friends" %} hidden{% endif %}>{% if tab != "friends" %}<template data-parked>{% endif %}
-  <div class="state info">{% icon "users" %}Only people and clubs you follow show up here.</div>
-  {% if p == "m" and friends_empty or p == "d" and friends_empty_d %}
-    {% include "feed/_friends_empty.html" %}
-  {% else %}
-    {% for c in posts_friends %}{% include "components/club_post.html" %}{% endfor %}
-    {% if friends_flyer %}{% include "feed/_flyer_wide.html" with ev=friends_flyer.0 line=friends_flyer_line %}{% endif %}
-    {% if p == "m" %}{% for cc in club_cards %}<a class="card pad" href="/clubs/{{ cc.club.pk }}" style="display:block"><div class="h2">{{ cc.club.name }}</div><div class="sm muted">{{ cc.line }}</div></a>{% endfor %}{% endif %}
-  {% endif %}
+<div class="state info">{% icon "users" %}Posts from your connections.</div>
+{% for c in posts_friends %}{% include "components/post.html" %}{% empty %}{% include "feed/_friends_empty.html" %}{% endfor %}
 {% if tab != "friends" %}</template>{% endif %}</div>
-
 <div id="{{ p }}-feed-suggested" role="tabpanel" class="stack"{% if tab != "suggested" %} hidden{% endif %}>{% if tab != "suggested" %}<template data-parked>{% endif %}
-  <div class="state ok">{% icon "spark" %}{% if p == "m" %}{{ sug_banner_m }}{% else %}{{ sug_banner_d }}{% endif %}</div>
-  {% for c in posts_suggested %}{% include "components/club_post.html" %}{% endfor %}
-  {% if sug_event %}{% include "feed/_suggested_event.html" with ev=sug_event state=sug_state uid=p %}{% endif %}
-  {% if not posts_suggested and not sug_event %}{% include "feed/_feed_empty.html" %}{% endif %}
+<div class="state ok">{% icon "spark" %}Posts matching your interests.</div>
+{% for c in posts_suggested %}{% include "components/post.html" %}{% empty %}{% include "feed/_feed_empty.html" %}{% endfor %}
 {% if tab != "suggested" %}</template>{% endif %}</div>
 {% endif %}

@@ -192,8 +192,7 @@ def requests_banner_text(me: User) -> str:
 
 # ---------------------------------------------------------------- reasons & suggestions
 
-def _club_ids(user: User) -> set[str]:
-    return set(user.memberships.values_list("club_id", flat=True))
+
 
 
 def mutual_friend_count(me: User, other: User) -> int:
@@ -201,14 +200,7 @@ def mutual_friend_count(me: User, other: User) -> int:
 
 
 def reason_line(me: User, other: User) -> str:
-    """Why this person (spec §11.8): shared clubs, mutual connections, shared interest, else major."""
-    from clubs.models import Club
-
-    shared = _club_ids(me) & _club_ids(other)
-    if len(shared) == 1:
-        return f"also in {Club.objects.get(pk=next(iter(shared))).name}"
-    if len(shared) > 1:
-        return f"{len(shared)} mutual clubs"
+    """Explain a student suggestion using visible profile data and mutual connections."""
     mutual = mutual_friend_count(me, other)
     if mutual:
         major = f"{other.major} · " if other.major and can_see_major(me, other) else ""
@@ -219,21 +211,10 @@ def reason_line(me: User, other: User) -> str:
     return other.major if other.major and can_see_major(me, other) else "BC student"
 
 
-def connected_reason(me: User, other: User) -> str:
-    """'2 mutual clubs' | 'Data Science Society' | 'Live music' | 'Market seller'."""
-    from clubs.models import Club
 
-    shared = _club_ids(me) & _club_ids(other)
-    if len(shared) > 1:
-        return f"{len(shared)} mutual clubs"
-    if shared:
-        return Club.objects.get(pk=next(iter(shared))).name
-    common = [i for i in other.interests if i in me.interests]
-    if common:
-        return common[0]
-    if other.listings.exists():
-        return "Market seller"
-    return other.major or "BC student"
+def connected_reason(me: User, other: User) -> str:
+    return reason_line(me, other)
+
 
 
 @dataclass
@@ -245,14 +226,12 @@ class PersonSuggestion:
 
 def suggest_people(me: User, by: str = "all", limit: int = 3) -> list[PersonSuggestion]:
     """People you may know: not connected, no pending request, not blocked.
-    by = 'year' | 'interest' | 'club' | 'all' (onboarding step 5 re-ranks/filters)."""
+    by = 'year' | 'interest' | 'all' (onboarding step 4 re-ranks/filters)."""
     exclude = connected_ids(me) | blocked_ids(me) | {me.pk}
     pending = Connection.objects.filter(Q(from_user=me) | Q(to_user=me), status=Connection.PENDING)
     exclude |= {c.other(me).pk for c in pending.select_related("from_user", "to_user")}
-    mine = _club_ids(me)
     out: list[PersonSuggestion] = []
     for u in User.objects.exclude(pk__in=exclude).filter(onboarding_complete=True, is_staff=False):
-        shared_clubs = len(mine & _club_ids(u))
         shared_interests = len(set(me.interests) & set(u.interests))
         same_year = bool(me.class_year) and me.class_year == u.class_year
         mutual = mutual_friend_count(me, u)
@@ -260,9 +239,7 @@ def suggest_people(me: User, by: str = "all", limit: int = 3) -> list[PersonSugg
             continue
         if by == "interest" and not shared_interests:
             continue
-        if by == "club" and not shared_clubs:
-            continue
-        score = (shared_clubs * 5 + mutual * 3 + shared_interests * 2 + theme_overlap(me.interests, u.interests)
+        score = (mutual * 3 + shared_interests * 2 + theme_overlap(me.interests, u.interests)
                  + (2 if same_year else 0) + (1 if u.major == me.major else 0))
         if by == "all" and score == 0:
             continue
@@ -272,24 +249,8 @@ def suggest_people(me: User, by: str = "all", limit: int = 3) -> list[PersonSugg
 
 
 def onboarding_reason(me: User, other: User, by: str) -> str:
-    """'CS major · Also in Data Science Society', 'Running · 2 mutual clubs', 'Undeclared · Live music, CS'."""
-    from clubs.models import Club
-    from core.fmt import major_short
+    return reason_line(me, other)
 
-    major = major_short(other.major)
-    shared = _club_ids(me) & _club_ids(other)
-    common = [i for i in other.interests if i in me.interests]
-    if by == "club" or (by != "interest" and shared):
-        if len(shared) == 1:
-            return f"{major + ' major · ' if major else ''}Also in {Club.objects.get(pk=next(iter(shared))).name}"
-        if shared:
-            lead = common[0] if common else major
-            return f"{lead} · {len(shared)} mutual clubs"
-    if common:
-        return f"{major} · {', '.join(common[:2])}" if major else ", ".join(common[:2])
-    if by == "all":
-        return reason_line(me, other)
-    return f"{major} major" if major else "BC student"
 
 
 # ---------------------------------------------------------------- privacy
@@ -308,9 +269,7 @@ def can_see_major(me: User, other: User) -> bool:
     return _visible(other.privacy_major_minor, me, other)
 
 
-def can_see_connection_details(me: User, other: User) -> bool:
-    """Clubs and RSVPs on a profile are connections-only."""
-    return me.pk == other.pk or are_connected(me, other)
+
 
 
 # ---------------------------------------------------------------- notifications
@@ -318,26 +277,18 @@ def can_see_connection_details(me: User, other: User) -> bool:
 PREF_FOR_KIND = {
     "connection_request": "pref_connection_requests",
     "connection_accepted": "pref_connection_requests",
-    "rsvp_to_your_event": "pref_rsvps",
-    "event_reminder": "pref_event_reminders",
     "message": "pref_messages",
-    "club_update": "pref_clubs",
-    "market_inquiry": "pref_market",
 }
 META_FOR_KIND = {
     "connection_request": "Connections",
     "connection_accepted": "Connections",
-    "rsvp_to_your_event": "RSVP to your event",
-    "event_reminder": "Event reminder",
     "message": "Message",
-    "club_update": "Club",
-    "market_inquiry": "Market message",
 }
 
 
 def notify(
     user: User, kind: str, text: str, *, href: str, actor: User | None = None,
-    club=None, thread=None, meta: str | None = None,
+    thread=None, meta: str | None = None,
 ) -> Notification | None:
     """Deliver a notification if the matching pref is on. In-app is always on when it's
     delivered; email is logged only if the user's email pref is on (spec §8.11)."""
@@ -349,7 +300,7 @@ def notify(
         return None
     n = Notification.objects.create(
         user=user, kind=kind, text=text, meta=meta or META_FOR_KIND[kind], href=href,
-        actor=actor, club=club, thread=thread,
+        actor=actor, thread=thread,
     )
     if user.pref_email:
         EmailLog.objects.create(to=user.email, subject=text)
@@ -362,7 +313,7 @@ def has_unseen_notifications(me: User) -> bool:
 
 def recent_notifications(me: User, limit: int = 20) -> list[Notification]:
     hidden = blocked_ids(me)
-    rows = me.notifications.select_related("actor", "club")[: limit + 10]
+    rows = me.notifications.select_related("actor")[: limit + 10]
     return [n for n in rows if n.actor_id is None or n.actor_id not in hidden][:limit]
 
 
@@ -455,56 +406,34 @@ def sign_in_with_google_profile(
 PRIVACY_SHORT = {"everyone": "Everyone", "connections": "Connections"}
 PRIVACY_LONG = {"everyone": "Everyone", "connections": "Connections only"}
 PREF_FIELDS = [
-    "pref_connection_requests", "pref_messages", "pref_rsvps", "pref_event_reminders",
-    "pref_clubs", "pref_market", "pref_email",
+    "pref_connection_requests", "pref_messages", "pref_email",
 ]
 
 
 def onboarding_people(me: User, by: str = "year", limit: int = 3) -> list[tuple[PersonSuggestion, str]]:
-    """Onboarding step 5: like suggest_people(), but people I've just sent a request to stay in the
+    """Onboarding step 4: like suggest_people(), but people I've just sent a request to stay in the
     list (shown as "Pending") so the list doesn't reshuffle after each tap. Returns (suggestion, rel)."""
     exclude = connected_ids(me) | blocked_ids(me) | {me.pk}
     received = Connection.objects.filter(to_user=me, status=Connection.PENDING).values_list("from_user_id", flat=True)
     exclude |= set(received)
     sent = set(Connection.objects.filter(from_user=me, status=Connection.PENDING).values_list("to_user_id", flat=True))
-    mine = _club_ids(me)
     rows: list[PersonSuggestion] = []
     for u in User.objects.exclude(pk__in=exclude).filter(onboarding_complete=True, is_staff=False):
-        shared_clubs = len(mine & _club_ids(u))
         shared_interests = len(set(me.interests) & set(u.interests))
         same_year = bool(me.class_year) and me.class_year == u.class_year
         if by == "year" and not same_year:
             continue
         if by == "interest" and not shared_interests:
             continue
-        if by == "club" and not shared_clubs:
-            continue
         mutual = mutual_friend_count(me, u)
-        score = (shared_clubs * 5 + mutual * 3 + shared_interests * 2 + theme_overlap(me.interests, u.interests)
+        score = (mutual * 3 + shared_interests * 2 + theme_overlap(me.interests, u.interests)
                  + (2 if same_year else 0) + (1 if u.major == me.major else 0))
         rows.append(PersonSuggestion(u, onboarding_reason(me, u, by), score))
     rows.sort(key=lambda s: (-s.score, s.user.name))
     return [(s, "sent" if s.user.pk in sent else "none") for s in rows[:limit]]
 
 
-def onboarding_event(me: User):
-    """Onboarding step 4: one upcoming public event matched to my interests (and major), soonest first."""
-    from clubs.services import MAJOR_INTERESTS
-    from core.constants import CATEGORY_INTERESTS
-    from events.services import visible_events
 
-    mine = set(me.interests) | set(MAJOR_INTERESTS.get(me.major or "", []))
-    horizon = now() + timedelta(days=14)
-    best, best_key = None, None
-    for ev in visible_events(me):
-        if ev.visibility != "public" or ev.host_user_id == me.pk or ev.start > horizon or ev.start < now():
-            continue
-        tags = set(ev.host_club.interests or CATEGORY_INTERESTS.get(ev.host_club.category, [])) if ev.host_club_id else set()
-        # Any interest/major match first, then the soonest (so tonight's matching event leads).
-        key = (not (mine & tags), ev.start)
-        if best_key is None or key < best_key:
-            best, best_key = ev, key
-    return best
 
 
 def major_line(user: User, *, year: bool = True) -> str:
@@ -544,14 +473,12 @@ def delete_user_account(user: User) -> None:
     """Permanently delete an account and completely wipe associated data.
 
     - Deletes any group chats created by the user (Option A).
-    - Deletes 1-on-1 DMs and market threads involving the user.
+    - Deletes 1-on-1 DMs involving the user.
     - Removes user from any other group chats; dissolves chats that drop below 2 participants.
     - Removes all connections and connection requests.
-    - Cleans up pending clubs created by user.
     - Cleans up uploaded photo.
-    - Cascades deletion of the User record (posts, comments, listings, RSVPs, ratings, notifications).
+    - Cascades deletion of the User record (posts, comments, notifications).
     """
-    from clubs.models import Club
     from messaging.models import Thread
 
     with transaction.atomic():
@@ -562,17 +489,14 @@ def delete_user_account(user: User) -> None:
             if first_msg and first_msg.sender_id == user.pk:
                 t.delete()
 
-        # 2. DMs and market threads involving the user
-        Thread.objects.filter(kind__in=["dm", "market"], participants=user).delete()
+        # 2. DMs involving the user
+        Thread.objects.filter(kind="dm", participants=user).delete()
 
         # 3. For any remaining group chats where user was merely a participant:
         for t in Thread.objects.filter(kind="group", participants=user):
             t.participants.remove(user)
             if t.participants.count() < 2:
                 t.delete()
-
-        # 4. Pending clubs created by user
-        Club.objects.filter(created_by=user, status="pending").delete()
 
         # 5. Connections
         Connection.objects.filter(Q(from_user=user) | Q(to_user=user)).delete()

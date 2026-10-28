@@ -1,3 +1,0 @@
-{# Flyer art + top row: date badge (TONIGHT/7PM or OCT/17) and price pill. ev = Event. #}
-<div class="art {{ ev.gradient }}" aria-hidden="true">{% if ev.photo_url %}<img class="photo" src="{{ ev.photo_url }}" alt="" loading="lazy">{% endif %}{% icon ev.icon %}</div>
-<div class="top">{% with d=ev.start|flyer_date %}<div class="date"><small>{{ d.small }}</small><b>{{ d.big }}</b></div>{% endwith %}<span class="price{% if ev.is_free %} free{% endif %}">{% if ev.is_free %}Free{% else %}${{ ev.price|floatformat:"-2" }}{% endif %}</span></div>

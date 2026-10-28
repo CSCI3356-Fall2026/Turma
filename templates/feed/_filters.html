@@ -5,15 +5,6 @@ GET /?f=1 saves them in the session. Clear resets the controls and keeps the pan
 <form method="get" action="/" class="stack" {% if p == "m" %}style="gap:14px"{% else %}style="padding:14px"{% endif %} data-home-filters>
   <input type="hidden" name="f" value="1"><input type="hidden" name="tab" value="{{ tab }}">
   <div class="between row"><div class="h2" id="{{ p }}-filters-t">Filters</div><button type="button" class="link{% if p == 'd' %} sm{% endif %}" data-close>Close</button></div>
-  <div class="stack"><div class="h3" id="{{ p }}-fwhen-l">When</div>
-    <div class="chips wrap" data-chips="single-x" data-name="when" role="group" aria-labelledby="{{ p }}-fwhen-l"><button type="button" class="chip{% if filters.when == 'tonight' %} on{% endif %}" data-value="tonight">Tonight</button><button type="button" class="chip{% if filters.when == 'weekend' %} on{% endif %}" data-value="weekend">{% if p == "m" %}This weekend{% else %}Weekend{% endif %}</button></div>
-  </div>
-  <div class="stack"><div class="h3" id="{{ p }}-fprice-l">Price</div>
-    <div class="chips wrap" data-chips="single-x" data-name="free" role="group" aria-labelledby="{{ p }}-fprice-l"><button type="button" class="chip free{% if filters.free %} on{% endif %}" data-value="1">Free</button></div>
-  </div>
-  {% if p == "m" %}
-  <div class="row sm" style="align-items:center">{% icon "pin" %}<span class="sp b">Near me</span><button type="button" class="switch{% if filters.near_me %} on{% endif %}" role="switch" data-name="near" aria-label="Near me"></button></div>
-  {% elif filters.near_me %}<input type="hidden" name="near" value="1">{% endif %}
   <div class="stack"><div class="h3" id="{{ p }}-fint-l">Interests</div>
     <div class="chips wrap" data-chips="multi" data-name="interest" role="group" aria-labelledby="{{ p }}-fint-l">{% for name in interest_chips %}<button type="button" class="chip{% if name in filters.interests %} on{% endif %}" data-value="{{ name }}">{{ name }}</button>{% endfor %}</div>
   </div>

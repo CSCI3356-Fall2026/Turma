@@ -32,9 +32,6 @@ class User(AbstractUser):
     minor = models.CharField(max_length=60, blank=True, default="")
     bio = models.CharField(max_length=160, blank=True, default="")
     interests = models.JSONField(default=list, blank=True)
-    events_attended = models.PositiveIntegerField(default=0)
-    sales = models.PositiveIntegerField(default=0)
-    rating = models.FloatField(null=True, blank=True)
     reply_minutes = models.PositiveIntegerField(null=True, blank=True)
 
     privacy_bio_interests = models.CharField(max_length=12, choices=VISIBILITY_CHOICES, default="everyone")
@@ -43,14 +40,9 @@ class User(AbstractUser):
     # Notification preferences: True = "Instant", False = "Off". In-app and System are always on.
     pref_connection_requests = models.BooleanField(default=True)
     pref_messages = models.BooleanField(default=True)
-    pref_rsvps = models.BooleanField(default=True)
-    pref_event_reminders = models.BooleanField(default=True)
-    pref_clubs = models.BooleanField(default=True)
-    pref_market = models.BooleanField(default=True)
     pref_email = models.BooleanField(default=True)
 
     blocked = models.ManyToManyField("self", symmetrical=False, related_name="blocked_by", blank=True)
-    move_out_mode = models.BooleanField(default=False)
     onboarding_complete = models.BooleanField(default=False)
     created_at = models.DateTimeField(default=now)
 
@@ -92,9 +84,6 @@ class User(AbstractUser):
     def needs_onboarding(self) -> bool:
         return not (self.class_year and self.major)
 
-    @property
-    def rating_text(self) -> str:
-        return f"{self.rating:.1f}" if self.rating is not None else ""
 
 
 class Connection(models.Model):
@@ -127,11 +116,7 @@ class Notification(models.Model):
     KIND_CHOICES = [
         ("connection_request", "Connections"),
         ("connection_accepted", "Connections"),
-        ("rsvp_to_your_event", "RSVP to your event"),
-        ("event_reminder", "Event reminder"),
         ("message", "Message"),
-        ("club_update", "Club"),
-        ("market_inquiry", "Market"),
     ]
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="notifications")
     kind = models.CharField(max_length=24, choices=KIND_CHOICES)
@@ -139,7 +124,6 @@ class Notification(models.Model):
     meta = models.CharField(max_length=60)  # kind label shown before the time: "Connections"
     href = models.CharField(max_length=200)
     actor = models.ForeignKey(User, on_delete=models.CASCADE, null=True, blank=True, related_name="+")
-    club = models.ForeignKey("clubs.Club", on_delete=models.CASCADE, null=True, blank=True, related_name="+")
     thread = models.ForeignKey("messaging.Thread", on_delete=models.CASCADE, null=True, blank=True, related_name="+")
     seen = models.BooleanField(default=False)
     read = models.BooleanField(default=False)
@@ -164,7 +148,7 @@ class Report(models.Model):
     """Reports go to a moderation queue (spec §8.12)."""
 
     reporter = models.ForeignKey(User, on_delete=models.CASCADE, related_name="reports_made")
-    target_type = models.CharField(max_length=20)  # user | listing | post | comment | event | club | thread | problem
+    target_type = models.CharField(max_length=20)  # user | post | comment | thread | problem
     target_id = models.CharField(max_length=60, blank=True, default="")
     reason = models.CharField(max_length=60)
     details = models.TextField(blank=True, default="")

@@ -5,7 +5,7 @@
     /messages/<id>             thread (mobile) · two-pane with that thread selected (desktop)
     /messages/<id>/send        POST: send a message (fetch → JSON with the bubble HTML)
     /messages/<id>/read        POST: mark read (desktop auto-selected thread)
-    /messages/<id>/mute        POST: mute / unmute a club or group chat
+    /messages/<id>/mute        POST: mute / unmute a group chat
     /connections               requests / sent / connected (+ people search `?q=`)
 """
 
@@ -15,8 +15,7 @@ from typing import Any
 
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
-from django.template import TemplateDoesNotExist
-from django.template.loader import get_template, render_to_string
+from django.template.loader import render_to_string
 from django.urls import path
 from django.views.decorators.http import require_GET, require_http_methods, require_POST
 
@@ -29,21 +28,15 @@ from core.http import done, is_ajax
 from . import services as svc
 from .models import Message, Thread
 
-FILTERS = ("all", "market", "club")
+FILTERS = ("all", "dm", "group")
 CONN_TABS = {"requests": "req", "sent": "sent", "connected": "conn"}
-MARK_SOLD = "components/mark_sold.html"  # built by the Market pages (seller-only "Mark as sold")
 
 
-def _has_template(name: str) -> bool:
-    try:
-        get_template(name)
-    except TemplateDoesNotExist:
-        return False
-    return True
+
 
 
 def _thread_or_404(me: User, thread_id: str) -> Thread:
-    t = get_object_or_404(Thread.objects.select_related("club", "listing", "listing__seller"), pk=thread_id)
+    t = get_object_or_404(Thread.objects, pk=thread_id)
     if not svc.is_participant(me, t):
         raise Http404
     other = svc.other_user(me, t)
@@ -60,7 +53,7 @@ def _list_ctx(me: User) -> dict[str, Any]:
     pending = acc.received_requests(me).count()
     return {
         "rows": rows,
-        "counts": {k: sum(1 for r in rows if r.filter_kind == k) for k in ("market", "club")},
+        "counts": {k: sum(1 for r in rows if r.filter_kind == k) for k in ("dm", "group")},
         "pending": pending,
         "banner": acc.requests_banner_text(me) if pending else "",
         "contacts": svc.recent_contacts(me),
@@ -82,18 +75,14 @@ def _items(me: User, t: Thread, msgs: list[Message]) -> list[Item]:
     items: list[Item] = []
     prev_day = None
     prev_sender = None
-    names = t.kind in ("club", "group")
+    names = t.kind == "group"
     for m in msgs:
         day = fmt.et(m.created_at).date()
         if day != prev_day:
             items.append(Item("day", fmt.day_separator(m.created_at)))
             prev_day, prev_sender = day, None
         if m.system:
-            if m.system == "rating-request":
-                if m.rating_for_id == me.pk and not m.rated and t.listing_id:
-                    items.append(Item("rate", m.text, m, extra={"to": t.listing.seller_id}))
-            else:
-                items.append(Item("system", m.text, m))
+            items.append(Item("system", m.text, m))
             prev_sender = None
             continue
         mine = m.sender_id == me.pk
@@ -107,8 +96,6 @@ def _items(me: User, t: Thread, msgs: list[Message]) -> list[Item]:
 def _thread_ctx(me: User, t: Thread, prefill: bool = False) -> dict[str, Any]:
     row = svc.thread_row(me, t)
     other = svc.other_user(me, t)
-    listing = t.listing if t.kind == "market" else None
-    role = svc.market_role(me, t)
     can, why = svc.can_send(me, t)
     msgs = list(t.messages.select_related("sender").order_by("created_at"))
     connected = bool(other) and acc.are_connected(me, other)
@@ -119,27 +106,17 @@ def _thread_ctx(me: User, t: Thread, prefill: bool = False) -> dict[str, Any]:
         d_subline = f"Connected since {fmt.month_day(since)}" if since else ""
     else:
         subline = d_subline = fmt.plural(svc.member_count(t), "member")
-    prefill_text = ""
-    if prefill and listing is not None and role == "buyer" and can and not msgs:
-        prefill_text = f"Hi! Is the {listing.title} still available?"
-    show_sold = bool(listing) and role == "seller" and not listing.is_sold and _has_template(MARK_SOLD)
     return {
         "t": t,
         "row": row,
         "other": other,
-        "listing": listing,
-        "spot": svc.short_spot(listing) if listing else "",
-        "role": role,
         "can_send": can,
         "cant_reason": why,
         "items": _items(me, t, msgs),
-        "quick": svc.quick_replies(me, t) if can else [],
         "subline": subline,
         "d_subline": d_subline,
         "muted": svc.is_muted(me, t),
-        "is_group": t.kind in ("club", "group"),
-        "prefill_text": prefill_text,
-        "show_mark_sold": show_sold,
+        "is_group": t.kind == "group",
     }
 
 
@@ -227,7 +204,7 @@ def read(request: HttpRequest, thread_id: str) -> HttpResponse:
 def mute(request: HttpRequest, thread_id: str) -> HttpResponse:
     me = request.user
     t = _thread_or_404(me, thread_id)
-    if t.kind not in ("club", "group"):
+    if t.kind != "group":
         return done(request, error="Only group chats can be muted.")
     on = request.POST.get("muted", "1") == "1"
     svc.set_muted(me, t, on)

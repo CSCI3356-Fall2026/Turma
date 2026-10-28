@@ -1,2 +1,0 @@
-{# Infinite-list page: one .evcard per event. cards = [views.Card], uid = "m"/"d". #}
-{% for c in cards %}{% include "components/evcard.html" with ev=c.ev state=c.state faces=c.faces uid=uid %}{% endfor %}

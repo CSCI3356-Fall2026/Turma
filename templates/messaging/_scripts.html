@@ -118,8 +118,6 @@ document.addEventListener("DOMContentLoaded", function () {
       }).then(function (data) {
         bubble.removeAttribute("aria-busy");
         if (!data || !data.ok) { failed(bubble, text, data && data.error); return; }
-        var prefill = form.querySelector("[name=prefill]");
-        if (prefill) prefill.remove();
         bubble.insertAdjacentHTML("afterend", data.html || "");
         bubble.remove();
         Object.keys(data.append || {}).forEach(function (sel) {

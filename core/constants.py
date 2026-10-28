@@ -1,13 +1,10 @@
-"""Seed configuration lists (spec §9.9) and other fixed copy."""
+"""Profile choices, feed interests and shared safety copy."""
 
-from core.interests import INTERESTS  # noqa: F401  (the vocabulary lives in core/interests.py)
+from core.interests import INTERESTS  # re-export for account forms
 
-# Interest chips used by Home filters and the New post form.
+
 FILTER_INTERESTS = ["Running", "Music", "Coding", "Volunteering", "Sports"]
 
-# Programs students can pick (BC undergraduate majors and minors across MCAS, Carroll, Lynch and Connell).
-# Alphabetical, no B.A./B.S. split, and near-identical programs are grouped (for example one "Accounting").
-# "Undeclared" is not a program but is a real state, so it stays as a major. Students search these lists.
 MAJORS = [
     "Accounting", "African and African Diaspora Studies", "American Heritages",
     "Applied Physics", "Applied Psychology and Human Development", "Art History",
@@ -55,51 +52,9 @@ MINORS = [
     "TELL Certificate", "Theatre", "Theology",
     "Women's & Gender Studies",
 ]
+
 CLASS_YEARS = ["2026", "2027", "2028", "2029", "Grad"]
 
-SAFE_SPOTS = [
-    "O’Neill Library lobby",
-    "Walsh lobby",
-    "Lower lobby (Corcoran Commons)",
-    "Mods gate",
-    "Fulton Hall lobby",
-    "Stokes lobby",
-    "Newton Campus Trinity Chapel lot",
-    "The Rat",
-]
-# Short spot + area shown on market tiles, derived from the meetup spot.
-SPOT_SHORT = {
-    "O’Neill Library lobby": ("O’Neill", "Middle"),
-    "Walsh lobby": ("Walsh", "Lower"),
-    "Lower lobby (Corcoran Commons)": ("Lower", "Lower"),
-    "Mods gate": ("Mods", "Lower"),
-    "Fulton Hall lobby": ("Fulton", "Middle"),
-    "Stokes lobby": ("Stokes", "Middle"),
-    "Newton Campus Trinity Chapel lot": ("Newton", "Newton"),
-    "The Rat": ("The Rat", "Lower"),
-}
-
-EVENT_PLACES = [
-    "O’Neill Library lobby", "The Rat", "Reservoir", "Walsh lobby", "Mods", "Fulton 310",
-    "Devlin 101", "Quad", "Heights Room",
-]
-PLACE_AREAS = {
-    "O’Neill Library lobby": "Middle",
-    "The Rat": "Lower",
-    "Reservoir": "Off-campus",
-    "Walsh lobby": "Lower",
-    "Mods": "Lower",
-    "Fulton 310": "Middle",
-    "Devlin 101": "Middle",
-    "Quad": "Middle",
-    "Heights Room": "Middle",
-}
-
-AREAS = ["Upper", "Lower", "Middle", "Newton", "Off-campus"]
-CLUB_CATEGORIES = ["Sports", "Arts", "Service", "Academic", "Social"]
-LISTING_CATEGORIES = ["Furniture", "Textbooks", "Bikes", "Tickets", "Electronics", "Other"]
-
-# Interests each club category matches, for suggestions.
 CATEGORY_INTERESTS = {
     "Sports": ["Sports", "Running", "Intramurals", "Outdoors", "Fitness"],
     "Arts": ["Music", "Photography", "Theater", "Art", "Dance"],
@@ -107,29 +62,6 @@ CATEGORY_INTERESTS = {
     "Academic": ["Coding", "AI", "Finance", "Medicine", "Entrepreneurship", "Research"],
     "Social": ["Social Events", "Parties"],
 }
-
-LISTING_CATEGORY_ART = {
-    "Textbooks": ("g5", "book"),
-    "Furniture": ("g2", "fridge"),
-    "Bikes": ("g3", "bike"),
-    "Tickets": ("g4", "ticket"),
-    "Electronics": ("g6", "bag"),
-    "Other": ("g6", "bag"),
-}
-
-# Create event: types and their fallback art (spec §11.5).
-CREATE_EVENT_TYPES = ["Social", "Study", "Sports", "Meeting"]
-EVENT_TYPE_ART = {
-    "Social": ("g1", "spark"),
-    "Music": ("g1", "music"),
-    "Sports": ("g3", "ball"),
-    "Academic": ("g2", "code"),
-    "Service": ("g3", "users"),
-    "Study": ("g5", "book"),
-    "Meeting": ("g2", "users"),
-}
-# Filters use five types; Study and Meeting count as Academic.
-FILTER_EVENT_TYPES = ["Social", "Music", "Sports", "Academic", "Service"]
 
 REPORT_REASONS = ["Scam or fraud", "Harassment", "Inappropriate content", "Spam", "Something else"]
 
@@ -147,34 +79,3 @@ COMMUNITY_GUIDELINES = [
     "No selling prohibited items.",
     "Report anything that feels off.",
 ]
-
-TRENDING = [
-    {"title": "Game Day tailgate", "count": "1.2k going", "href": "/events/e_tailgate"},
-    {"title": "Involvement Fair", "count": "640 interested", "href": "/events/e_fair"},
-    {"title": "Move-out freebies", "count": "88 listings", "href": "/market?moveout=1"},
-]
-
-SEASONAL_BANNERS = [
-    {
-        "key": "welcome", "active": True, "eyebrow": "Welcome Week",
-        "line": "Involvement fair Saturday · Newton shuttle info · roommate mixers", "href": "/events/e_fair",
-    },
-    {
-        "key": "gameday", "active": False, "eyebrow": "Game Day",
-        "line": "Tailgate at the Mods · watch parties · rides", "href": "/events/e_tailgate",
-    },
-    {
-        "key": "moveout", "active": False, "eyebrow": "Move-out",
-        "line": "Free curb finds · bulk listings · storage tips", "href": "/market?moveout=1",
-    },
-]
-
-# Events Map view pin positions per area.
-AREA_PINS = {
-    "Upper": ("30%", "25%"),
-    "Middle": ("50%", "40%"),
-    "Lower": ("45%", "65%"),
-    "Newton": ("15%", "50%"),
-    "Off-campus": ("75%", "30%"),
-}
-

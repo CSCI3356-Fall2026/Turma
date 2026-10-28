@@ -12,13 +12,13 @@
   <link rel="stylesheet" href="{% asset 'css/app-shell.css' %}">
   <link rel="stylesheet" href="{% asset 'css/editorial.css' %}">
 </head>
-{# Onboarding steps 2–5 (spec §11.1): no tab bar, header nav, sidebar, top bar or dock. #}
+{# Onboarding steps 2–4 (spec §11.1): no tab bar, header nav, sidebar, top bar or dock. #}
 <body data-tabbar="off">
 {% csrf_token %}
 <div class="m-shell no-nav">
   <div class="mhdr">
     {% block m_back %}{% endblock %}
-    <div class="progress sp" role="progressbar" aria-label="Step {{ step }} of 5" aria-valuemin="1" aria-valuemax="5" aria-valuenow="{{ step }}">{% for i in "12345" %}<i{% if forloop.counter <= step %} class="on"{% endif %}></i>{% endfor %}</div>
+    <div class="progress sp" role="progressbar" aria-label="Step {{ step }} of 4" aria-valuemin="1" aria-valuemax="4" aria-valuenow="{{ step }}">{% for i in "1234" %}<i{% if forloop.counter <= step %} class="on"{% endif %}></i>{% endfor %}</div>
   </div>
   {% if offline %}<div class="state warn offline-bar">{% icon "clock" %}You’re offline. Changes will sync when you’re back.</div>{% endif %}
   <main class="pbody" style="{% block m_body_style %}padding:20px;gap:14px{% endblock %}">
@@ -35,14 +35,14 @@
         <div class="ob-display" style="font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1.05;margin:16px 0">Your campus,<br>all in one place.</div>
         <div class="col" style="color:rgba(255,255,255,.9)">
           <span class="row">{% icon "shield" %}Every member is a verified BC student</span>
-          <span class="row">{% icon "ticket" %}Real RSVPs, real events</span>
-          <span class="row">{% icon "bag" %}Buy and sell with people you can trust</span>
+          <span class="row">{% icon "users" %}Connect through shared interests</span>
+          <span class="row">{% icon "chat" %}Keep in touch with your connections</span>
         </div>
       </div>
     </div>
     <div class="ob-step stack" style="padding:56px 64px;background:var(--card)">
       {% if offline %}<div class="state warn offline-bar">{% icon "clock" %}You’re offline. Changes will sync when you’re back.</div>{% endif %}
-      <div class="progress" role="progressbar" aria-label="Step {{ step }} of 5" aria-valuemin="1" aria-valuemax="5" aria-valuenow="{{ step }}">{% for i in "12345" %}<i{% if forloop.counter <= step %} class="on"{% endif %}></i>{% endfor %}</div>
+      <div class="progress" role="progressbar" aria-label="Step {{ step }} of 4" aria-valuemin="1" aria-valuemax="4" aria-valuenow="{{ step }}">{% for i in "1234" %}<i{% if forloop.counter <= step %} class="on"{% endif %}></i>{% endfor %}</div>
       {% block desktop %}{% endblock %}
     </div>
   </main>

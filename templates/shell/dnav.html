@@ -1,9 +1,5 @@
 {# Desktop top bar (spec §5.3) + notifications and account dropdowns. #}
 <div class="dnav">
-  <form class="search" action="/search" method="get" role="search">
-    {% icon "search" %}<input name="q" placeholder="Search events, clubs, listings" aria-label="Search" value="{% if request.path == '/search' %}{{ request.GET.q }}{% endif %}">
-  </form>
-  <a class="iconbtn search-btn" href="/search" aria-label="Search">{% icon "search" %}</a>
   <span class="sp"></span>
   <button type="button" class="iconbtn" data-open="d-notifs" aria-label="Notifications" aria-haspopup="dialog" aria-expanded="false">{% icon "bell" %}{% if shell.has_unseen %}<span class="dot bell-dot"></span>{% endif %}</button>
   <a class="iconbtn" href="/settings" aria-label="Settings">{% icon "gear" %}</a>

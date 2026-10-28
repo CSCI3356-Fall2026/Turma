@@ -1,13 +1,13 @@
 {% comment %}
 Delete account confirmation pop-up (mobile sheet / desktop modal).
 Requires the user to type "DELETE MY ACCOUNT" exactly to enable deletion.
-Explains that profile, connections, messages, listings, posts, and group chats created by the user will be permanently deleted.
+Explains that profile, connections, messages, posts, and group chats created by the user will be permanently deleted.
 {% endcomment %}
 {% if p == "m" %}
 <div class="sheet" id="m-delete-account" hidden aria-labelledby="m-delete-account-t">
   <div class="h2" id="m-delete-account-t" style="color:var(--danger)">Delete account?</div>
   <p class="sm muted" style="margin:0;line-height:1.45">
-    This action is permanent and cannot be undone. All of your profile data, connections, messages, posts, listings, and <b>any group chats you created will be permanently deleted</b> from the database.
+    This action is permanent and cannot be undone. All of your profile data, connections, messages, posts, and <b>any group chats you created will be permanently deleted</b> from the database.
   </p>
   <form method="post" action="/settings/delete-account" data-ajax data-delete-account-form class="stack" style="gap:12px;margin-top:12px">
     {% csrf_token %}
@@ -26,7 +26,7 @@ Explains that profile, connections, messages, listings, posts, and group chats c
   <div class="modal" aria-labelledby="d-delete-account-t" style="max-width:440px">
     <div class="h2" id="d-delete-account-t" style="color:var(--danger)">Delete account?</div>
     <p class="sm muted" style="margin:0;line-height:1.45">
-      This action is permanent and cannot be undone. All of your profile data, connections, messages, posts, listings, and <b>any group chats you created will be permanently deleted</b> from the database.
+      This action is permanent and cannot be undone. All of your profile data, connections, messages, posts, and <b>any group chats you created will be permanently deleted</b> from the database.
     </p>
     <form method="post" action="/settings/delete-account" data-ajax data-delete-account-form class="stack" style="gap:12px;margin-top:12px">
       {% csrf_token %}

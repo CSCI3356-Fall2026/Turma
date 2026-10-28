@@ -2,7 +2,9 @@
 
 import importlib
 
-from django.test import SimpleTestCase, TestCase
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import SimpleTestCase, TransactionTestCase
 
 from core.constants import CATEGORY_INTERESTS, FILTER_INTERESTS
 from core.interests import (
@@ -48,18 +50,28 @@ class VocabularyTests(SimpleTestCase):
         self.assertEqual(on, ["Music"])
 
 
-class MigrationTests(TestCase):
+class MigrationTests(TransactionTestCase):
     def test_migration_upgrades_users_clubs_and_posts(self):
-        from django.apps import apps
-
-        from accounts.models import User
-
+        executor = MigrationExecutor(connection)
+        latest = executor.loader.graph.leaf_nodes()
+        targets = [("accounts", "0003_alter_user_privacy_bio_interests_and_more"),
+                   ("clubs", "0001_initial"), ("feed", "0001_initial"),
+                   ("events", "0001_initial"), ("market", "0001_initial"),
+                   ("messaging", "0002_thread_created_by")]
+        self.addCleanup(lambda: MigrationExecutor(connection).migrate(latest))
+        executor.migrate(targets)
+        historical = executor.loader.project_state(targets).apps
+        User = historical.get_model("accounts", "User")
+        Club = historical.get_model("clubs", "Club")
+        Post = historical.get_model("feed", "Post")
+        user = User.objects.create(username="legacy@bc.edu", email="legacy@bc.edu", name="Legacy L.",
+                                   interests=["Live music", "CS", "Running", "Ski"])
+        club = Club.objects.create(name="Music club", interests=["Live music", "Theatre"])
+        post = Post.objects.create(author_user=user, body="Hello", interest_tags=["CS", "Data science"])
         mig = importlib.import_module("accounts.migrations.0004_upgrade_interest_vocabulary")
-        u = User.objects.create(username="legacy@bc.edu", email="legacy@bc.edu", name="Legacy L.", initials="LL",
-                                interests=["Live music", "CS", "Running", "Ski"])
-        mig.forwards(apps, None)
-        u.refresh_from_db()
-        self.assertEqual(u.interests, ["Music", "Coding", "Running", "Outdoors"])
-        mig.forwards(apps, None)  # safe to run twice
-        u.refresh_from_db()
-        self.assertEqual(u.interests, ["Music", "Coding", "Running", "Outdoors"])
+        for _ in range(2):  # Data migration remains safe to run twice.
+            mig.forwards(historical, None)
+            user.refresh_from_db(); club.refresh_from_db(); post.refresh_from_db()
+            self.assertEqual(user.interests, ["Music", "Coding", "Running", "Outdoors"])
+            self.assertEqual(club.interests, ["Music", "Theater"])
+            self.assertEqual(post.interest_tags, ["Coding", "AI"])

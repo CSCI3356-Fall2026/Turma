@@ -7,17 +7,12 @@
   <div class="h3">Notify me about</div>
   <div class="card list">
     {% include "accounts/_switch_row.html" with title="Connection requests" desc="When someone wants to connect, or accepts" name="pref_connection_requests" on=me.pref_connection_requests %}
-    {% include "accounts/_switch_row.html" with title="RSVPs to my events" desc="When someone RSVPs to an event you posted" name="pref_rsvps" on=me.pref_rsvps %}
     {% include "accounts/_switch_row.html" with title="New messages" desc="Direct messages from your connections" name="pref_messages" on=me.pref_messages %}
   </div>
   <div class="h3">Delivery</div>
   <div class="card list">
     <div class="item"><div class="grow"><b>In-app</b><span class="xs muted">Bell icon, always on</span></div><span class="badge">Always on</span></div>
     {% with sent_to="Sent to "|add:me.email %}{% include "accounts/_switch_row.html" with title="Email" desc=sent_to name="pref_email" on=me.pref_email label="Email notifications" %}{% endwith %}
-  </div>
-  <div class="h3">Reminders</div>
-  <div class="card list">
-    {% include "accounts/_switch_row.html" with title="Event reminders" desc="2 hours before" name="pref_event_reminders" on=me.pref_event_reminders %}
   </div>
   <div class="h3">Privacy</div>
   <div class="card list">

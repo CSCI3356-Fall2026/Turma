@@ -1,8 +1,7 @@
-{# Step 5: filter chips + up to 3 people (spec §11.1). Connect → "Pending" (tap to cancel). #}
+{# Step 4: filter chips + up to 3 people (spec §11.1). Connect → "Pending" (tap to cancel). #}
 <div class="chips" role="group" aria-label="Suggest people">
   <a class="chip{% if by == 'year' %} on{% endif %}" href="?by=year"{% if by == 'year' %} aria-current="true"{% endif %}>By year</a>
   <a class="chip{% if by == 'interest' %} on{% endif %}" href="?by=interest"{% if by == 'interest' %} aria-current="true"{% endif %}>By interest</a>
-  <a class="chip{% if by == 'club' %} on{% endif %}" href="?by=club"{% if by == 'club' %} aria-current="true"{% endif %}>By club</a>
 </div>
 {% if fail_mode %}
   {% include "accounts/_err.html" with what="people" %}

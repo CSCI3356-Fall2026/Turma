@@ -7,39 +7,30 @@ from functools import cached_property
 
 from django.http import HttpRequest
 
-from core.constants import REPORT_REASONS, SAFETY_TIPS, TRENDING
+from core.constants import REPORT_REASONS, SAFETY_TIPS
 
 
-def _active(path: str, from_market: bool) -> tuple[str, str]:
-    """(mobile tab, sidebar item) per route (spec §6)."""
-    if path.startswith("/events"):
-        return "events", "events"
-    if path.startswith("/market"):
-        return "market", "market"
-    if path.startswith("/clubs"):
-        return "clubs", "clubs"
-    if path.startswith("/calendar"):
-        return "", "calendar"
-    if path.startswith("/search"):
-        return "", ""
+def _active(path: str) -> tuple[str, str]:
     if path.startswith("/profile"):
-        return "home", "profile"
-    if path.startswith("/u/"):
-        return ("market" if from_market else "home"), ""
-    if path.startswith(("/messages", "/connections", "/settings")):
-        return "home", ""
+        return "profile", "profile"
+    if path.startswith("/settings"):
+        return "settings", "settings"
+    if path.startswith("/connections"):
+        return "connections", "connections"
+    if path.startswith("/messages"):
+        return "messages", "messages"
     if path == "/" or path.startswith("/post"):
         return "home", "home"
     return "", ""
+
 
 
 class Shell:
     def __init__(self, request: HttpRequest):
         self.request = request
         self.user = request.user
-        from_market = request.GET.get("from") == "market"
-        self.tab, self.side = _active(request.path, from_market)
-        self.theme = "mkt" if (request.path.startswith("/market") or (request.path.startswith("/u/") and from_market)) else ""
+        self.tab, self.side = _active(request.path)
+        self.theme = ""
         self.show_dock = not request.path.startswith(("/messages", "/connections"))
 
     @cached_property
@@ -70,13 +61,6 @@ class Shell:
 
         return received_requests(self.user).count()
 
-    @cached_property
-    def officer_clubs(self):
-        from clubs.services import officer_clubs
-
-        return list(officer_clubs(self.user))
-
-    trending = TRENDING
 
 
 def shell(request: HttpRequest) -> dict:

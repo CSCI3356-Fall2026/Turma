@@ -1,15 +1,6 @@
 <script>
-/* New post: "Pick a date and time…" / "Other location…" reveal their inputs; the mobile header
-   "Post" link is muted while there's nothing to post. */
+/* Keep the mobile Post action muted while the composer is empty. */
 (function () {
-  document.addEventListener("change", function (e) {
-    var s = e.target.closest && e.target.closest("select[data-reveal]");
-    if (!s) return;
-    var box = document.getElementById(s.dataset.reveal);
-    if (!box) return;
-    box.hidden = s.value !== s.dataset.revealOn;
-    if (!box.hidden) box.focus();
-  });
   function paint() {
     var link = document.querySelector("[data-post-link]");
     var form = document.getElementById("m-post-form");

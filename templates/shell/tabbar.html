@@ -1,8 +1,8 @@
 {# Mobile bottom tab bar (spec §5.1). Active slot comes from shell.tab. #}
 <nav class="tabbar" aria-label="Main">
   <a href="/" class="{% if shell.tab == 'home' %}on{% endif %}"{% if shell.tab == 'home' %} aria-current="page"{% endif %}>{% icon "home" %}Home</a>
-  <a href="/events" class="{% if shell.tab == 'events' %}on{% endif %}"{% if shell.tab == 'events' %} aria-current="page"{% endif %}>{% icon "ticket" %}Events</a>
+  <a href="/messages" class="{% if shell.tab == 'messages' %}on{% endif %}"{% if shell.tab == 'messages' %} aria-current="page"{% endif %}>{% icon "chat" %}Messages</a>
   <button type="button" class="plus" data-open="m-create" aria-label="Create" aria-haspopup="dialog" aria-expanded="false"><span>{% icon "plus" %}</span></button>
-  <a href="/market" class="{% if shell.tab == 'market' %}on{% endif %}"{% if shell.tab == 'market' %} aria-current="page"{% endif %}>{% icon "bag" %}Market</a>
-  <a href="/clubs" class="{% if shell.tab == 'clubs' %}on{% endif %}"{% if shell.tab == 'clubs' %} aria-current="page"{% endif %}>{% icon "users" %}Clubs</a>
+  <a href="/connections" class="{% if shell.tab == 'connections' %}on{% endif %}"{% if shell.tab == 'connections' %} aria-current="page"{% endif %}>{% icon "users" %}Connections</a>
+  <a href="/profile" class="{% if shell.tab == 'profile' %}on{% endif %}"{% if shell.tab == 'profile' %} aria-current="page"{% endif %}>{% icon "user" %}Profile</a>
 </nav>

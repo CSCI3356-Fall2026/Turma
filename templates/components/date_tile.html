@@ -1,2 +1,0 @@
-{# Date tile used in lists: weekday eyebrow within 7 days ("FRI" + "17"), else month ("APR" + "20"). dt = datetime #}
-{% with d=dt|date_tile %}<div class="date" style="background:var(--chip)"><small>{{ d.eyebrow }}</small><b>{{ d.day }}</b></div>{% endwith %}

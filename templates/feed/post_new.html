@@ -23,9 +23,9 @@
 {# Desktop posts from the New post modal on Home (spec §6: /post/new → /?compose=1). #}
 {% block d_body_class %}one{% endblock %}
 {% block desktop %}
-<div class="card pad stack" style="text-align:center;align-items:center;max-width:420px;margin:24px auto" data-compose-redirect="/?compose=1{% if request.GET.club %}&amp;club={{ request.GET.club|urlencode }}{% endif %}">
+<div class="card pad stack" style="text-align:center;align-items:center;max-width:420px;margin:24px auto" data-compose-redirect="/?compose=1">
   <p class="sm" style="margin:0">Posts are written in the New post window on Home.</p>
-  <a class="btn sm" href="/?compose=1{% if request.GET.club %}&amp;club={{ request.GET.club|urlencode }}{% endif %}">Open New post</a>
+  <a class="btn sm" href="/?compose=1">Open New post</a>
 </div>
 {% endblock %}
 

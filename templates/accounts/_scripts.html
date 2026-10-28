@@ -146,26 +146,14 @@
   all("[data-combo]").forEach(initCombo);
 
 
-  // Interests: live "{n} selected" counter and the desktop live suggestion row.
+  // Interests: live "{n} selected" counter.
   all("form[data-interests]").forEach(function (f) {
-    var timer = null;
     f.addEventListener("change", function () {
       var picked = all('input[name="interests"]', f).map(function (i) { return i.value; });
       var count = f.querySelector("[data-count]");
       if (count) count.textContent = picked.length + " selected";
       var ok = picked.length >= +f.dataset.min && picked.length <= +f.dataset.max;  // pick min to max
       all("[data-interests-go]").forEach(function (b) { b.disabled = !ok; });
-      var box = f.dataset.suggest && document.getElementById(f.dataset.suggest);
-      if (!box) return;
-      clearTimeout(timer);
-      timer = setTimeout(function () {
-        var q = new URLSearchParams();
-        picked.forEach(function (p) { q.append("interests", p); });
-        fetch("/onboarding/interests/suggest?" + q.toString(), { headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })
-          .then(function (r) { return r.json(); })
-          .then(function (d) { if (d && d.ok !== false) box.innerHTML = d.html || ""; })
-          .catch(function () { /* keep the last suggestion */ });
-      }, 200);
     });
   });
 

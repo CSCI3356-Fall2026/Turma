@@ -5,7 +5,6 @@ from django.test import TestCase
 
 from accounts.models import Connection, User
 from accounts.services import are_connected, relation, remove_connection
-from market.models import Listing
 
 from . import services as svc
 from .models import Message, Thread
@@ -27,27 +26,26 @@ class InboxTests(Base):
     def test_inbox_counts_banner_and_rows(self):
         r = self.client.get("/messages")
         self.assertEqual(r.status_code, 200)
-        self.assertContains(r, "Market · 2")
-        self.assertContains(r, "Clubs · 3")
         self.assertContains(r, "Connection requests · 2")
         self.assertContains(r, "Dana L. and Theo B. want to connect")
         self.assertContains(r, 'aria-label="Connections, 2 requests"')
-        self.assertContains(r, "Mini-fridge · “See you at O’Neill at 5”")
-        self.assertContains(r, "Maya: “Sat 9am Reservoir, rain or shine”")
-        self.assertContains(r, '<span class="badge gold" aria-label="14 unread">14</span>', html=True)
-        # Sorted by last message, newest first: Sarah (10m) before Mateo (25m).
-        html = r.content.decode()
-        self.assertLess(html.index('href="/messages/t_sarah"'), html.index('href="/messages/t_mateo"'))
+        self.assertContains(r, "Running tomorrow before class?")
+        self.assertContains(r, "Direct ·")
+        self.assertContains(r, "Groups ·")
+        self.assertNotContains(r, 'value="market"')
+        self.assertNotContains(r, 'value="club"')
 
     def test_filter_hides_other_kinds_but_keeps_banner(self):
-        r = self.client.get("/messages?filter=market")
-        self.assertContains(r, 'data-k="club" hidden')
+        group = Thread.objects.create(kind="group", name="Study group", created_by=self.jordan)
+        group.participants.add(self.jordan, self.user("u_mateo"), self.user("u_amara"))
+        Message.objects.create(thread=group, sender=self.jordan, text="Study tonight?")
+        r = self.client.get("/messages?filter=group")
         self.assertContains(r, 'data-k="dm" hidden')
-        self.assertContains(r, 'data-k="market" href="/messages/t_sarah"')
+        self.assertContains(r, f'data-k="group" href="/messages/{group.pk}"')
         self.assertContains(r, "Connection requests · 2")
-        r = self.client.get("/messages?filter=club")
-        self.assertContains(r, 'data-k="market" hidden')
-        self.assertNotContains(r, 'data-k="club" hidden')
+        r = self.client.get("/messages?filter=dm")
+        self.assertContains(r, 'data-k="group" hidden')
+        self.assertNotContains(r, 'data-k="dm" hidden')
         r = self.client.get("/messages?filter=bogus")
         self.assertNotContains(r, " hidden href=")
 
@@ -70,12 +68,13 @@ class InboxTests(Base):
         self.client.get("/messages?fail=0")
 
     def test_desktop_selects_most_recent_without_marking_read(self):
+        Thread.objects.exclude(pk="t_mateo").delete()
         r = self.client.get("/messages")
-        self.assertEqual(r.context["selected_id"], "t_sarah")
-        self.assertContains(r, 'data-auto-read="/messages/t_sarah/read"')
-        self.assertEqual(svc.unread_count(self.jordan, Thread.objects.get(pk="t_sarah")), 1)
-        self.client.post("/messages/t_sarah/read", **AJAX)
-        self.assertEqual(svc.unread_count(self.jordan, Thread.objects.get(pk="t_sarah")), 0)
+        self.assertEqual(r.context["selected_id"], "t_mateo")
+        self.assertContains(r, 'data-auto-read="/messages/t_mateo/read"')
+        self.assertEqual(svc.unread_count(self.jordan, Thread.objects.get(pk="t_mateo")), 1)
+        self.client.post("/messages/t_mateo/read", **AJAX)
+        self.assertEqual(svc.unread_count(self.jordan, Thread.objects.get(pk="t_mateo")), 0)
 
     def test_new_chat_lists_only_connections(self):
         r = self.client.get("/messages")
@@ -105,47 +104,14 @@ class ThreadTests(Base):
         self.assertContains(r, 'data-report="thread:t_mateo"')
         self.assertContains(r, "Today")
 
-    def test_market_thread_buyer(self):
-        r = self.client.get("/messages/t_sarah")
-        self.assertContains(r, "Mini-fridge · $40")
-        self.assertContains(r, "Available · O’Neill lobby")
-        self.assertContains(r, "$40 · Mini-fridge")
-        self.assertContains(r, "Available · meet at O’Neill lobby")
-        self.assertContains(r, "Meet on campus. Don’t share your phone number or payment info outside Turma.")
-        self.assertContains(r, "Connected · usually replies in ~1h")
-        self.assertContains(r, "Connected since Oct 3")
-        self.assertContains(r, 'data-insert="Can we meet at O’Neill Library lobby?"')
-        self.assertContains(r, "Lowest price?")
-        self.assertNotContains(r, "Mark as sold")
-        self.assertContains(r, '<div class="bubble me">Yes! O’Neill lobby at 5pm?</div>', html=True)
-        self.assertContains(r, '<div class="bubble them">Perfect, see you then.</div>', html=True)
-
-    def test_market_thread_seller_quick_replies(self):
-        r = self.client.get("/messages/t_mike")
-        self.assertEqual(r.context["role"], "seller")
-        self.assertContains(r, "Insert safe spot")
-        self.assertContains(r, "Suggest another time")
-        self.assertContains(r, "Connected · usually replies in ~2h")
-
-    def test_club_thread(self):
-        r = self.client.get("/messages/t_run")
-        self.assertContains(r, "Running Club chat")
-        self.assertContains(r, " members")
-        self.assertContains(r, 'href="/clubs/c_run"')
-        self.assertContains(r, ">Mute</button>")
-        self.assertNotContains(r, "data-block=")
-        self.assertContains(r, '<div class="xs muted" style="margin-bottom:-10px">Maya</div>', html=True)
-        # Maya sent two in a row: her name shows once for the pair.
-        self.assertEqual(r.content.decode().count(">Maya</div>"), 2)  # mobile + desktop
-        self.assertEqual(svc.unread_count(self.jordan, Thread.objects.get(pk="t_run")), 0)
 
     def test_mute_toggle(self):
-        t = Thread.objects.get(pk="t_run")
-        self.client.post("/messages/t_run/mute", {"muted": "1"})
+        t = Thread.objects.create(kind="group", name="Study group", created_by=self.jordan)
+        t.participants.add(self.jordan, self.user("u_mateo"), self.user("u_amara"))
+        self.client.post(f"/messages/{t.pk}/mute", {"muted": "1"})
         self.assertTrue(svc.is_muted(self.jordan, t))
-        r = self.client.get("/messages/t_run")
-        self.assertContains(r, ">Unmute</button>")
-        self.client.post("/messages/t_run/mute", {"muted": "0"})
+        self.assertContains(self.client.get(f"/messages/{t.pk}"), ">Unmute</button>")
+        self.client.post(f"/messages/{t.pk}/mute", {"muted": "0"})
         self.assertFalse(svc.is_muted(self.jordan, t))
         r = self.client.post("/messages/t_mateo/mute", {"muted": "1"}, **AJAX)
         self.assertEqual(r.status_code, 400)
@@ -192,34 +158,6 @@ class ThreadTests(Base):
     def test_blocked_thread_hidden(self):
         self.jordan.blocked.add(self.user("u_mateo"))
         self.assertEqual(self.client.get("/messages/t_mateo").status_code, 404)
-
-    def test_prefill_and_first_send_toast(self):
-        bike = Listing.objects.get(pk="l_bike")
-        t, created = svc.market_thread(self.jordan, bike)
-        self.assertTrue(created)
-        r = self.client.get(f"/messages/{t.pk}?prefill=1")
-        self.assertContains(r, 'value="Hi! Is the Commuter bike + lock still available?"')
-        self.assertContains(r, 'name="prefill" value="1"')
-        r = self.client.post(f"/messages/{t.pk}/send", {"text": "Hi! Is the Commuter bike + lock still available?", "prefill": "1"}, **AJAX)
-        self.assertEqual(r.json()["toast"], "Sent. Sarah usually replies in about an hour")
-        r = self.client.post(f"/messages/{t.pk}/send", {"text": "Also, does it have lights?", "prefill": "1"}, **AJAX)
-        self.assertIsNone(r.json()["toast"])
-        r = self.client.get(f"/messages/{t.pk}?prefill=1")
-        self.assertNotContains(r, 'name="prefill"')
-
-    def test_rating_prompt_for_buyer(self):
-        fridge = Listing.objects.get(pk="l_fridge")
-        Message.objects.create(thread_id="t_sarah", sender=self.user("u_sarah"), text="Mini-fridge was marked as sold.", system="sold")
-        Message.objects.create(thread_id="t_sarah", sender=self.user("u_sarah"), text="How was buying from Sarah K.?",
-                               system="rating-request", rating_for=self.jordan)
-        r = self.client.get("/messages/t_sarah")
-        self.assertContains(r, "Mini-fridge was marked as sold.")
-        self.assertContains(r, f'action="/market/{fridge.pk}/rate"')
-        self.assertContains(r, 'name="to" value="u_sarah"')
-        self.assertContains(r, 'name="stars" value="5"')
-        Message.objects.filter(system="rating-request").update(rated=True)
-        r = self.client.get("/messages/t_sarah")
-        self.assertNotContains(r, "/rate")
 
 
 class NewChatTests(Base):
@@ -274,10 +212,9 @@ class ConnectionsTests(Base):
         self.assertContains(r, "Sent · 1")
         self.assertContains(r, "Connected · 5")
         self.assertContains(r, "Economics · 2 mutual friends")
-        self.assertContains(r, "also in BC Running Club")
         self.assertContains(r, "Pending · sent 2d ago")
         self.assertContains(r, "Decline removes the request without telling them.")
-        self.assertContains(r, "Connected · Market seller")
+        self.assertContains(r, "Connected")
         self.assertContains(r, 'aria-label="Remove Mateo"')
         self.assertContains(r, "People you may know")
         self.assertContains(r, "Kai R. ’28")
@@ -359,19 +296,3 @@ class ConnectionsTests(Base):
         r = self.client.get("/connections?fail=1")
         self.assertContains(r, "Couldn’t load connections.")
         self.client.get("/connections?fail=0")
-
-
-class SellerTests(Base):
-    def test_seller_mark_as_sold_entry_points(self):
-        from django.template.loader import get_template
-
-        try:
-            get_template("components/mark_sold.html")
-        except Exception:  # component not built yet: the button is hidden instead of broken
-            self.skipTest("components/mark_sold.html not available")
-        r = self.client.get("/messages/t_mike")
-        self.assertContains(r, 'data-open="d-sold-l_textbook"')
-        self.assertContains(r, 'data-open="m-sold-l_textbook"')
-        self.assertContains(r, 'id="d-sold-l_textbook"')
-        r = self.client.get("/messages/t_sarah")
-        self.assertNotContains(r, "-sold-")
