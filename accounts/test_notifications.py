@@ -119,7 +119,10 @@ class DeliveryTests(NotificationTestBase):
     def test_email_only_goes_to_bc_addresses(self):
         self.ava.email = "ava@gmail.com"
         self.ava.save()
-        acc.request_connection(self.dana, self.ava)
+        # Connection requests now reject non-BC accounts before notification delivery.
+        # Exercise the delivery boundary directly to retain its independent guard.
+        acc.notify(self.ava, "connection_request", "Dana L. sent you a connection request",
+                   href="/connections", actor=self.dana)
         self.assertEqual(mail.outbox, [])
 
 
@@ -441,7 +444,7 @@ class SanitizeMigrationTests(TransactionTestCase):
     """Message notifications created before the privacy rule lose their snippets on upgrade."""
 
     before = [("accounts", "0007_notification_channels"), ("messaging", "0004_threadstate_last_emailed_at")]
-    after = [("accounts", "0008_sanitize_message_notifications")]
+    after = [("accounts", "0010_sanitize_message_notifications")]
 
     def setUp(self):
         super().setUp()

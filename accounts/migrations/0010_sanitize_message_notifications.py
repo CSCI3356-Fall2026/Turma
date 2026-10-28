@@ -28,7 +28,7 @@ def forwards(apps, schema_editor):
 
 class Migration(migrations.Migration):
     dependencies = [
-        ("accounts", "0007_notification_channels"),
+        ("accounts", "0009_user_is_demo"),
         ("messaging", "0004_threadstate_last_emailed_at"),
     ]
 

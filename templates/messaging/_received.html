@@ -1,5 +1,5 @@
 {# Received request row (x = views.Person). Accept → toast "You’re connected with {name}"; Decline is silent. #}
 <div class="item card pad"><a href="/u/{{ x.user.pk }}" style="display:contents">{% avatar x.user %}</a><div class="grow"><b><a href="/u/{{ x.user.pk }}">{{ x.user.name_year }}</a> {% vt %}</b><span class="xs muted">{{ x.line }}</span></div>
-  <form method="post" action="/people/{{ x.user.pk }}/accept">{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t accept. Try again."><button class="btn sm">Accept</button></form>
-  <form method="post" action="/people/{{ x.user.pk }}/decline">{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t decline. Try again."><button class="btn sm ghost">Decline</button></form>
+  <form method="post" action="/people/{{ x.user.pk }}/accept" data-ajax data-reload>{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t accept. Try again."><button class="btn sm">Accept</button></form>
+  <form method="post" action="/people/{{ x.user.pk }}/decline" data-ajax data-reload>{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t decline. Try again."><button class="btn sm ghost">Decline</button></form>
 </div>

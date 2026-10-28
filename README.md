@@ -63,6 +63,17 @@ conversation. The demo clock starts on October 17, 2025 at 5:30pm ET; set
 `DEMO_CLOCK=off` to use real time. Session flags `?fail=1` and `?offline=1` still
 exercise error/offline states; set either to `0` to clear it.
 
+To add a separate, persistent **Demo Student** for local connections and messaging, run:
+
+```bash
+.venv/bin/python manage.py create_demo_student
+```
+
+This command is safe to repeat and works only with `DEBUG=1`. The labeled student
+appears first under **Connections → Sent → People you may know**. Requesting them
+accepts immediately and unlocks messaging. Run this after `seed` if you reset the
+demo database.
+
 ## Existing databases
 
 Back up the database and uploads before upgrading. `migrate` preserves students,

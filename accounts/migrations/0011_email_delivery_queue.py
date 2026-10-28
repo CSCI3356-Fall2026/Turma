@@ -15,7 +15,7 @@ def mark_existing_sent(apps, schema_editor):
 
 
 class Migration(migrations.Migration):
-    dependencies = [("accounts", "0008_sanitize_message_notifications")]
+    dependencies = [("accounts", "0010_sanitize_message_notifications")]
 
     operations = [
         migrations.AddField("emaillog", "body", models.TextField(blank=True, default="")),
