@@ -8,7 +8,7 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.mail import send_mail
-from django.db import transaction
+from django.db import IntegrityError, connection, transaction
 from django.db.models import Q, QuerySet
 
 from core.clock import now
@@ -33,8 +33,13 @@ def blocked_ids(me: User) -> set[str]:
     return mine | theirs
 
 
+def student_users() -> QuerySet[User]:
+    """Active BC students; Google sign-in owns address verification."""
+    return User.objects.filter(is_active=True, is_staff=False, email__iendswith="@bc.edu")
+
+
 def visible_users(me: User) -> QuerySet[User]:
-    return User.objects.exclude(pk__in=blocked_ids(me)).filter(is_staff=False)
+    return student_users().exclude(pk__in=blocked_ids(me))
 
 
 def block(me: User, other: User) -> None:
@@ -91,10 +96,25 @@ def are_connected(a: User, b: User) -> bool:
 
 def friends(me: User) -> QuerySet[User]:
     """Accepted connections, minus blocks."""
-    return User.objects.filter(pk__in=connected_ids(me) - blocked_ids(me))
+    return student_users().filter(pk__in=connected_ids(me) - blocked_ids(me))
 
 
 def request_connection(me: User, other: User, note: str = "") -> Connection:
+    # SQLite has no row locks: a deferred transaction that reads before its first
+    # write cannot safely upgrade under contention. Validate outside the write
+    # transaction there; unordered uniqueness resolves simultaneous pair creation.
+    if not connection.features.has_select_for_update:
+        return _request_connection(me, other, note)
+    # Lock in a consistent order on databases with row locks; the unordered unique
+    # constraint also protects SQLite and callers outside this service.
+    with transaction.atomic():
+        list(User.objects.select_for_update().filter(pk__in=[me.pk, other.pk]).order_by("pk"))
+        return _request_connection(me, other, note)
+
+
+def _request_connection(me: User, other: User, note: str) -> Connection:
+    if student_users().filter(pk__in=[me.pk, other.pk]).count() != 2:
+        raise ServiceError("You can’t connect with this person.")
     rel = relation(me, other)
     if rel in ("self", "blocked"):
         raise ServiceError("You can’t connect with this person.")
@@ -112,39 +132,58 @@ def request_connection(me: User, other: User, note: str = "") -> Connection:
     since = now() - timedelta(days=1)
     if ConnectionRequestLog.objects.filter(user=me, created_at__gte=since).count() >= DAILY_REQUEST_LIMIT:
         raise ServiceError("You’ve sent a lot of requests today. Try again tomorrow.")
+    demo_request = settings.DEBUG and other.is_demo
     with transaction.atomic():
-        c = Connection.objects.create(from_user=me, to_user=other, note=note.strip()[:300])
+        try:
+            with transaction.atomic():
+                c = Connection.objects.create(from_user=me, to_user=other, note=note.strip()[:300])
+        except IntegrityError:
+            # A concurrent request won the pair. Re-evaluate its direction/status.
+            if _pair(me, other) is None:
+                raise
+            return _request_connection(me, other, note)
         ConnectionRequestLog.objects.create(user=me)
-        notify(
-            other, "connection_request", f"{me.name} sent you a connection request",
-            href="/connections", actor=me,
-        )
+        if not demo_request:
+            notify(
+                other, "connection_request", f"{me.name} sent you a connection request",
+                href="/connections", actor=me,
+            )
+    if demo_request:
+        accept_connection(other, c)
     return c
 
 
 def accept_connection(me: User, c: Connection) -> None:
-    if c.to_user_id != me.pk or c.status != Connection.PENDING:
+    if student_users().filter(pk__in=[me.pk, c.from_user_id]).count() != 2:
         raise ServiceError("That request isn’t available anymore.")
-    c.status = Connection.ACCEPTED
-    c.accepted_at = now()
-    c.save(update_fields=["status", "accepted_at"])
-    notify(
-        c.from_user, "connection_accepted", f"{me.name} accepted your connection request",
-        href=f"/u/{me.pk}", actor=me,
-    )
+    hidden = blocked_ids(me)
+    with transaction.atomic():
+        accepted_at = now()
+        updated = Connection.objects.filter(
+            pk=c.pk, to_user=me, status=Connection.PENDING,
+        ).exclude(from_user_id__in=hidden).update(
+            status=Connection.ACCEPTED, accepted_at=accepted_at,
+        )
+        if not updated:
+            raise ServiceError("That request isn’t available anymore.")
+        c.status, c.accepted_at = Connection.ACCEPTED, accepted_at
+        notify(
+            c.from_user, "connection_accepted", f"{me.name} accepted your connection request",
+            href=f"/u/{me.pk}", actor=me,
+        )
 
 
 def decline_connection(me: User, c: Connection) -> None:
     """Silent: the requester isn't told, and it disappears from their Sent list too."""
-    if c.to_user_id != me.pk or c.status != Connection.PENDING:
+    deleted, _ = Connection.objects.filter(pk=c.pk, to_user=me, status=Connection.PENDING).delete()
+    if not deleted:
         raise ServiceError("That request isn’t available anymore.")
-    c.delete()
 
 
 def cancel_connection(me: User, c: Connection) -> None:
-    if c.from_user_id != me.pk or c.status != Connection.PENDING:
+    deleted, _ = Connection.objects.filter(pk=c.pk, from_user=me, status=Connection.PENDING).delete()
+    if not deleted:
         raise ServiceError("That request isn’t available anymore.")
-    c.delete()
 
 
 def remove_connection(me: User, other: User) -> None:
@@ -233,16 +272,23 @@ def suggest_people(me: User, by: str = "all", limit: int = 3) -> list[PersonSugg
     pending = Connection.objects.filter(Q(from_user=me) | Q(to_user=me), status=Connection.PENDING)
     exclude |= {c.other(me).pk for c in pending.select_related("from_user", "to_user")}
     out: list[PersonSuggestion] = []
-    for u in User.objects.exclude(pk__in=exclude).filter(onboarding_complete=True, is_staff=False):
-        shared_interests = len(set(me.interests) & set(u.interests))
+    candidates = student_users().exclude(pk__in=exclude).filter(onboarding_complete=True)
+    demo = candidates.filter(is_demo=True).first() if settings.DEBUG else None
+    if demo:
+        out.append(PersonSuggestion(demo, "Demo student · requests accept automatically", 10**6))
+        candidates = candidates.exclude(pk=demo.pk)
+    for u in candidates:
+        visible_interests = u.interests if can_see_bio(me, u) else []
+        shared_interests = len(set(me.interests) & set(visible_interests))
+        same_major = bool(u.major) and can_see_major(me, u) and u.major == me.major
         same_year = bool(me.class_year) and me.class_year == u.class_year
         mutual = mutual_friend_count(me, u)
         if by == "year" and not same_year:
             continue
         if by == "interest" and not shared_interests:
             continue
-        score = (mutual * 3 + shared_interests * 2 + theme_overlap(me.interests, u.interests)
-                 + (2 if same_year else 0) + (1 if u.major == me.major else 0))
+        score = (mutual * 3 + shared_interests * 2 + theme_overlap(me.interests, visible_interests)
+                 + (2 if same_year else 0) + (1 if same_major else 0))
         if by == "all" and score == 0:
             continue
         out.append(PersonSuggestion(u, onboarding_reason(me, u, by), score))
@@ -260,7 +306,7 @@ def onboarding_reason(me: User, other: User, by: str) -> str:
 def _visible(level: str, me: User, other: User) -> bool:
     if me.pk == other.pk or level in ("everyone", "bc"):
         return True  # every signed-in user is a BC student
-    return are_connected(me, other)
+    return level == "connections" and are_connected(me, other)
 
 
 def can_see_bio(me: User, other: User) -> bool:
@@ -472,16 +518,18 @@ def onboarding_people(me: User, by: str = "year", limit: int = 3) -> list[tuple[
     exclude |= set(received)
     sent = set(Connection.objects.filter(from_user=me, status=Connection.PENDING).values_list("to_user_id", flat=True))
     rows: list[PersonSuggestion] = []
-    for u in User.objects.exclude(pk__in=exclude).filter(onboarding_complete=True, is_staff=False):
-        shared_interests = len(set(me.interests) & set(u.interests))
+    for u in student_users().exclude(pk__in=exclude).filter(onboarding_complete=True):
+        visible_interests = u.interests if can_see_bio(me, u) else []
+        shared_interests = len(set(me.interests) & set(visible_interests))
+        same_major = bool(u.major) and can_see_major(me, u) and u.major == me.major
         same_year = bool(me.class_year) and me.class_year == u.class_year
         if by == "year" and not same_year:
             continue
         if by == "interest" and not shared_interests:
             continue
         mutual = mutual_friend_count(me, u)
-        score = (mutual * 3 + shared_interests * 2 + theme_overlap(me.interests, u.interests)
-                 + (2 if same_year else 0) + (1 if u.major == me.major else 0))
+        score = (mutual * 3 + shared_interests * 2 + theme_overlap(me.interests, visible_interests)
+                 + (2 if same_year else 0) + (1 if same_major else 0))
         rows.append(PersonSuggestion(u, onboarding_reason(me, u, by), score))
     rows.sort(key=lambda s: (-s.score, s.user.name))
     return [(s, "sent" if s.user.pk in sent else "none") for s in rows[:limit]]

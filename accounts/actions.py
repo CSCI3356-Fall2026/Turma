@@ -3,6 +3,7 @@ and sign-in / sign-out. Every view finishes with core.http.done() (JSON for fetc
 
 import logging
 
+from django.conf import settings
 from django.contrib.auth import login, logout
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
@@ -28,6 +29,8 @@ def connect(request: HttpRequest, user_id: str) -> HttpResponse:
         svc.request_connection(request.user, other, note)
     except svc.ServiceError as e:
         return done(request, error=str(e))
+    if settings.DEBUG and other.is_demo and svc.are_connected(request.user, other):
+        return done(request, toast=f"Demo student accepted. You can message {other.first} now.", state="connected")
     if rel_before == "received":
         return done(request, toast=f"You’re connected with {other.name}", state="connected")
     return done(request, toast=request.POST.get("_ok") or "Request sent", state="sent")
@@ -69,7 +72,10 @@ def cancel_to(request: HttpRequest, user_id: str) -> HttpResponse:
     other = get_object_or_404(User, pk=user_id)
     c = svc.connection_with(request.user, other)
     if c and c.status == Connection.PENDING and c.from_user_id == request.user.pk:
-        c.delete()
+        try:
+            svc.cancel_connection(request.user, c)
+        except svc.ServiceError as e:
+            return done(request, error=str(e))
     return done(request, toast="Request cancelled", state="none")
 
 
@@ -247,7 +253,10 @@ def accept_from(request: HttpRequest, user_id: str) -> HttpResponse:
     c = _pending_from(request.user, other)
     if not c or c.to_user_id != request.user.pk:
         return done(request, error="That request isn’t available anymore.")
-    svc.accept_connection(request.user, c)
+    try:
+        svc.accept_connection(request.user, c)
+    except svc.ServiceError as e:
+        return done(request, error=str(e))
     return done(request, toast=f"You’re connected with {other.name}", state="connected")
 
 
@@ -256,5 +265,8 @@ def decline_from(request: HttpRequest, user_id: str) -> HttpResponse:
     other = get_object_or_404(User, pk=user_id)
     c = _pending_from(request.user, other)
     if c and c.to_user_id == request.user.pk:
-        c.delete()
+        try:
+            svc.decline_connection(request.user, c)
+        except svc.ServiceError as e:
+            return done(request, error=str(e))
     return done(request, state="none")

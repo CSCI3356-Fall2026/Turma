@@ -1,0 +1,9 @@
+{% if other and reconnect_rel %}
+  {% if reconnect_rel == "none" %}
+    <form method="post" action="/people/{{ other.pk }}/connect" data-ajax data-reload>{% csrf_token %}<button class="btn sm">Connect</button></form>
+  {% elif reconnect_rel == "sent" %}
+    <form method="post" action="/people/{{ other.pk }}/cancel" data-ajax data-reload>{% csrf_token %}<button class="btn sm ghost">Pending · Cancel request</button></form>
+  {% elif reconnect_rel == "received" %}
+    <form method="post" action="/people/{{ other.pk }}/accept" data-ajax data-reload>{% csrf_token %}<button class="btn sm">Accept connection request</button></form>
+  {% endif %}
+{% endif %}

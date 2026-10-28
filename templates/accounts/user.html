@@ -14,6 +14,7 @@
     {% avatar u "lg" %}
     <div>
       <div class="h2 name-plain">{{ u.name_year }} {% vt %}</div>
+      {% if u.is_demo %}<span class="badge">Demo student</span>{% endif %}
       <span class="badge ok">Connected</span>
       {% if connected_line %}<div class="sm muted">{{ connected_line }}</div>{% endif %}
     </div>
@@ -68,6 +69,7 @@
       <div class="row between" style="align-items:flex-end;gap:16px">
         <div>
           <h1 class="h1 name-plain" style="margin:0">{{ u.name_year }} {% vt %}</h1>
+          {% if u.is_demo %}<span class="badge">Demo student</span>{% endif %}
           {% if plain_line %}<div class="sm muted">{{ plain_line }}</div>{% endif %}
           {% if connected %}<span class="badge ok">Connected</span>{% else %}<span class="badge">Not connected</span>{% endif %}
         </div>

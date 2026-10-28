@@ -108,7 +108,7 @@ class Command(BaseCommand):
         PostComment.objects.create(post=post, author=users["u_theo"], text="I’m in, see you at the gate.", created_at=mins_ago(12))
         Post.objects.create(id="p_amara", author_user=users["u_amara"], body="Looking for a study partner.",
             interest_tags=["Coding", "AI"], created_at=hours_ago(1))
-        thread = Thread.objects.create(id="t_mateo", kind="dm", created_at=days_ago(5))
+        thread = Thread.objects.create(id="t_mateo", kind="dm", connection_established=True, created_at=days_ago(5))
         thread.participants.add(users["u_jordan"], users["u_mateo"])
         Message.objects.create(thread=thread, sender=users["u_mateo"], text="Running tomorrow before class?", created_at=mins_ago(25))
         ThreadState.objects.create(thread=thread, user=users["u_jordan"], last_read_at=mins_ago(60))

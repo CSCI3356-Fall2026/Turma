@@ -116,7 +116,10 @@ class DeliveryTests(NotificationTestBase):
     def test_email_only_goes_to_bc_addresses(self):
         self.ava.email = "ava@gmail.com"
         self.ava.save()
-        acc.request_connection(self.dana, self.ava)
+        # Connection requests now reject non-BC accounts before notification delivery.
+        # Exercise the delivery boundary directly to retain its independent guard.
+        acc.notify(self.ava, "connection_request", "Dana L. sent you a connection request",
+                   href="/connections", actor=self.dana)
         self.assertEqual(mail.outbox, [])
 
 

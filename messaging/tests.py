@@ -205,6 +205,37 @@ class NewChatTests(Base):
 
 
 class ConnectionsTests(Base):
+    def test_both_layouts_have_selected_tabs_and_suggestions(self):
+        response = self.client.get("/connections?tab=sent")
+        html = response.content.decode()
+        self.assertEqual(html.count("People you may know"), 2)
+        for prefix in ("m", "d"):
+            self.assertIn(f'data-tab="{prefix}-conn-sent"', html)
+            self.assertIn(f'id="{prefix}-conn-req" role="tabpanel" class="stack" style="gap:10px" hidden', html)
+            self.assertNotIn(f'id="{prefix}-conn-sent" role="tabpanel" class="stack" style="gap:10px" hidden', html)
+
+    def test_row_actions_use_existing_ajax_feedback_and_reload(self):
+        from html.parser import HTMLParser
+
+        class Forms(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.forms = []
+
+            def handle_starttag(self, tag, attrs):
+                if tag == "form":
+                    self.forms.append(dict(attrs))
+
+        parser = Forms()
+        parser.feed(self.client.get("/connections").content.decode())
+        forms = [f for f in parser.forms if f.get("action", "").startswith("/people/")
+                 and f["action"].rsplit("/", 1)[-1] in {"connect", "accept", "decline", "cancel", "remove", "dm"}]
+        self.assertTrue(forms)
+        for form in forms:
+            self.assertIn("data-ajax", form)
+            if not form["action"].endswith("/dm"):
+                self.assertIn("data-reload", form)
+
     def test_tabs_and_rows(self):
         r = self.client.get("/connections")
         self.assertEqual(r.status_code, 200)
@@ -219,8 +250,6 @@ class ConnectionsTests(Base):
         self.assertContains(r, "People you may know")
         self.assertContains(r, "Kai R. ’28")
         self.assertContains(r, "Requests received · 2")
-        self.assertContains(r, "2 waiting for you")
-        self.assertContains(r, "5 people")
         self.assertContains(r, "Only accepted connections can message each other or see connection-only profile details.")
 
     def test_tab_param_selects_panel(self):

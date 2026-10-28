@@ -1,5 +1,6 @@
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.db import models
+from django.db.models.functions import Greatest, Least
 
 from core.clock import now
 from core.fmt import class_year_short, name_with_year
@@ -46,6 +47,7 @@ class User(AbstractUser):
 
     blocked = models.ManyToManyField("self", symmetrical=False, related_name="blocked_by", blank=True)
     onboarding_complete = models.BooleanField(default=False)
+    is_demo = models.BooleanField(default=False)
     created_at = models.DateTimeField(default=now)
 
     objects = TurmaUserManager()
@@ -100,7 +102,15 @@ class Connection(models.Model):
     accepted_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
-        constraints = [models.UniqueConstraint(fields=["from_user", "to_user"], name="unique_connection_pair")]
+        constraints = [
+            models.UniqueConstraint(
+                Least("from_user_id", "to_user_id"), Greatest("from_user_id", "to_user_id"),
+                name="unique_connection_pair",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(from_user=models.F("to_user")), name="connection_not_self",
+            ),
+        ]
         ordering = ["-created_at"]
 
     def other(self, me: User) -> User:

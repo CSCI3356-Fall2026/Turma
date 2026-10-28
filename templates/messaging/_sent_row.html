@@ -1,4 +1,4 @@
 {# Sent request row (x = views.Person with .when). Cancel → toast "Request cancelled". #}
 <div class="item card pad"><a href="/u/{{ x.user.pk }}" style="display:contents">{% avatar x.user %}</a><div class="grow"><b><a href="/u/{{ x.user.pk }}">{{ x.user.name_year }}</a> {% vt %}</b><span class="xs muted">Pending · sent {{ x.when|rel_ago }}</span></div>
-  <form method="post" action="/people/{{ x.user.pk }}/cancel">{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t cancel. Try again."><button class="btn sm ghost">Cancel</button></form>
+  <form method="post" action="/people/{{ x.user.pk }}/cancel" data-ajax data-reload>{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t cancel. Try again."><button class="btn sm ghost">Cancel</button></form>
 </div>

@@ -97,7 +97,7 @@ def _thread_ctx(me: User, t: Thread, prefill: bool = False) -> dict[str, Any]:
     row = svc.thread_row(me, t)
     other = svc.other_user(me, t)
     can, why = svc.can_send(me, t)
-    msgs = list(t.messages.select_related("sender").order_by("created_at"))
+    msgs = list(t.messages.select_related("sender").order_by("created_at")) if svc.can_read_history(me, t) else []
     connected = bool(other) and acc.are_connected(me, other)
     if other is not None:
         hint = svc.reply_hint(other)
@@ -112,6 +112,7 @@ def _thread_ctx(me: User, t: Thread, prefill: bool = False) -> dict[str, Any]:
         "other": other,
         "can_send": can,
         "cant_reason": why,
+        "reconnect_rel": acc.relation(me, other) if other and not can else "",
         "items": _items(me, t, msgs),
         "subline": subline,
         "d_subline": d_subline,

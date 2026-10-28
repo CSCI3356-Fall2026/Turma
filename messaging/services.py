@@ -7,13 +7,14 @@ from django.conf import settings
 from django.db import transaction
 
 from accounts.models import User
-from accounts.services import ServiceError, are_connected, blocked_ids, notify, send_notification_email
+from accounts.services import ServiceError, are_connected, blocked_ids, notify, send_notification_email, student_users
 from core.clock import now
 from core.fmt import plural
 
 from .models import Message, Thread, ThreadState
 
 NOTIFY_EVERY = timedelta(minutes=10)
+CONNECTION_REQUIRED = "You can only message accepted connections."
 
 
 # ---------------------------------------------------------------- access
@@ -29,12 +30,22 @@ def other_user(me: User, t: Thread) -> User | None:
     return None
 
 
+def can_read_history(me: User, t: Thread) -> bool:
+    """A removed connection keeps history; a never-established DM has none to share."""
+    if t.kind != "dm" or t.connection_established:
+        return True
+    other = other_user(me, t)
+    return bool(other and are_connected(me, other))
+
+
 def threads_for(me: User) -> list[Thread]:
     hidden = blocked_ids(me)
     out = []
     for thread in Thread.objects.filter(participants=me).distinct():
         other = other_user(me, thread)
         if other is not None and other.pk in hidden:
+            continue
+        if not can_read_history(me, thread):
             continue
         if not thread.messages.exists():
             continue
@@ -72,6 +83,8 @@ def unread_thread_count(me: User) -> int:
 
 
 def mark_read(me: User, t: Thread) -> None:
+    if not can_read_history(me, t):
+        return
     st = _state(me, t)
     st.last_read_at = now()
     st.save(update_fields=["last_read_at"])
@@ -112,7 +125,7 @@ class ThreadRow:
 def thread_row(me: User, t: Thread) -> ThreadRow:
     from core.fmt import first_name
 
-    m = last_message(t)
+    m = last_message(t) if can_read_history(me, t) else None
     text = m.text if m else ""
     o = other_user(me, t)
     unread = unread_count(me, t)
@@ -154,10 +167,14 @@ def can_send(me: User, t: Thread) -> tuple[bool, str]:
     if not is_participant(me, t):
         return False, "You’re not part of this conversation."
     others = list(t.participants.exclude(pk=me.pk))
+    if not others or student_users().filter(pk__in=[me.pk, *(o.pk for o in others)]).count() != len(others) + 1:
+        return False, CONNECTION_REQUIRED
     hidden = blocked_ids(me)
     if any(o.pk in hidden for o in others):
         return False, "You can’t message this person."
     if t.kind == "dm" and others and not are_connected(me, others[0]):
+        if not t.connection_established:
+            return False, "You’re not connected. Connect to start messaging."
         return False, "You’re no longer connected. Connect again to message."
     if t.kind == "group" and not all(are_connected(me, o) for o in others):
         return False, "You’re no longer connected. Connect again to message."
@@ -175,6 +192,9 @@ def send(me: User, t: Thread, text: str) -> Message:
         raise ServiceError(reason)
     with transaction.atomic():
         msg = Message.objects.create(thread=t, sender=me, text=text[:2000])
+        if t.kind == "dm" and not t.connection_established:
+            t.connection_established = True
+            t.save(update_fields=["connection_established"])
         mark_read(me, t)
         _notify_recipients(me, t, msg)
     return msg
@@ -211,6 +231,8 @@ def _unread_for_email(me: User, cutoff) -> tuple[dict[str, int], dict[str, User]
     senders: dict[str, User] = {}
     covered = []
     for t in Thread.objects.filter(participants=me).distinct():
+        if not can_read_history(me, t):
+            continue
         st = ThreadState.objects.filter(thread=t, user=me).first()
         if st and st.muted:
             continue
@@ -266,8 +288,10 @@ def send_unread_message_emails() -> int:
 def start_chat(me: User, kind: str, user_ids: list[str], name: str = "") -> Thread:
     """New chat: DM = exactly one connection (reuses an existing DM); group = 2+ connections + name."""
     users = list(User.objects.filter(pk__in=user_ids).exclude(pk=me.pk))
-    if any(not are_connected(me, u) for u in users) or len(users) != len(set(user_ids)):
-        raise ServiceError("You can only message accepted connections.")
+    hidden = blocked_ids(me)
+    eligible = student_users().filter(pk__in=[me.pk, *(u.pk for u in users)]).count() == len(users) + 1
+    if not eligible or any(u.pk in hidden or not are_connected(me, u) for u in users) or len(users) != len(set(user_ids)):
+        raise ServiceError(CONNECTION_REQUIRED)
     if kind == "dm":
         if len(users) != 1:
             raise ServiceError("Pick one person for a direct message.")
@@ -283,13 +307,17 @@ def start_chat(me: User, kind: str, user_ids: list[str], name: str = "") -> Thre
 
 
 def dm_with(me: User, other: User) -> Thread:
-    if not are_connected(me, other):
-        raise ServiceError(f"Message unlocks after {other.first} accepts.")
+    if (student_users().filter(pk__in=[me.pk, other.pk]).count() != 2
+            or other.pk in blocked_ids(me) or not are_connected(me, other)):
+        raise ServiceError(CONNECTION_REQUIRED)
     existing = Thread.objects.filter(kind="dm", participants=me).filter(participants=other).first()
     if existing:
+        if not existing.connection_established:
+            existing.connection_established = True
+            existing.save(update_fields=["connection_established"])
         return existing
     with transaction.atomic():
-        t = Thread.objects.create(kind="dm")
+        t = Thread.objects.create(kind="dm", connection_established=True)
         t.participants.add(me, other)
     return t
 

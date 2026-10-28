@@ -1,5 +1,5 @@
 {# Connected row (x = views.Person). Message → DM thread; x → confirm "{p}-remove" → POST /people/<id>/remove. #}
-<div class="item card pad"><a href="/u/{{ x.user.pk }}" style="display:contents">{% avatar x.user %}</a><div class="grow"><b><a href="/u/{{ x.user.pk }}">{{ x.user.name_year }}</a> {% vt %}</b><span class="xs muted">Connected · {{ x.line }}</span></div>
-  <form method="post" action="/people/{{ x.user.pk }}/dm">{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t open the chat. Try again."><button class="btn sm sec">Message</button></form>
-  <form method="post" action="/people/{{ x.user.pk }}/remove" data-confirm="{{ p }}-remove" data-confirm-name="{{ x.user.name }}">{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t remove. Try again."><button class="iconbtn" aria-label="Remove {{ x.user.first }}">{% icon "x" %}</button></form>
+<div class="item card pad"><a href="/u/{{ x.user.pk }}" style="display:contents">{% avatar x.user %}</a><div class="grow"><b><a href="/u/{{ x.user.pk }}">{{ x.user.name_year }}</a> {% vt %} {% if x.user.is_demo %}<span class="badge">Demo student</span>{% endif %}</b><span class="xs muted">Connected · {{ x.line }}</span></div>
+  <form method="post" action="/people/{{ x.user.pk }}/dm" data-ajax>{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t open the chat. Try again."><button class="btn sm sec">Message</button></form>
+  <form method="post" action="/people/{{ x.user.pk }}/remove" data-ajax data-reload data-confirm="{{ p }}-remove" data-confirm-name="{{ x.user.name }}">{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t remove. Try again."><button class="iconbtn" aria-label="Remove {{ x.user.first }}">{% icon "x" %}</button></form>
 </div>
