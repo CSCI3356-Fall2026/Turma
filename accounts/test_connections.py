@@ -186,3 +186,38 @@ class DiscoveryPrivacyTests(ConnectionBase):
         self.assertNotIn('/people/ava/', self.client.get('/connections?q=ava', **AJAX).json()['html'])
         acc.accept_connection(self.dana, acc.connection_with(self.ava, self.dana))
         self.assertEqual(acc.suggest_people(self.ava), [])
+
+    def test_hidden_interests_and_major_do_not_change_suggestion_membership_or_rank(self):
+        self.dana.class_year = "2028"
+        self.dana.privacy_bio_interests = "connections"
+        self.dana.privacy_major_minor = "connections"
+        self.dana.save()
+        self.sam.delete()
+        for recommend in (acc.suggest_people, acc.onboarding_people):
+            with self.subTest(recommend=recommend.__name__):
+                self.assertEqual(recommend(self.ava, by="interest"), [])
+                before = recommend(self.ava, by="all")
+                self.dana.interests = ["Chess"]
+                self.dana.major = "Chemistry"
+                self.dana.save()
+                after = recommend(self.ava, by="all")
+                def scores(rows):
+                    suggestions = [row[0] if isinstance(row, tuple) else row for row in rows]
+                    return [(row.user.pk, row.score) for row in suggestions]
+                self.assertEqual(scores(before), scores(after))
+                self.dana.interests = ["Running"]
+                self.dana.major = "Economics"
+                self.dana.save()
+
+
+class SQLiteConcurrencyTests(TestCase):
+    def test_file_backed_concurrent_requests_and_acceptance(self):
+        # An isolated process provides a file-backed database; the default Django
+        # in-memory test DB uses different locking and misses read-to-write upgrades.
+        import subprocess
+        import sys
+        from pathlib import Path
+
+        probe = Path(__file__).resolve().parent.parent / "tests" / "sqlite_connections_probe.py"
+        result = subprocess.run([sys.executable, str(probe)], capture_output=True, text=True, timeout=45)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
