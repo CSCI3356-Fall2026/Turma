@@ -125,6 +125,7 @@ def _thread_ctx(me: User, t: Thread, prefill: bool = False) -> dict[str, Any]:
         "is_group": t.kind == "group",
         "last_id": msgs[-1].pk if msgs else 0,
         "seen": svc.seen_by_other(me, t),
+        "receipt": svc.receipt(me, t),
     }
 
 
@@ -198,7 +199,7 @@ def send(request: HttpRequest, thread_id: str) -> HttpResponse:
         toast = f"Sent. {other.first} usually replies in {phrase}" if other and phrase else "Sent"
     return done(
         request, toast=toast, redirect=None if is_ajax(request) else f"/messages/{t.pk}",
-        append={"#m-bubbles": html, "#d-bubbles": html}, html=html,
+        append={"#m-bubbles": html, "#d-bubbles": html}, html=html, receipt=svc.receipt(me, t),
     )
 
 
@@ -228,6 +229,7 @@ def poll(request: HttpRequest, thread_id: str) -> HttpResponse:
             if request.GET.get("visible") == "1" and any(m.sender_id != me.pk for m in new):
                 svc.mark_read(me, t)
     body["seen"] = svc.seen_by_other(me, t)
+    body["receipt"] = svc.receipt(me, t)
     body["unread_threads"] = svc.unread_thread_count(me)
     return JsonResponse(body)
 

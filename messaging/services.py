@@ -103,6 +103,18 @@ def seen_by_other(me: User, t: Thread) -> bool:
     return bool(st and st.last_read_at and st.last_read_at >= last.created_at)
 
 
+def receipt(me: User, t: Thread) -> str:
+    """Status under my latest message in a direct chat: "Read" once the other student has opened the
+    chat since I sent it, otherwise "Delivered" (it is saved and waiting in their inbox). Empty when
+    the latest message isn't mine, or in group chats."""
+    if t.kind != "dm":
+        return ""
+    last = last_message(t)
+    if not last or last.sender_id != me.pk or last.system:
+        return ""
+    return "Read" if seen_by_other(me, t) else "Delivered"
+
+
 def is_muted(me: User, t: Thread) -> bool:
     st = ThreadState.objects.filter(thread=t, user=me).first()
     return bool(st and st.muted)

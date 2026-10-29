@@ -6,7 +6,17 @@ document.addEventListener("DOMContentLoaded", function () {
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var csrfOf = function (form) { var i = form.querySelector("[name=csrfmiddlewaretoken]"); return i ? i.value : ""; };
   // Desktop scrolls the message list inside its pane; phones scroll the page. Covers both.
-  var toBottom = function (list) { if (list) list.scrollTop = list.scrollHeight; window.scrollTo(0, document.body.scrollHeight); };
+  var scroller = function (list) { return (list && list.closest(".msg-scroll")) || list; };
+  // Desktop list: show the newest message and "now" on the open chat's row.
+  var touchRow = function (text) {
+    $$(".msg-row.on").forEach(function (row) {
+      var preview = row.querySelector(".msg-row-bottom > span");
+      var time = row.querySelector(".msg-row-top .xs");
+      if (preview && text) preview.textContent = text;
+      if (time) time.textContent = "now";
+    });
+  };
+  var toBottom = function (list) { var box = scroller(list); if (box) box.scrollTop = box.scrollHeight; window.scrollTo(0, document.body.scrollHeight); };
 
   // Inbox filter tabs (mobile): instant filtering; the form still works as ?filter= without JS.
   $$("form[data-msg-filter]").forEach(function (form) {
@@ -123,7 +133,8 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!data || !data.ok) { failed(bubble, text, data && data.error); return; }
         bubble.insertAdjacentHTML("afterend", data.html || "");
         bubble.remove();
-        $$("[data-seen]").forEach(function (s) { s.hidden = true; });
+        touchRow(text);
+        if (data.receipt) $$("[data-receipt]").forEach(function (s) { s.textContent = data.receipt; s.hidden = false; });
         Object.keys(data.append || {}).forEach(function (sel) {
           if (sel === "#" + list.id) return;
           $$(sel).forEach(function (n) { n.insertAdjacentHTML("beforeend", data.append[sel]); });
@@ -158,7 +169,8 @@ document.addEventListener("DOMContentLoaded", function () {
     var delay = 4000;
     var shown = function (el) { return el.offsetParent !== null; };
     var nearBottom = function (list) {
-      if (list.scrollHeight > list.clientHeight + 1) return list.scrollHeight - list.scrollTop - list.clientHeight < 160;
+      var box = scroller(list);
+      if (box.scrollHeight > box.clientHeight + 1) return box.scrollHeight - box.scrollTop - box.clientHeight < 160;
       return window.innerHeight + window.scrollY >= document.body.scrollHeight - 160;
     };
     var add = function (list, html) {
@@ -187,9 +199,14 @@ document.addEventListener("DOMContentLoaded", function () {
             add(list, d.html);
             if (stick) toBottom(list);
           });
+          var tpl = document.createElement("template");
+          tpl.innerHTML = d.html;
+          var ids = tpl.content.querySelectorAll("[data-id]");
+          var newest = ids[ids.length - 1];
+          if (newest) touchRow(newest.textContent.trim());
         }
         after = Math.max(after, d.last || 0);
-        $$("[data-seen]").forEach(function (s) { s.hidden = !d.seen; });
+        $$("[data-receipt]").forEach(function (s) { s.textContent = d.receipt || ""; s.hidden = !d.receipt; });
         if (window.Turma && window.Turma.setUnread) window.Turma.setUnread(d.unread_threads);
       }).catch(function () {
         delay = Math.min(delay * 2, 30000);

@@ -11,7 +11,7 @@
   {% include "messaging/_error.html" with what="messages" %}
 {% else %}
   <div id="m-bubbles" style="display:flex;flex-direction:column;gap:12px" data-scroll-bottom data-bubbles>{% include "messaging/_items.html" %}</div>
-  <div class="xs muted" data-seen{% if not seen %} hidden{% endif %} style="text-align:right;margin-top:-6px">Seen</div>
+  <div class="xs muted" data-receipt{% if not receipt %} hidden{% endif %} style="text-align:right;margin-top:-6px">{{ receipt }}</div>
   {% if not can_send %}
   <div class="state warn">{% icon "lock" %}<span>{{ cant_reason }}</span></div>
   {% include "messaging/_reconnect.html" %}

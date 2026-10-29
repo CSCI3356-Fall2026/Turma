@@ -1,4 +1,4 @@
-"""Delivery 3 messaging feature: one chat per pair, live updates, seen receipts, live unread badge,
+"""Delivery 3 messaging feature: one chat per pair, live updates, delivered / read status, live unread badge,
 leaving group chats, and the friends-only rule end to end with two signed-in students."""
 
 from unittest import mock
@@ -207,3 +207,35 @@ class LeaveGroupTests(ConnectionBase):
 
     def test_group_menu_offers_leave(self):
         self.assertContains(self.client.get(f"/messages/{self.g.pk}"), f'action="/messages/{self.g.pk}/leave"')
+
+
+class ReceiptTests(ConnectionBase):
+    """Delivered / Read under my latest message in a direct chat."""
+
+    def setUp(self):
+        super().setUp()
+        connect(self.ava, self.dana)
+        self.t = msg.dm_with(self.ava, self.dana)
+        self.dana_client = Client()
+        self.dana_client.force_login(self.dana)
+
+    def poll(self, client):
+        return client.get(f"/messages/{self.t.pk}/poll", {"after": 0, "visible": "1"}, **AJAX).json()
+
+    def test_delivered_then_read_then_delivered_again(self):
+        r = self.client.post(f"/messages/{self.t.pk}/send", {"text": "On my way"}, **AJAX).json()
+        self.assertEqual(r["receipt"], "Delivered")
+        self.assertEqual(self.poll(self.client)["receipt"], "Delivered")
+        self.dana_client.get(f"/messages/{self.t.pk}")  # Dana opens the chat
+        self.assertEqual(self.poll(self.client)["receipt"], "Read")
+        self.assertContains(self.client.get(f"/messages/{self.t.pk}"), ">Read</div>")
+        msg.send(self.ava, self.t, "Running 5 late")
+        self.assertEqual(self.poll(self.client)["receipt"], "Delivered")
+
+    def test_no_status_on_the_other_students_message_or_in_groups(self):
+        msg.send(self.dana, self.t, "hi")
+        self.assertEqual(self.poll(self.client)["receipt"], "")
+        connect(self.ava, self.sam)
+        g = msg.start_chat(self.ava, "group", [self.dana.pk, self.sam.pk], name="Trip")
+        msg.send(self.ava, g, "hello all")
+        self.assertEqual(msg.receipt(self.ava, g), "")

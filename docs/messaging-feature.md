@@ -23,9 +23,9 @@ sent. A message only counts as read if the chat is actually on screen. If the
 connection is removed (or restored) while the chat is open, the page reloads into
 the right state.
 
-**Seen.** In direct chats, "Seen" appears under your last message once the other
-student has opened the chat after it. Sending a new message clears it. Group
-chats don't show Seen.
+**Delivered / Read.** In direct chats, your latest message shows "Delivered" once
+the server has saved it, and changes to "Read" when the other student opens the
+chat. A new message goes back to "Delivered". Group chats don't show a status.
 
 **Unread badge.** The Messages badge and the Home chat dot update live. They use
 the poll inside a chat, and elsewhere they ask `GET /messages/unread` every 30 seconds.
@@ -58,7 +58,7 @@ added just before sending still stops it.
    window. They must be connected. Locally, `python manage.py create_demo_student`
    makes a student who accepts requests immediately.
 3. Open the same chat in both and send a message. It appears on the other screen
-   within about 4 seconds. When the other student opens the chat, "Seen" shows up.
+   within about 4 seconds. Under your message it says "Delivered", then "Read" once they open the chat.
 4. Remove the connection from one side. The other side's chat turns read-only on
    its own and keeps the history. Connect again and the message box comes back.
 5. In a group chat, open ⋯ and choose Leave group.
@@ -67,7 +67,7 @@ added just before sending still stops it.
 
 - Updates use polling, not websockets, so a message can take up to about 4 seconds to
   arrive. This keeps the Django setup simple, with no extra server.
-- Seen is for direct chats only. Nobody can be added back to a group after leaving.
+- Delivered / Read is for direct chats only. Nobody can be added back to a group after leaving.
 
 ## Tests
 
