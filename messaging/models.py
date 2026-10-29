@@ -16,6 +16,9 @@ class Thread(models.Model):
     # Retain legitimate DM history after removing a connection, but never expose
     # a thread that has not been opened between accepted connections.
     connection_established = models.BooleanField(default=False)
+    # Direct chats only: the two student IDs, sorted ("u_a|u_b"). Unique, so two students who start a
+    # chat at the same moment share one conversation instead of creating two. Null for group chats.
+    dm_key = models.CharField(max_length=90, null=True, blank=True, unique=True)
     created_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True, related_name="+")
     created_at = models.DateTimeField(default=now)
 
@@ -44,7 +47,7 @@ class ThreadState(models.Model):
 
 class Message(models.Model):
     # Historical message metadata stays for upgrades; the UI renders these as plain text.
-    SYSTEM_CHOICES = [("", "None"), ("sold", "Sold"), ("rating-request", "Rating request")]
+    SYSTEM_CHOICES = [("", "None"), ("sold", "Sold"), ("rating-request", "Rating request"), ("left", "Left the group")]
     thread = models.ForeignKey(Thread, on_delete=models.CASCADE, related_name="messages")
     sender = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="+")
     text = models.TextField(max_length=2000)

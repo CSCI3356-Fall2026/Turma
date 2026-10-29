@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import timedelta
 
 from django.conf import settings
-from django.db import transaction
+from django.db import IntegrityError, transaction
 
 from accounts.models import User
 from accounts.services import ServiceError, are_connected, blocked_ids, notify, queue_notification_email, student_users
@@ -187,10 +187,12 @@ def send(me: User, t: Thread, text: str) -> Message:
     text = text.strip()
     if not text:
         raise ServiceError("Write a message first.")
-    ok, reason = can_send(me, t)
-    if not ok:
-        raise ServiceError(reason)
     with transaction.atomic():
+        # Checked inside the transaction that writes the message, so a connection removed or a block
+        # added just before sending is honored.
+        ok, reason = can_send(me, t)
+        if not ok:
+            raise ServiceError(reason)
         msg = Message.objects.create(thread=t, sender=me, text=text[:2000])
         if t.kind == "dm" and not t.connection_established:
             t.connection_established = True
@@ -330,36 +332,45 @@ def start_chat(me: User, kind: str, user_ids: list[str], name: str = "") -> Thre
     return t
 
 
+def dm_key(a: User, b: User) -> str:
+    """The unique key for the direct chat between two students: both IDs, sorted."""
+    return "|".join(sorted([a.pk, b.pk]))
+
+
 def dm_with(me: User, other: User) -> Thread:
+    """The one direct chat between two accepted connections, created on first use.
+
+    `dm_key` is unique, so if both students start the chat at the same moment, the database rejects
+    the second insert and that request reuses the chat the first one created."""
     if (student_users().filter(pk__in=[me.pk, other.pk]).count() != 2
             or other.pk in blocked_ids(me) or not are_connected(me, other)):
         raise ServiceError(CONNECTION_REQUIRED)
-    existing = Thread.objects.filter(kind="dm", participants=me).filter(participants=other).first()
-    if existing:
-        if not existing.connection_established:
-            existing.connection_established = True
-            existing.save(update_fields=["connection_established"])
-        return existing
-    with transaction.atomic():
-        t = Thread.objects.create(kind="dm", connection_established=True)
-        t.participants.add(me, other)
-    return t
+    existing = existing_dm(me, other)
+    if existing is None:
+        try:
+            with transaction.atomic():
+                existing = Thread.objects.create(kind="dm", connection_established=True, dm_key=dm_key(me, other))
+                existing.participants.add(me, other)
+            return existing
+        except IntegrityError:  # the other student created it a moment ago
+            existing = Thread.objects.get(dm_key=dm_key(me, other))
+    updates = []
+    if not existing.connection_established:
+        existing.connection_established = True
+        updates.append("connection_established")
+    if existing.dm_key is None and not Thread.objects.filter(dm_key=dm_key(me, other)).exists():
+        existing.dm_key = dm_key(me, other)  # older chat created before keys existed
+        updates.append("dm_key")
+    if updates:
+        existing.save(update_fields=updates)
+    return existing
 
 
 def existing_dm(me: User, other: User) -> Thread | None:
-    return Thread.objects.filter(kind="dm", participants=me).filter(participants=other).first()
-
-
-
-
-
-
-
-
-
-
-
-
+    keyed = Thread.objects.filter(dm_key=dm_key(me, other)).first()
+    if keyed:
+        return keyed
+    return Thread.objects.filter(kind="dm", participants=me).filter(participants=other).order_by("created_at").first()
 
 
 def recent_contacts(me: User) -> list[User]:
