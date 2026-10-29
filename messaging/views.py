@@ -4,6 +4,8 @@
     /messages/new              POST: New chat (DM or group, connections only) → the thread
     /messages/<id>             thread (mobile) · two-pane with that thread selected (desktop)
     /messages/<id>/send        POST: send a message (fetch → JSON with the bubble HTML)
+    /messages/<id>/poll        GET: live updates for an open chat (new messages, Seen, can-send, unread)
+    /messages/unread           GET: number of chats with unread messages (live badge)
     /messages/<id>/read        POST: mark read (desktop auto-selected thread)
     /messages/<id>/mute        POST: mute / unmute a group chat
     /connections               requests / sent / connected (+ people search `?q=`)
@@ -71,15 +73,17 @@ class Item:
     extra: dict = field(default_factory=dict)
 
 
-def _items(me: User, t: Thread, msgs: list[Message]) -> list[Item]:
+def _items(me: User, t: Thread, msgs: list[Message], prev: Message | None = None) -> list[Item]:
+    """Thread entries. `prev` is the message shown just before `msgs` (live updates), so a day
+    separator or sender name is only added when the day or sender actually changes."""
     items: list[Item] = []
-    prev_day = None
-    prev_sender = None
+    prev_day = fmt.et(prev.created_at).date() if prev else None
+    prev_sender = prev.sender_id if prev and not prev.system else None
     names = t.kind == "group"
     for m in msgs:
         day = fmt.et(m.created_at).date()
         if day != prev_day:
-            items.append(Item("day", fmt.day_separator(m.created_at)))
+            items.append(Item("day", fmt.day_separator(m.created_at), m))
             prev_day, prev_sender = day, None
         if m.system:
             items.append(Item("system", m.text, m))
@@ -87,7 +91,7 @@ def _items(me: User, t: Thread, msgs: list[Message]) -> list[Item]:
             continue
         mine = m.sender_id == me.pk
         if names and not mine and m.sender_id != prev_sender:
-            items.append(Item("name", fmt.first_name(m.sender.name)))
+            items.append(Item("name", fmt.first_name(m.sender.name), m))
         items.append(Item("msg", m.text, m, mine))
         prev_sender = m.sender_id
     return items
@@ -118,6 +122,8 @@ def _thread_ctx(me: User, t: Thread, prefill: bool = False) -> dict[str, Any]:
         "d_subline": d_subline,
         "muted": svc.is_muted(me, t),
         "is_group": t.kind == "group",
+        "last_id": msgs[-1].pk if msgs else 0,
+        "seen": svc.seen_by_other(me, t),
     }
 
 
@@ -195,6 +201,42 @@ def send(request: HttpRequest, thread_id: str) -> HttpResponse:
     )
 
 
+@require_GET
+def poll(request: HttpRequest, thread_id: str) -> HttpResponse:
+    """Live updates for an open chat (the page calls this every few seconds).
+
+    Returns the messages after `after` as ready-made HTML, whether the student can still send (a
+    removed connection turns the chat read-only), the "Seen" state and the unread-chat count. Same
+    access rules as opening the chat: non-participants and blocked students get a 404, and a chat
+    that was never established between connections returns nothing. `visible=1` means the chat is
+    on screen, so new messages from others are marked read."""
+    me = request.user
+    t = _thread_or_404(me, thread_id)
+    try:
+        after = max(int(request.GET.get("after", "0")), 0)
+    except ValueError:
+        after = 0
+    can, _ = svc.can_send(me, t)
+    body: dict[str, Any] = {"ok": True, "html": "", "last": after, "can_send": can}
+    if svc.can_read_history(me, t):
+        new = list(t.messages.filter(pk__gt=after).select_related("sender").order_by("pk"))
+        if new:
+            prev = t.messages.filter(pk__lte=after).order_by("-pk").first()
+            body["html"] = render_to_string("messaging/_items.html", {"items": _items(me, t, new, prev)}, request=request)
+            body["last"] = new[-1].pk
+            if request.GET.get("visible") == "1" and any(m.sender_id != me.pk for m in new):
+                svc.mark_read(me, t)
+    body["seen"] = svc.seen_by_other(me, t)
+    body["unread_threads"] = svc.unread_thread_count(me)
+    return JsonResponse(body)
+
+
+@require_GET
+def unread(request: HttpRequest) -> HttpResponse:
+    """Number of chats with unread messages, for the live Messages badge."""
+    return JsonResponse({"ok": True, "threads": svc.unread_thread_count(request.user)})
+
+
 @require_POST
 def read(request: HttpRequest, thread_id: str) -> HttpResponse:
     svc.mark_read(request.user, _thread_or_404(request.user, thread_id))
@@ -260,8 +302,10 @@ def connections(request: HttpRequest) -> HttpResponse:
 urlpatterns = [
     path("messages", inbox, name="messages"),
     path("messages/new", new_chat, name="new_chat"),
+    path("messages/unread", unread, name="unread_threads"),
     path("messages/<str:thread_id>", thread, name="thread"),
     path("messages/<str:thread_id>/send", send, name="send_message"),
+    path("messages/<str:thread_id>/poll", poll, name="poll_thread"),
     path("messages/<str:thread_id>/read", read, name="read_thread"),
     path("messages/<str:thread_id>/mute", mute, name="mute_thread"),
     path("connections", connections, name="connections"),

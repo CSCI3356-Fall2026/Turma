@@ -90,6 +90,19 @@ def mark_read(me: User, t: Thread) -> None:
     st.save(update_fields=["last_read_at"])
 
 
+def seen_by_other(me: User, t: Thread) -> bool:
+    """Direct chats: the latest message is mine and the other student has opened the chat since.
+    (Group chats don't show "Seen".)"""
+    if t.kind != "dm":
+        return False
+    last = last_message(t)
+    other = other_user(me, t)
+    if not last or last.sender_id != me.pk or other is None:
+        return False
+    st = ThreadState.objects.filter(thread=t, user=other).first()
+    return bool(st and st.last_read_at and st.last_read_at >= last.created_at)
+
+
 def is_muted(me: User, t: Thread) -> bool:
     st = ThreadState.objects.filter(thread=t, user=me).first()
     return bool(st and st.muted)

@@ -27,7 +27,8 @@ Used by /messages (most recent thread selected) and /messages/<id>.
     <div><b class="h2">{{ row.title }}{% if row.verified %} {% vt %}{% endif %}</b>{% if d_subline %}<div class="xs muted">{{ d_subline }}</div>{% endif %}</div>
     <div class="row"><button type="button" class="iconbtn plain" data-open="d-thread-more" aria-label="Report or block" aria-haspopup="dialog">{% icon "more" %}</button></div>
   </div>
-  <div id="d-bubbles" class="stack" style="gap:12px" data-scroll-bottom>{% include "messaging/_items.html" %}</div>
+  <div id="d-bubbles" class="stack" style="gap:12px" data-scroll-bottom data-bubbles>{% include "messaging/_items.html" %}</div>
+  <div class="xs muted" data-seen{% if not seen %} hidden{% endif %} style="text-align:right;margin-top:-6px">Seen</div>
   {% if not can_send %}<div class="state warn">{% icon "lock" %}<span>{{ cant_reason }}</span></div>{% include "messaging/_reconnect.html" %}{% endif %}
   <div class="sp"></div>
   {% if can_send %}

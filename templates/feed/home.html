@@ -5,7 +5,7 @@
 <div class="mhdr">
   <button type="button" class="iconbtn plain" data-open="m-account" aria-label="Account menu" aria-haspopup="menu" aria-expanded="false" style="padding:0">{% avatar me %}</button>
   <span class="ttl sp">Turma</span>
-  <a class="iconbtn" href="/messages" aria-label="Messages">{% icon "chat" %}{% if shell.unread_threads %}<span class="dot"></span>{% endif %}</a>
+  <a class="iconbtn" href="/messages" aria-label="Messages">{% icon "chat" %}<span class="dot" data-unread-dot{% if not shell.unread_threads %} hidden{% endif %}></span></a>
   <button type="button" class="iconbtn" data-open="m-notifs" aria-label="Notifications{% if shell.unread_notifications %}, {{ shell.unread_notifications }} unread{% endif %}" aria-haspopup="dialog" aria-expanded="false">{% icon "bell" %}{% include "shell/bell_count.html" %}</button>
 </div>
 {% endblock %}

@@ -79,3 +79,81 @@ class DmKeyMigrationTests(TransactionTestCase):
         self.assertIsNone(Thread.objects.get(pk=duplicate.pk).dm_key)
         self.assertIsNone(Thread.objects.get(pk=group.pk).dm_key)
         self.assertEqual(Message.objects.filter(thread__in=[oldest.pk, duplicate.pk]).count(), 2)
+
+
+class LiveUpdateTests(ConnectionBase):
+    def setUp(self):
+        super().setUp()
+        connect(self.ava, self.dana)
+        self.t = msg.dm_with(self.ava, self.dana)
+        self.dana_client = Client()
+        self.dana_client.force_login(self.dana)
+
+    def poll(self, client, after=0, visible="1"):
+        return client.get(f"/messages/{self.t.pk}/poll", {"after": after, "visible": visible}, **AJAX)
+
+    def test_new_message_reaches_the_other_student_without_reloading(self):
+        m = msg.send(self.ava, self.t, "Lunch at Lower?")
+        d = self.poll(self.dana_client).json()
+        self.assertTrue(d["ok"])
+        self.assertIn("Lunch at Lower?", d["html"])
+        self.assertIn(f'data-id="{m.pk}"', d["html"])
+        self.assertEqual(d["last"], m.pk)
+        self.assertTrue(d["can_send"])
+        # Nothing new after the last one shown.
+        self.assertEqual(self.poll(self.dana_client, after=m.pk).json()["html"], "")
+
+    def test_visible_poll_marks_read_and_hidden_poll_does_not(self):
+        msg.send(self.ava, self.t, "Are you around?")
+        self.assertEqual(self.poll(self.dana_client, visible="0").json()["unread_threads"], 1)
+        self.assertEqual(msg.unread_count(self.dana, self.t), 1)
+        self.assertEqual(self.poll(self.dana_client, visible="1").json()["unread_threads"], 0)
+        self.assertEqual(msg.unread_count(self.dana, self.t), 0)
+
+    def test_same_day_update_adds_no_extra_day_label(self):
+        first = msg.send(self.ava, self.t, "one")
+        msg.send(self.ava, self.t, "two")
+        html = self.poll(self.dana_client, after=first.pk).json()["html"]
+        self.assertIn("two", html)
+        self.assertNotIn("Today", html)
+
+    def test_seen_appears_when_the_other_student_reads_and_clears_on_a_new_message(self):
+        msg.send(self.ava, self.t, "Seen this?")
+        self.assertFalse(self.poll(self.client).json()["seen"])
+        self.dana_client.get(f"/messages/{self.t.pk}")  # Dana opens the chat
+        self.assertTrue(self.poll(self.client).json()["seen"])
+        msg.send(self.ava, self.t, "And this?")
+        self.assertFalse(self.poll(self.client).json()["seen"])
+
+    def test_removing_the_connection_turns_the_open_chat_read_only(self):
+        msg.send(self.ava, self.t, "before")
+        acc.remove_connection(self.ava, self.dana)
+        d = self.poll(self.dana_client).json()
+        self.assertFalse(d["can_send"])
+        self.assertIn("before", d["html"])  # established history stays readable
+
+    def test_outsiders_and_blocked_students_cannot_poll(self):
+        sam = Client()
+        sam.force_login(self.sam)
+        self.assertEqual(sam.get(f"/messages/{self.t.pk}/poll", **AJAX).status_code, 404)
+        acc.block(self.dana, self.ava)
+        self.assertEqual(self.poll(self.dana_client).status_code, 404)
+
+    def test_chat_never_established_returns_nothing(self):
+        pending = Thread.objects.create(kind="dm", dm_key="ava|sam")
+        pending.participants.add(self.ava, self.sam)
+        Message.objects.create(thread=pending, sender=self.sam, text="hidden")
+        d = self.client.get(f"/messages/{pending.pk}/poll", **AJAX).json()
+        self.assertEqual(d["html"], "")
+        self.assertFalse(d["can_send"])
+
+    def test_thread_page_sets_up_live_updates(self):
+        m = msg.send(self.dana, self.t, "hi")
+        r = self.client.get(f"/messages/{self.t.pk}")
+        self.assertContains(r, f'data-url="/messages/{self.t.pk}/poll" data-after="{m.pk}" data-can-send="1"')
+        self.assertContains(r, f'data-id="{m.pk}"')
+
+    def test_unread_endpoint_counts_chats(self):
+        msg.send(self.ava, self.t, "ping")
+        self.assertEqual(self.dana_client.get("/messages/unread", **AJAX).json()["threads"], 1)
+        self.assertEqual(self.client.get("/messages/unread", **AJAX).json()["threads"], 0)

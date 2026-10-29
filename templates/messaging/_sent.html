@@ -1,1 +1,1 @@
-{% if day %}<div class="xs muted" style="text-align:center">{{ day }}</div>{% endif %}<div class="bubble me">{{ m.text|linebreaksbr }}</div>
+{% if day %}<div class="xs muted" style="text-align:center" data-for="{{ m.pk }}">{{ day }}</div>{% endif %}<div class="bubble me" data-id="{{ m.pk }}">{{ m.text|linebreaksbr }}</div>

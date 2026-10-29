@@ -1,4 +1,5 @@
-{# Messages page behaviors not covered by turma.js: inbox filter tabs, New chat rules, optimistic sending, desktop auto-read. #}
+{# Messages page behaviors not covered by turma.js: inbox filter tabs, New chat rules, optimistic sending, desktop auto-read, live updates. #}
+{% if t and not failed %}<div hidden id="thread-live" data-url="/messages/{{ t.pk }}/poll" data-after="{{ last_id }}" data-can-send="{{ can_send|yesno:'1,0' }}"></div>{% endif %}
 <script>
 document.addEventListener("DOMContentLoaded", function () {
   "use strict";
@@ -120,6 +121,7 @@ document.addEventListener("DOMContentLoaded", function () {
         if (!data || !data.ok) { failed(bubble, text, data && data.error); return; }
         bubble.insertAdjacentHTML("afterend", data.html || "");
         bubble.remove();
+        $$("[data-seen]").forEach(function (s) { s.hidden = true; });
         Object.keys(data.append || {}).forEach(function (sel) {
           if (sel === "#" + list.id) return;
           $$(sel).forEach(function (n) { n.insertAdjacentHTML("beforeend", data.append[sel]); });
@@ -141,6 +143,53 @@ document.addEventListener("DOMContentLoaded", function () {
       post(text, null);
     });
   });
+
+  // Live updates: every 4 seconds while the tab is visible, fetch messages newer than the last one shown.
+  // Entries carry data-id (message) or data-for (its day/name label), so nothing is ever added twice, even
+  // when my own just-sent message comes back. If my permission to send changes (connection removed or
+  // restored), reload so the page shows the right state. Errors back off up to 30 seconds.
+  var live = document.getElementById("thread-live");
+  if (live) {
+    var after = parseInt(live.dataset.after, 10) || 0;
+    var canSend = live.dataset.canSend === "1";
+    var lists = $$("[data-bubbles]");
+    var delay = 4000;
+    var shown = function (el) { return el.offsetParent !== null; };
+    var nearBottom = function () { return window.innerHeight + window.scrollY >= document.body.scrollHeight - 160; };
+    var add = function (list, html) {
+      var tpl = document.createElement("template");
+      tpl.innerHTML = html;
+      Array.prototype.slice.call(tpl.content.children).forEach(function (el) {
+        var id = el.dataset.id || el.dataset.for;
+        if (id && list.querySelector('[data-id="' + id + '"]')) return;
+        list.appendChild(el);
+      });
+    };
+    var tick = function () {
+      if (document.hidden) { setTimeout(tick, delay); return; }
+      var visible = lists.some(shown) ? "1" : "0";
+      fetch(live.dataset.url + "?after=" + after + "&visible=" + visible, {
+        credentials: "same-origin", headers: { "X-Requested-With": "fetch" },
+      }).then(function (res) {
+        if (!res.ok) throw new Error("poll");
+        return res.json();
+      }).then(function (d) {
+        delay = 4000;
+        if (d.can_send !== canSend) { window.location.reload(); return; }
+        if (d.html) {
+          var stick = nearBottom();
+          lists.forEach(function (list) { add(list, d.html); });
+          if (stick) window.scrollTo(0, document.body.scrollHeight);
+        }
+        after = Math.max(after, d.last || 0);
+        $$("[data-seen]").forEach(function (s) { s.hidden = !d.seen; });
+        if (window.Turma && window.Turma.setUnread) window.Turma.setUnread(d.unread_threads);
+      }).catch(function () {
+        delay = Math.min(delay * 2, 30000);
+      }).then(function () { setTimeout(tick, delay); });
+    };
+    setTimeout(tick, delay);
+  }
 
   // Desktop /messages auto-selects the most recent thread: mark it read only when it is actually shown.
   var auto = document.querySelector("[data-auto-read]");

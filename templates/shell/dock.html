@@ -11,5 +11,5 @@
       {% endfor %}
     </div>
   </div>
-  <button type="button" class="dock-pill" data-dock aria-controls="dock-panel" aria-expanded="false">{% icon "chat" %}Messages{% if shell.unread_threads %}<span class="badge gold">{{ shell.unread_threads }}</span>{% endif %}</button>
+  <button type="button" class="dock-pill" data-dock aria-controls="dock-panel" aria-expanded="false">{% icon "chat" %}Messages<span class="badge gold" data-unread-count{% if not shell.unread_threads %} hidden{% endif %}>{{ shell.unread_threads }}</span></button>
 </div>

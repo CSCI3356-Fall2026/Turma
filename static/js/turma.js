@@ -606,5 +606,23 @@
   });
 
   window.addEventListener("pagehide", () => { if (current) close(true); });
-  window.Turma = { toast, open: (id) => open(document.getElementById(id), null), close: () => close(true) };
+  // ------------------------------------------------------------------ live Messages badge
+  // [data-unread-count] (dock badge) and [data-unread-dot] (Home header) show how many chats have unread
+  // messages. An open chat refreshes them with each live update; elsewhere they refresh every 30 seconds.
+  function setUnread(n) {
+    $$("[data-unread-count]").forEach((b) => { b.textContent = String(n); b.hidden = !n; });
+    $$("[data-unread-dot]").forEach((d) => { d.hidden = !n; });
+  }
+  document.addEventListener("DOMContentLoaded", () => {
+    if (document.getElementById("thread-live") || !$$("[data-unread-count],[data-unread-dot]").length) return;
+    setInterval(() => {
+      if (document.hidden) return;
+      fetch("/messages/unread", { headers: { "X-Requested-With": "fetch" }, credentials: "same-origin" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d) => { if (d && d.ok) setUnread(d.threads); })
+        .catch(() => {});
+    }, 30000);
+  });
+
+  window.Turma = { toast, setUnread, open: (id) => open(document.getElementById(id), null), close: () => close(true) };
 })();
