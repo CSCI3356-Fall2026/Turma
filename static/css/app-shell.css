@@ -122,3 +122,33 @@ label.row input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;acce
 }
 .bubble{max-width:min(78%,600px)}
 .bubble.them{align-self:flex-start}
+
+/* Messaging side pane (desktop): title row, Messages / Connections tabs, filter chips, then the chat list.
+   Rows show name + time on one line and a one-line preview; the open chat has a maroon edge. */
+.msg-side{border-right:1px solid var(--line);background:var(--card);display:flex;flex-direction:column}
+.msg-side-hd{display:flex;align-items:center;justify-content:space-between;padding:18px 18px 12px}
+.msg-side-tabs{background:none;padding:0 18px;gap:20px}
+.msg-side-tabs a{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;margin-bottom:-1px;border-bottom:2px solid transparent;font-weight:700;font-size:13.5px;color:var(--muted);text-decoration:none}
+.msg-side-tabs a:hover{color:var(--text)}
+.msg-side-tabs a.on{color:var(--accent);border-color:var(--accent)}
+.msg-side-filters{display:flex;gap:6px;padding:12px 18px;border-bottom:1px solid var(--line)}
+.msg-side-filters .chip{min-height:30px;padding:0 12px;font-size:12.5px;background:none}
+.msg-side-filters .chip.on{background:var(--text);color:var(--bg);border-color:var(--text)}
+.msg-count{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 5px;font-size:11px;font-weight:700;background:var(--chip);color:var(--muted)}
+.chip.on .msg-count{background:rgba(255,255,255,.2);color:inherit}
+.msg-threads{display:flex;flex-direction:column}
+.msg-row{display:flex;gap:12px;align-items:center;padding:12px 18px;border-bottom:1px solid var(--line);border-left:3px solid transparent;color:inherit;text-decoration:none}
+.msg-row:hover{background:var(--hover)}
+.msg-row.on{background:var(--hover);border-left-color:var(--accent)}
+.msg-row .grow{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.msg-row-top,.msg-row-bottom{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.msg-row-top b,.msg-row-bottom>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.msg-row-top .xs{flex:none}
+.msg-row.unread-row .msg-row-top b,.msg-row.unread-row .msg-row-bottom>span:first-child{color:var(--text);font-weight:700}
+.msg-side-empty{margin:0;padding:24px 18px;text-align:center}
+/* Connections side pane on desktop: Requests / Sent / Connected as a vertical menu with counts. */
+.msg-side [data-connection-tabs]{flex-direction:column;border:0;background:none;padding:10px 10px 0;gap:2px}
+.msg-side [data-connection-tabs] button{flex:none;display:flex;align-items:center;justify-content:space-between;min-height:42px;padding:0 12px;border:0;border-left:3px solid transparent;text-align:left;color:var(--text);font-weight:600}
+.msg-side [data-connection-tabs] button:hover{background:var(--hover)}
+.msg-side [data-connection-tabs] button.on{background:var(--hover);border-left-color:var(--accent);color:var(--accent)}
+@media(min-width:1200px){.d-shell>.dbody.msg-wide{grid-template-columns:300px minmax(0,1fr)}}

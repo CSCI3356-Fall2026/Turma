@@ -2,18 +2,27 @@
 Desktop Messages (#msgdesk, spec §11.8): left pane thread list, right pane selected thread.
 Used by /messages (most recent thread selected) and /messages/<id>.
 {% endcomment %}
-<div style="border-right:1px solid var(--line);background:var(--card)" data-fscope>
-  <div class="pad row between"><b class="h2">Messaging</b><button type="button" class="iconbtn" data-open="d-newchat" aria-label="New chat" aria-haspopup="dialog">{% icon "plus" %}</button></div>
-  <div class="seg" style="margin:0 14px 10px" role="group" aria-label="Messaging view"><button type="button" class="on" aria-pressed="true">Messages</button><button type="button" data-href="/connections" aria-pressed="false" style="white-space:nowrap">Connections{% if pending %} · {{ pending }}{% endif %}</button></div>
+<div class="msg-side" data-fscope>
+  {% include "messaging/_side_head.html" with view="messages" %}
   {% if failed %}
-  {% include "messaging/_error.html" with what="messages" pad="0 14px 14px" %}
+  {% include "messaging/_error.html" with what="messages" pad="14px" %}
   {% else %}
-  <div class="seg" style="margin:0 14px 8px" role="group" aria-label="Filter messages"><button type="button" class="on" data-f="all">All</button><button type="button" data-f="dm">Direct</button><button type="button" data-f="group">Groups</button></div>
-  <div class="list">
+  <div class="msg-side-filters" role="group" aria-label="Filter messages">
+    <button type="button" class="chip on" data-f="all">All</button>
+    <button type="button" class="chip" data-f="dm">Direct{% if counts.dm %} <span class="msg-count">{{ counts.dm }}</span>{% endif %}</button>
+    <button type="button" class="chip" data-f="group">Groups{% if counts.group %} <span class="msg-count">{{ counts.group }}</span>{% endif %}</button>
+  </div>
+  <div class="msg-threads">
     {% for r in rows %}
-      <a class="item" data-k="{{ r.filter_kind }}" href="{{ r.href }}"{% if r.thread.pk == selected_id %} style="background:var(--hover)" aria-current="page"{% endif %}>{% avatar r %}<div class="grow"><b>{{ r.title }}</b><span class="xs muted">{{ r.short_preview }}</span></div>{% if r.unread and r.thread.pk != selected_id %}<span class="unread" role="img" aria-label="Unread"></span>{% endif %}</a>
+      <a class="msg-row{% if r.thread.pk == selected_id %} on{% endif %}{% if r.unread and r.thread.pk != selected_id %} unread-row{% endif %}" data-k="{{ r.filter_kind }}" href="{{ r.href }}"{% if r.thread.pk == selected_id %} aria-current="page"{% endif %}>
+        {% avatar r %}
+        <div class="grow">
+          <div class="msg-row-top"><b>{{ r.title }}{% if r.verified %} {% vt %}{% endif %}</b>{% if r.last_at %}<span class="xs muted">{{ r.last_at|rel_short }}</span>{% endif %}</div>
+          <div class="msg-row-bottom"><span class="sm muted">{{ r.preview|default:"No messages yet" }}</span>{% if r.unread and r.thread.pk != selected_id %}<span class="unread" role="img" aria-label="Unread"></span>{% endif %}</div>
+        </div>
+      </a>
     {% empty %}
-      <div class="xs muted" style="text-align:center">No conversations yet.</div>
+      <p class="sm muted msg-side-empty">No conversations yet.</p>
     {% endfor %}
   </div>
   {% endif %}

@@ -51,9 +51,8 @@
 {% block d_body_class %}two msg-wide{% endblock %}
 {% block d_body_attrs %}style="gap:0;padding:0;min-height:calc(100vh - 63px);align-items:stretch"{% endblock %}
 {% block desktop %}
-<div style="border-right:1px solid var(--line);background:var(--card)">
-  <div class="pad row between"><b class="h2">Messaging</b></div>
-  <div class="seg" style="margin:0 14px 10px" role="group" aria-label="Messaging view"><button type="button" data-href="/messages" aria-pressed="false">Messages</button><button type="button" class="on" aria-pressed="true" style="white-space:nowrap">Connections{% if pending %} · {{ pending }}{% endif %}</button></div>
+<div class="msg-side">
+  {% include "messaging/_side_head.html" with view="connections" %}
   {% if not failed %}
   {% include "messaging/_connection_tabs.html" with p="d" %}
   {% endif %}

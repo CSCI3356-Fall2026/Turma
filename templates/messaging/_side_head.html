@@ -1,0 +1,10 @@
+{% comment %}Desktop Messaging side pane header, shared by Messages and Connections: title, new-chat button and the
+Messages / Connections tabs. view = "messages" | "connections".{% endcomment %}
+<div class="msg-side-hd">
+  <b class="h2">Messaging</b>
+  {% if view == "messages" %}<button type="button" class="iconbtn plain" data-open="d-newchat" aria-label="New chat" aria-haspopup="dialog">{% icon "plus" %}</button>{% endif %}
+</div>
+<nav class="tabs msg-side-tabs" aria-label="Messaging view">
+  <a href="/messages"{% if view == "messages" %} class="on" aria-current="page"{% endif %}>Messages</a>
+  <a href="/connections"{% if view == "connections" %} class="on" aria-current="page"{% endif %}>Connections{% if pending %} <span class="msg-count">{{ pending }}</span>{% endif %}</a>
+</nav>

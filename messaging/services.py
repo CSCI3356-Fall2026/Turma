@@ -1,7 +1,7 @@
 """Messaging: connections-only threads, unread state, sending, starting chats (spec §8.4, §11.8)."""
 
 from dataclasses import dataclass
-from datetime import timedelta
+from datetime import datetime, timedelta
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
@@ -129,6 +129,7 @@ class ThreadRow:
     unread: int
     filter_kind: str  # "dm" | "group"
     href: str
+    last_at: datetime | None = None  # last visible message, for the time in the desktop list
 
     @property
     def name(self) -> str:  # lets {% avatar row %} use the title as the photo alt text
@@ -146,11 +147,12 @@ def thread_row(me: User, t: Thread) -> ThreadRow:
         names = [u.first for u in t.participants.exclude(pk=me.pk)[:3]]
         title = t.name or ", ".join(names)
         preview = f"{first_name(m.sender.name)}: {text}" if m and m.sender_id != me.pk else text
-        return ThreadRow(t, title, "".join(n[0] for n in names[:2]), "c3", "", False, preview, text, unread, "group", f"/messages/{t.pk}")
+        return ThreadRow(t, title, "".join(n[0] for n in names[:2]), "c3", "", False, preview, text, unread, "group",
+                         f"/messages/{t.pk}", m.created_at if m else None)
     title = o.name if o else "Conversation"
     return ThreadRow(
         t, title, o.initials if o else "", o.color if o else "", o.photo_url if o else "", True, text, text, unread,
-        "dm", f"/messages/{t.pk}",
+        "dm", f"/messages/{t.pk}", m.created_at if m else None,
     )
 
 
