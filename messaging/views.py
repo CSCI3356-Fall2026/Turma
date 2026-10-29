@@ -16,6 +16,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from django.db.models import Q
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.template.loader import render_to_string
@@ -280,7 +281,10 @@ class Person:
 
 def _search(me: User, q: str) -> list[dict[str, Any]]:
     people = (
-        acc.visible_users(me).exclude(pk=me.pk).filter(onboarding_complete=True, name__icontains=q).order_by("name")[:20]
+        acc.visible_users(me)
+        .filter(onboarding_complete=True, last_login__isnull=False, is_demo=False)
+        .filter(Q(name__icontains=q) | Q(email__icontains=q))
+        .order_by("name")[:20]
     )
     return [{"u": u, "rel": acc.relation(me, u), "reason": acc.reason_line(me, u)} for u in people]
 
