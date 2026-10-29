@@ -4,8 +4,10 @@
     {% if other %}<a class="item" href="/u/{{ other.pk }}">{% icon "user" %}View profile</a>
     {% endif %}
     {% if is_group %}<form method="post" action="/messages/{{ t.pk }}/mute">{% csrf_token %}<input type="hidden" name="muted" value="{% if muted %}0{% else %}1{% endif %}"><button class="item">{% icon "bell" %}{% if muted %}Unmute{% else %}Mute{% endif %}</button></form>{% endif %}
+    {% if is_group %}<form method="post" action="/messages/{{ t.pk }}/leave" data-confirm="{{ p }}-leave-group">{% csrf_token %}<button class="item" style="color:var(--danger)">{% icon "x" %}Leave group</button></form>{% endif %}
     <button type="button" class="item" data-report="thread:{{ t.pk }}">{% icon "shield" %}Report</button>
     {% if other %}<button type="button" class="item" data-block="{{ other.pk }}" data-block-name="{{ other.name }}" data-block-next="/messages" style="color:var(--danger)">{% icon "x" %}Block</button>{% endif %}
   </div>
   <button type="button" class="btn ghost block" data-close>Cancel</button>
 {% if p == "m" %}</div>{% else %}</div></div>{% endif %}
+{% if is_group %}{% if p == "m" %}{% include "components/confirm.html" with id="m-leave-group" kind="sheet" title="Leave this group?" text="You’ll stop getting its messages and won’t see new ones." keep="Cancel" go="Leave" danger=True %}{% else %}{% include "components/confirm.html" with id="d-leave-group" kind="modal" title="Leave this group?" text="You’ll stop getting its messages and won’t see new ones." keep="Cancel" go="Leave" danger=True %}{% endif %}{% endif %}

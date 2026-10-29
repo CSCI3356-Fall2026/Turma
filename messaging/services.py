@@ -322,6 +322,32 @@ def send_unread_message_emails() -> int:
     return queued
 
 
+# ---------------------------------------------------------------- leaving group chats
+
+def leave_group(me: User, t: Thread) -> bool:
+    """Leave a group chat. The others see "{name} left the group". Follows the same rules as account
+    deletion: if fewer than two people would remain, the chat is dissolved; if the creator leaves,
+    ownership passes to the member who has been in the chat longest. Returns True if dissolved."""
+    if t.kind != "group":
+        raise ServiceError("Only group chats can be left.")
+    if not is_participant(me, t):
+        raise ServiceError("You’re not part of this conversation.")
+    with transaction.atomic():
+        t.participants.remove(me)
+        ThreadState.objects.filter(thread=t, user=me).delete()
+        remaining = list(
+            t.participants.through.objects.filter(thread_id=t.pk).order_by("pk").values_list("user_id", flat=True)
+        )
+        if len(remaining) < 2:
+            t.delete()
+            return True
+        if t.created_by_id == me.pk:
+            t.created_by_id = remaining[0]
+            t.save(update_fields=["created_by"])
+        Message.objects.create(thread=t, sender=me, text=f"{me.name} left the group", system="left")
+    return False
+
+
 # ---------------------------------------------------------------- starting chats
 
 def start_chat(me: User, kind: str, user_ids: list[str], name: str = "") -> Thread:

@@ -8,6 +8,7 @@ from django.db.migrations.executor import MigrationExecutor
 from django.test import Client, TransactionTestCase
 
 from accounts import services as acc
+from accounts.models import User
 from accounts.test_connections import AJAX, ConnectionBase
 from messaging import services as msg
 from messaging.models import Message, Thread
@@ -157,3 +158,52 @@ class LiveUpdateTests(ConnectionBase):
         msg.send(self.ava, self.t, "ping")
         self.assertEqual(self.dana_client.get("/messages/unread", **AJAX).json()["threads"], 1)
         self.assertEqual(self.client.get("/messages/unread", **AJAX).json()["threads"], 0)
+
+
+class LeaveGroupTests(ConnectionBase):
+    def setUp(self):
+        super().setUp()
+        connect(self.ava, self.dana)
+        connect(self.ava, self.sam)
+        self.g = msg.start_chat(self.ava, "group", [self.dana.pk, self.sam.pk], name="Study group")
+
+    def test_member_leaves_and_the_others_see_a_note(self):
+        dana = Client()
+        dana.force_login(self.dana)
+        r = dana.post(f"/messages/{self.g.pk}/leave", **AJAX)
+        self.assertTrue(r.json()["ok"])
+        self.assertFalse(msg.is_participant(self.dana, self.g))
+        note = Message.objects.filter(thread=self.g, system="left").get()
+        self.assertEqual(note.text, f"{self.dana.name} left the group")
+        self.assertContains(self.client.get(f"/messages/{self.g.pk}"), f"{self.dana.name} left the group")
+        # Dana can no longer open or poll it.
+        self.assertEqual(dana.get(f"/messages/{self.g.pk}").status_code, 404)
+        self.assertEqual(dana.get(f"/messages/{self.g.pk}/poll", **AJAX).status_code, 404)
+
+    def test_creator_leaving_hands_the_group_to_the_next_member(self):
+        self.client.post(f"/messages/{self.g.pk}/leave", **AJAX)
+        self.g.refresh_from_db()
+        self.assertIn(self.g.created_by_id, {self.dana.pk, self.sam.pk})
+        self.assertFalse(msg.is_participant(self.ava, self.g))
+
+    def test_group_with_one_person_left_is_removed(self):
+        self.client.post(f"/messages/{self.g.pk}/leave", **AJAX)
+        dana = Client()
+        dana.force_login(self.dana)
+        dana.post(f"/messages/{self.g.pk}/leave", **AJAX)
+        self.assertFalse(Thread.objects.filter(pk=self.g.pk).exists())
+
+    def test_direct_chats_cannot_be_left_and_outsiders_get_404(self):
+        dm = msg.dm_with(self.ava, self.dana)
+        self.assertFalse(self.client.post(f"/messages/{dm.pk}/leave", **AJAX).json()["ok"])
+        self.assertTrue(msg.is_participant(self.ava, dm))
+        outsider = User.objects.create(
+            id="zed", username="zed", email="zed@bc.edu", name="Zed P.", initials="z",
+            class_year="2027", major="Economics", interests=["Running"], onboarding_complete=True,
+        )
+        c = Client()
+        c.force_login(outsider)
+        self.assertEqual(c.post(f"/messages/{self.g.pk}/leave", **AJAX).status_code, 404)
+
+    def test_group_menu_offers_leave(self):
+        self.assertContains(self.client.get(f"/messages/{self.g.pk}"), f'action="/messages/{self.g.pk}/leave"')

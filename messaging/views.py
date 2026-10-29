@@ -8,6 +8,7 @@
     /messages/unread           GET: number of chats with unread messages (live badge)
     /messages/<id>/read        POST: mark read (desktop auto-selected thread)
     /messages/<id>/mute        POST: mute / unmute a group chat
+    /messages/<id>/leave       POST: leave a group chat
     /connections               requests / sent / connected (+ people search `?q=`)
 """
 
@@ -254,6 +255,18 @@ def mute(request: HttpRequest, thread_id: str) -> HttpResponse:
     return done(request, toast="Chat muted" if on else "Chat unmuted", redirect=f"/messages/{t.pk}")
 
 
+@require_POST
+def leave(request: HttpRequest, thread_id: str) -> HttpResponse:
+    me = request.user
+    t = _thread_or_404(me, thread_id)
+    name = t.name or "the group"
+    try:
+        svc.leave_group(me, t)
+    except ServiceError as e:
+        return done(request, error=str(e))
+    return done(request, toast=f"You left {name}", redirect="/messages")
+
+
 # ---------------------------------------------------------------- connections
 
 @dataclass
@@ -308,5 +321,6 @@ urlpatterns = [
     path("messages/<str:thread_id>/poll", poll, name="poll_thread"),
     path("messages/<str:thread_id>/read", read, name="read_thread"),
     path("messages/<str:thread_id>/mute", mute, name="mute_thread"),
+    path("messages/<str:thread_id>/leave", leave, name="leave_thread"),
     path("connections", connections, name="connections"),
 ]
