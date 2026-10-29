@@ -5,6 +5,8 @@ document.addEventListener("DOMContentLoaded", function () {
   "use strict";
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
   var csrfOf = function (form) { var i = form.querySelector("[name=csrfmiddlewaretoken]"); return i ? i.value : ""; };
+  // Desktop scrolls the message list inside its pane; phones scroll the page. Covers both.
+  var toBottom = function (list) { if (list) list.scrollTop = list.scrollHeight; window.scrollTo(0, document.body.scrollHeight); };
 
   // Inbox filter tabs (mobile): instant filtering; the form still works as ?filter= without JS.
   $$("form[data-msg-filter]").forEach(function (form) {
@@ -92,7 +94,7 @@ document.addEventListener("DOMContentLoaded", function () {
       note.addEventListener("click", function () { post(text, bubble); });
       bubble.after(note);
       bubble.style.opacity = ".6";
-      window.scrollTo(0, document.body.scrollHeight);
+      toBottom(list);
       if (error && window.Turma) window.Turma.toast(error, { error: true });
     }
 
@@ -106,7 +108,7 @@ document.addEventListener("DOMContentLoaded", function () {
         bubble.className = "bubble me";
         bubble.textContent = text;
         list.appendChild(bubble);
-        window.scrollTo(0, document.body.scrollHeight);
+        toBottom(list);
       }
       bubble.setAttribute("aria-busy", "true");
       var fd = new FormData(form);
@@ -126,7 +128,7 @@ document.addEventListener("DOMContentLoaded", function () {
           if (sel === "#" + list.id) return;
           $$(sel).forEach(function (n) { n.insertAdjacentHTML("beforeend", data.append[sel]); });
         });
-        window.scrollTo(0, document.body.scrollHeight);
+        toBottom(list);
         if (data.toast && window.Turma) window.Turma.toast(data.toast);
       }).catch(function () {
         bubble.removeAttribute("aria-busy");
@@ -155,7 +157,10 @@ document.addEventListener("DOMContentLoaded", function () {
     var lists = $$("[data-bubbles]");
     var delay = 4000;
     var shown = function (el) { return el.offsetParent !== null; };
-    var nearBottom = function () { return window.innerHeight + window.scrollY >= document.body.scrollHeight - 160; };
+    var nearBottom = function (list) {
+      if (list.scrollHeight > list.clientHeight + 1) return list.scrollHeight - list.scrollTop - list.clientHeight < 160;
+      return window.innerHeight + window.scrollY >= document.body.scrollHeight - 160;
+    };
     var add = function (list, html) {
       var tpl = document.createElement("template");
       tpl.innerHTML = html;
@@ -177,9 +182,11 @@ document.addEventListener("DOMContentLoaded", function () {
         delay = 4000;
         if (d.can_send !== canSend) { window.location.reload(); return; }
         if (d.html) {
-          var stick = nearBottom();
-          lists.forEach(function (list) { add(list, d.html); });
-          if (stick) window.scrollTo(0, document.body.scrollHeight);
+          lists.forEach(function (list) {
+            var stick = nearBottom(list);
+            add(list, d.html);
+            if (stick) toBottom(list);
+          });
         }
         after = Math.max(after, d.last || 0);
         $$("[data-seen]").forEach(function (s) { s.hidden = !d.seen; });

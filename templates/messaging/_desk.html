@@ -22,7 +22,7 @@ Used by /messages (most recent thread selected) and /messages/<id>.
 {% if failed %}
 <div class="stack" style="padding:20px;gap:12px">{% include "messaging/_error.html" with what="messages" %}</div>
 {% elif t %}
-<div class="stack" style="padding:20px;gap:12px"{% if auto_read %} data-auto-read="/messages/{{ t.pk }}/read"{% endif %}>
+<div class="stack msg-pane" style="padding:20px;gap:12px"{% if auto_read %} data-auto-read="/messages/{{ t.pk }}/read"{% endif %}>
   <div class="row between">
     <div><b class="h2">{{ row.title }}{% if row.verified %} {% vt %}{% endif %}</b>{% if d_subline %}<div class="xs muted">{{ d_subline }}</div>{% endif %}</div>
     <div class="row"><button type="button" class="iconbtn plain" data-open="d-thread-more" aria-label="Chat options" aria-haspopup="dialog">{% icon "more" %}</button></div>
@@ -30,7 +30,6 @@ Used by /messages (most recent thread selected) and /messages/<id>.
   <div id="d-bubbles" class="stack" style="gap:12px" data-scroll-bottom data-bubbles>{% include "messaging/_items.html" %}</div>
   <div class="xs muted" data-seen{% if not seen %} hidden{% endif %} style="text-align:right;margin-top:-6px">Seen</div>
   {% if not can_send %}<div class="state warn">{% icon "lock" %}<span>{{ cant_reason }}</span></div>{% include "messaging/_reconnect.html" %}{% endif %}
-  <div class="sp"></div>
   {% if can_send %}
     <form method="post" action="/messages/{{ t.pk }}/send" class="row" data-msg-send data-list="d-bubbles">
       {% csrf_token %}<input type="hidden" name="_err" value="Message not sent.">

@@ -32,8 +32,8 @@
 {% endif %}
 {% endblock %}
 
-{% block d_body_class %}two{% endblock %}
-{% block d_body_attrs %}style="gap:0;padding:0;min-height:calc(100vh - 63px);align-items:stretch"{% endblock %}
+{% block d_body_class %}two msg-wide msg-fit{% endblock %}
+{% block d_body_attrs %}style="gap:0;padding:0;align-items:stretch"{% endblock %}
 {% block desktop %}{% include "messaging/_desk.html" %}{% endblock %}
 {% block d_overlays %}
 {% include "messaging/_newchat.html" with p="d" %}

@@ -108,3 +108,17 @@ label.row input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;acce
 /* Unfinished product areas stay visible in navigation without a destination. */
 .snav .side-link.nav-placeholder{width:100%;border:0;background:none;text-align:left;font-family:inherit;color:var(--muted)}
 .nav-placeholder:disabled{cursor:default;opacity:.65}
+
+/* Messages on desktop: use the full width beside the sidebar. From 1001px the page is exactly one screen
+   tall, so the thread list and the messages scroll inside their panes and the composer stays at the bottom.
+   Bubbles fit their text up to a readable width. */
+.d-shell>.dbody.msg-wide{max-width:none}
+@media(min-width:1001px){
+  .d-shell:has(>.dbody.msg-fit){height:100vh;grid-template-rows:auto minmax(0,1fr)}
+  .d-shell>.dbody.msg-fit{min-height:0;overflow:hidden;padding-bottom:0;grid-template-rows:minmax(0,1fr)}
+  .dbody.msg-fit>*{min-height:0;overflow-y:auto}
+  .dbody.msg-fit>.msg-pane{overflow:hidden;padding:20px 24px!important}
+  .msg-pane>[data-bubbles]{flex:1 1 auto;min-height:0;overflow-y:auto;padding-right:6px}
+}
+.bubble{max-width:min(78%,600px)}
+.bubble.them{align-self:flex-start}
