@@ -3,7 +3,7 @@
 {% block head %}{% include "messaging/_head.html" %}{% endblock %}
 
 {% block m_header %}
-<div class="mhdr"><a class="iconbtn plain" href="/messages" aria-label="Back">{% icon "back" %}</a>{% if other %}{% avatar other %}{% else %}{% avatar row %}{% endif %}<div class="sp"><b>{{ row.title }}{% if row.verified %} {% vt %}{% endif %}</b>{% if subline %}<div class="xs muted">{{ subline }}</div>{% endif %}</div>{% if not failed %}<button type="button" class="iconbtn plain" data-open="m-thread-more" aria-label="Report or block" aria-haspopup="dialog">{% icon "more" %}</button>{% endif %}</div>
+<div class="mhdr"><a class="iconbtn plain" href="/messages" aria-label="Back">{% icon "back" %}</a>{% if other %}{% avatar other %}{% else %}{% avatar row %}{% endif %}<div class="sp"><b>{{ row.title }}{% if row.verified %} {% vt %}{% endif %}</b>{% if subline %}<div class="xs muted">{{ subline }}</div>{% endif %}</div>{% if not failed %}<button type="button" class="iconbtn plain" data-open="m-thread-more" aria-label="Chat options" aria-haspopup="dialog">{% icon "more" %}</button>{% endif %}</div>
 {% endblock %}
 
 {% block mobile %}

@@ -99,7 +99,7 @@ class ThreadTests(Base):
         self.assertEqual(svc.unread_count(self.jordan, t), 0)
         self.assertContains(r, "Running tomorrow before class?")
         self.assertContains(r, 'placeholder="Message"')
-        self.assertContains(r, 'aria-label="Report or block"')
+        self.assertContains(r, 'aria-label="Chat options"')
         self.assertContains(r, 'data-block="u_mateo"')
         self.assertContains(r, 'data-report="thread:t_mateo"')
         self.assertContains(r, "Today")

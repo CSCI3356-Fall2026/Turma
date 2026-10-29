@@ -1,5 +1,5 @@
-{# Account menu contents, opened by tapping your profile photo: desktop dropdown (dnav) and mobile sheet.
-   Sign out only ends the session; the account and everything set up stays, so signing back in lands on Home. #}
+{% comment %}Account menu contents, opened by tapping your profile photo: desktop dropdown (dnav) and mobile sheet.
+   Sign out only ends the session; the account and everything set up stays, so signing back in lands on Home.{% endcomment %}
 <div style="padding:12px 14px 6px"><b>{{ me.name }}</b><div class="xs muted">{{ me.email }}</div></div>
 <div class="stack" style="padding:4px 8px 10px">
   <a class="side-link" href="/profile">{% icon "user" %}<span>View profile</span></a>
