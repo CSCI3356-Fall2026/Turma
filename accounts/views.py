@@ -18,6 +18,8 @@ from core.interests import MAX_INTERESTS, MIN_INTERESTS, themed_chips
 from core.http import done
 from core.templatetags.turma import avatar
 
+from events.services import upcoming_for_user
+
 from . import services as svc
 from .forms import clean_interests, clean_profile, clean_year_major, interests_error
 from .models import User
@@ -220,6 +222,8 @@ def _profile_ctx(request: HttpRequest) -> dict:
         "privacy_short": {k: svc.PRIVACY_SHORT.get(getattr(me, k), "Everyone") for k in ("privacy_bio_interests", "privacy_major_minor")},
         "privacy_long": {k: svc.PRIVACY_LONG.get(getattr(me, k), "Everyone") for k in ("privacy_bio_interests", "privacy_major_minor")},
         "privacy_labels": svc.PRIVACY_SHORT, "photo_action": "/profile/photo",
+        # Events this student RSVP'd to that haven't ended (the "Upcoming events" tab).
+        "upcoming_events": upcoming_for_user(me, me),
     }
 
 
@@ -289,6 +293,8 @@ def user_profile(request: HttpRequest, user_id: str) -> HttpResponse:
         "since": conn.accepted_at if conn else None,
         "interest_chips": list(other.interests) if see_bio else [],
         "tab": _profile_tab(request, USER_TABS),
+        # Their RSVPs, limited to events this viewer is allowed to see.
+        "upcoming_events": upcoming_for_user(me, other),
     })
 
 

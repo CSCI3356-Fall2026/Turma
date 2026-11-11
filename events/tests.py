@@ -1,0 +1,383 @@
+"""Events backend: CRUD permissions, validation, visibility, filters, RSVP + waitlist, profile data,
+club-hosting hook and the POST actions."""
+
+from datetime import datetime, timedelta
+from decimal import Decimal
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import TestCase, override_settings
+
+from accounts import services as accounts
+from accounts.models import Connection, User
+from core import clock
+from core.clock import ET
+from events import services as svc
+from events.hosting import HostOption, NullClubDirectory, directory
+from events.models import RSVP, Event, WaitlistEntry
+
+FETCH = {"HTTP_X_REQUESTED_WITH": "fetch"}
+FAKE_DIRECTORY = "events.tests.FakeClubDirectory"
+
+
+class FakeClubDirectory:
+    """Stands in for the clubs feature: club c_run (officer: officer, member: member) and group
+    g_study (created by creator)."""
+
+    def postable_hosts(self, user):
+        hosts = []
+        if user.username == "officer@bc.edu":
+            hosts.append(HostOption("c_run", "Running Club", "club"))
+        if user.username == "creator@bc.edu":
+            hosts.append(HostOption("g_study", "Study Group", "group"))
+        return hosts
+
+    def can_post_for(self, user, club_id):
+        return any(h.id == club_id for h in self.postable_hosts(user))
+
+    def club_name(self, club_id):
+        return {"c_run": "Running Club", "g_study": "Study Group"}.get(club_id, "")
+
+    def member_club_ids(self, user):
+        return {"c_run"} if user.username == "member@bc.edu" else set()
+
+
+def student(key, name=None):
+    name = name or f"{key.title()} S."
+    return User.objects.create_user(username=f"{key}@bc.edu", email=f"{key}@bc.edu", name=name,
+        initials=name[0], class_year="2028", major="Computer Science",
+        interests=["Running", "Coding", "Music"], onboarding_complete=True)
+
+
+def later(days=1, hour=19):
+    base = clock.now().astimezone(ET) + timedelta(days=days)
+    return base.replace(hour=hour, minute=0, second=0, microsecond=0)
+
+
+def make(creator, **kw):
+    start = kw.pop("start", later())
+    fields = dict(title="Study night", location="O'Neill Library", interest_tags=["Coding"],
+                  start=start, end=start + timedelta(hours=2))
+    fields.update(kw)
+    return Event.objects.create(created_by=creator, **fields)
+
+
+def form(**kw):
+    start = later(2)
+    data = {"title": "Pickup soccer", "location": "Shea Field", "tags": ["Sports", "Fitness"],
+            "start": start.strftime("%Y-%m-%dT%H:%M"),
+            "end": (start + timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M"),
+            "price": "0", "capacity": "", "visibility": "public"}
+    data.update(kw)
+    return data
+
+
+class EventTestBase(TestCase):
+    def setUp(self):
+        clock.reset()
+        self.host = student("host")
+        self.me = student("me")
+        self.friend = student("friend")
+        self.stranger = student("stranger")
+        Connection.objects.create(from_user=self.host, to_user=self.friend, status="accepted")
+
+    def tearDown(self):
+        clock.reset()
+
+
+class ValidationTests(EventTestBase):
+    def test_valid_input_creates_event(self):
+        data = svc.EventInput(title=" Run ", location="Gasson", interest_tags=["Running", "Running"],
+                              start=later(), end=later() + timedelta(hours=1))
+        ev = svc.create_event(self.host, data)
+        self.assertEqual(ev.title, "Run")
+        self.assertEqual(ev.interest_tags, ["Running"])
+        self.assertEqual(ev.created_by, self.host)
+        self.assertIsNone(ev.host_club_id)
+
+    def test_field_errors(self):
+        data = svc.EventInput(start=later(), end=later() - timedelta(hours=1), interest_tags=[],
+                              capacity=0, price=Decimal("-1"))
+        errors = svc.validate_event(self.host, data)
+        for key in ("title", "location", "end", "interest_tags", "capacity", "price"):
+            self.assertIn(key, errors)
+
+    def test_tags_limited_to_three_profile_interests(self):
+        base = dict(title="x", location="y", start=later(), end=later() + timedelta(hours=1))
+        four = svc.EventInput(**base, interest_tags=["Running", "Coding", "Music", "Art"])
+        self.assertIn("up to 3", svc.validate_event(self.host, four)["interest_tags"])
+        unknown = svc.EventInput(**base, interest_tags=["Running", "Basket weaving"])
+        self.assertIn("interest list", svc.validate_event(self.host, unknown)["interest_tags"])
+
+    def test_start_must_be_future_on_create(self):
+        data = svc.EventInput(title="x", location="y", interest_tags=["Art"],
+                              start=clock.now() - timedelta(hours=1), end=clock.now() + timedelta(hours=1))
+        self.assertIn("start", svc.validate_event(self.host, data))
+
+    def test_members_visibility_needs_a_host_club(self):
+        data = svc.EventInput(title="x", location="y", interest_tags=["Art"], start=later(),
+                              end=later() + timedelta(hours=1), visibility="members")
+        self.assertIn("visibility", svc.validate_event(self.host, data))
+
+
+class PermissionTests(EventTestBase):
+    def test_only_creator_manages_personal_event(self):
+        ev = make(self.host)
+        self.assertTrue(svc.can_manage(self.host, ev))
+        self.assertFalse(svc.can_manage(self.me, ev))
+        with self.assertRaises(accounts.ServiceError):
+            svc.delete_event(self.me, ev)
+        with self.assertRaises(accounts.ServiceError):
+            svc.update_event(self.me, ev, svc.EventInput())
+
+    def test_null_directory_rejects_club_hosting(self):
+        self.assertIsInstance(directory(), NullClubDirectory)
+        data = svc.EventInput(title="x", location="y", interest_tags=["Art"], start=later(),
+                              end=later() + timedelta(hours=1), host_club_id="c_run")
+        with self.assertRaises(svc.EventValidationError) as cm:
+            svc.create_event(self.host, data)
+        self.assertIn("host_club_id", cm.exception.errors)
+
+    @override_settings(EVENTS_CLUB_DIRECTORY=FAKE_DIRECTORY)
+    def test_club_officer_and_group_creator_post_for_their_host(self):
+        officer, creator, member = student("officer"), student("creator"), student("member")
+        base = dict(title="x", location="y", interest_tags=["Running"], start=later(), end=later() + timedelta(hours=1))
+        club_ev = svc.create_event(officer, svc.EventInput(**base, host_club_id="c_run"))
+        group_ev = svc.create_event(creator, svc.EventInput(**base, host_club_id="g_study"))
+        self.assertEqual(svc.host_name(club_ev), "Running Club")
+        self.assertEqual(svc.host_name(group_ev), "Study Group")
+        with self.assertRaises(svc.EventValidationError):
+            svc.create_event(member, svc.EventInput(**base, host_club_id="c_run"))
+        with self.assertRaises(svc.EventValidationError):
+            svc.create_event(officer, svc.EventInput(**base, host_club_id="g_study"))
+
+    @override_settings(EVENTS_CLUB_DIRECTORY=FAKE_DIRECTORY)
+    def test_other_club_officers_can_manage_club_events(self):
+        officer = student("officer")
+        ev = make(self.host, host_club_id="c_run")  # created by someone else, posted under the club
+        self.assertTrue(svc.can_manage(officer, ev))
+        self.assertIn(ev, svc.hosted_events(officer))
+        data = svc.EventInput(**{f: getattr(ev, f) for f in svc.EVENT_FIELDS})
+        data.title = "Renamed"
+        svc.update_event(officer, ev, data)
+        self.assertEqual(Event.objects.get(pk=ev.pk).title, "Renamed")
+        data.host_club_id = None
+        with self.assertRaises(svc.EventValidationError):  # only the creator can make it personal
+            svc.update_event(officer, ev, data)
+        svc.delete_event(officer, ev)
+        self.assertFalse(Event.objects.filter(pk=ev.pk).exists())
+
+
+class VisibilityTests(EventTestBase):
+    def test_public_connections_and_blocked(self):
+        public = make(self.host)
+        private = make(self.host, visibility="connections")
+        self.assertEqual(set(svc.visible_events(self.friend)), {public, private})
+        self.assertEqual(set(svc.visible_events(self.me)), {public})
+        self.assertEqual(set(svc.visible_events(self.host)), {public, private})
+        accounts.block(self.me, self.host)
+        self.assertEqual(list(svc.visible_events(self.me)), [])
+        self.assertFalse(svc.can_see(self.me, public))
+
+    def test_past_events_drop_out_of_upcoming(self):
+        ev = make(self.host, start=later(0, 0) - timedelta(days=2))
+        self.assertNotIn(ev, svc.visible_events(self.me))
+        self.assertIn(ev, svc.visible_events(self.me, upcoming_only=False))
+
+    @override_settings(EVENTS_CLUB_DIRECTORY=FAKE_DIRECTORY)
+    def test_members_only_events(self):
+        member, officer = student("member"), student("officer")
+        ev = make(officer, host_club_id="c_run", visibility="members")
+        self.assertTrue(svc.can_see(member, ev))
+        self.assertTrue(svc.can_see(officer, ev))
+        self.assertFalse(svc.can_see(self.me, ev))
+        self.assertEqual(svc.events_for_club(member, "c_run"), [ev])
+
+
+class RsvpTests(EventTestBase):
+    def test_rsvp_is_idempotent_and_counted(self):
+        ev = make(self.host)
+        self.assertEqual(svc.rsvp(self.me, ev), "going")
+        self.assertEqual(svc.rsvp(self.me, ev), "going")
+        self.assertEqual(ev.rsvps.count(), 1)
+        self.assertEqual(svc.rsvp_state(self.me, ev), "going")
+        self.assertEqual(svc.rsvp_state(self.host, ev), "host")
+        self.assertEqual(svc.visible_events(self.me).get(pk=ev.pk).going, 1)
+
+    def test_capacity_waitlist_and_promotion(self):
+        ev = make(self.host, capacity=1)
+        self.assertEqual(svc.rsvp(self.me, ev), "going")
+        self.assertEqual(svc.rsvp(self.friend, ev), "waitlist")
+        self.assertEqual(svc.rsvp(self.stranger, ev), "waitlist")
+        self.assertEqual(svc.waitlist_position(self.stranger, ev), 2)
+        self.assertEqual(svc.card(self.friend, ev).waitlist_position, 1)
+        self.assertEqual(svc.rsvp_state(student("late"), ev), "full")
+        promoted = svc.cancel_rsvp(self.me, ev)
+        self.assertEqual(promoted, self.friend)
+        self.assertTrue(svc.is_going(self.friend, ev))
+        self.assertEqual(svc.waitlist_position(self.stranger, ev), 1)
+        self.assertIsNone(svc.cancel_rsvp(self.stranger, ev))  # leaving the waitlist promotes nobody
+        self.assertFalse(WaitlistEntry.objects.filter(event=ev).exists())
+
+    def test_capacity_edits(self):
+        ev = make(self.host, capacity=1)
+        svc.rsvp(self.me, ev)
+        svc.rsvp(self.friend, ev)
+        data = svc.EventInput(**{f: getattr(ev, f) for f in svc.EVENT_FIELDS})
+        data.capacity = 3
+        _, promoted = svc.update_event(self.host, ev, data)
+        self.assertEqual(promoted, [self.friend])
+        svc.rsvp(self.stranger, ev)
+        data.capacity = 2
+        with self.assertRaises(svc.EventValidationError) as cm:
+            svc.update_event(self.host, ev, data)
+        self.assertIn("capacity", cm.exception.errors)
+
+    def test_refusals(self):
+        ev = make(self.host)
+        with self.assertRaises(accounts.ServiceError):
+            svc.rsvp(self.host, ev)
+        private = make(self.host, visibility="connections")
+        with self.assertRaises(accounts.ServiceError):
+            svc.rsvp(self.me, private)
+        clock.advance(timedelta(days=3))
+        with self.assertRaises(accounts.ServiceError):
+            svc.rsvp(self.me, ev)
+        self.assertEqual(svc.rsvp_state(self.me, ev), "past")
+
+    def test_friends_going_and_attendees_respect_blocks(self):
+        ev = make(self.stranger)
+        Connection.objects.create(from_user=self.me, to_user=self.friend, status="accepted")
+        svc.rsvp(self.friend, ev)
+        svc.rsvp(self.host, ev)
+        self.assertEqual(svc.friends_going(self.me, ev), [self.friend])
+        accounts.block(self.me, self.host)
+        self.assertEqual(svc.attendees(self.me, ev), [self.friend])
+
+    def test_account_deletion_promotes_waitlist(self):
+        ev = make(self.host, capacity=1)
+        svc.rsvp(self.me, ev)
+        svc.rsvp(self.friend, ev)
+        accounts.delete_user_account(self.me)
+        self.assertTrue(svc.is_going(self.friend, ev))
+
+    def test_deleting_creator_removes_their_events(self):
+        ev = make(self.host)
+        accounts.delete_user_account(self.host)
+        self.assertFalse(Event.objects.filter(pk=ev.pk).exists())
+
+
+class FilterTests(EventTestBase):
+    def setUp(self):
+        super().setUp()
+        # Demo clock: Friday Oct 17, 2025, 5:30pm ET.
+        def at(day, hour):
+            return datetime(2025, 10, day, hour, tzinfo=ET)
+        self.tonight = make(self.host, title="Open mic", start=at(17, 20), interest_tags=["Music"], location="Stokes")
+        self.saturday = make(self.host, title="Long run", start=at(18, 9), interest_tags=["Running"], price=Decimal("5"))
+        self.next_week = make(self.host, title="Hack night", start=at(22, 18), interest_tags=["Coding", "AI"], capacity=1)
+        self.later = make(self.host, title="Pottery", start=at(30, 18), interest_tags=["Art"])
+        svc.rsvp(self.friend, self.next_week)
+
+    def run_filter(self, **params):
+        return [e.title for e in svc.filter_events(self.me, svc.EventFilters.from_querydict(params))]
+
+    def test_when(self):
+        self.assertEqual(self.run_filter(when="today"), ["Open mic"])
+        self.assertEqual(self.run_filter(when="weekend"), ["Open mic", "Long run"])
+        self.assertEqual(self.run_filter(when="this_week"), ["Open mic", "Long run"])
+        self.assertEqual(self.run_filter(when="next_week"), ["Hack night"])
+        self.assertEqual(self.run_filter(**{"from": "2025-10-20", "to": "2025-10-25"}), ["Hack night"])
+
+    def test_tags_price_text_spots_and_mine(self):
+        self.assertEqual(self.run_filter(interest=["AI", "Art"]), ["Hack night", "Pottery"])
+        self.assertEqual(self.run_filter(for_me="1"), ["Open mic", "Long run", "Hack night"])
+        self.assertEqual(self.run_filter(price="paid"), ["Long run"])
+        self.assertEqual(len(self.run_filter(price="free")), 3)
+        self.assertEqual(self.run_filter(q="stokes"), ["Open mic"])
+        self.assertNotIn("Hack night", self.run_filter(spots="1"))
+        svc.rsvp(self.me, self.later)
+        self.assertEqual(self.run_filter(mine="going"), ["Pottery"])
+        self.assertEqual(len(svc.filter_events(self.host, svc.EventFilters(mine="hosting"))), 4)
+
+    def test_bad_values_are_ignored_and_round_trip(self):
+        f = svc.EventFilters.from_querydict({"when": "someday", "price": "cheap", "interest": ["Nope"], "from": "x"})
+        self.assertFalse(f.active)
+        f = svc.EventFilters.from_querydict({"when": "today", "interest": ["Music"], "from": "2025-10-17"})
+        self.assertEqual(svc.EventFilters.from_querydict(f.as_dict()), f)
+
+
+class ProfileTests(EventTestBase):
+    def test_profile_contexts_include_upcoming_rsvps(self):
+        public = make(self.host, title="Public one")
+        private = make(self.host, title="Connections only", visibility="connections", start=later(2))
+        past = make(self.host, title="Already over", start=later(0, 0) - timedelta(days=2))
+        RSVP.objects.create(event=past, user=self.friend)
+        svc.rsvp(self.friend, public)
+        svc.rsvp(self.friend, private)
+        self.client.force_login(self.friend)
+        r = self.client.get("/profile")
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(list(r.context["upcoming_events"]), [public, private])
+        self.client.force_login(self.me)  # not connected to the host: can't see the private event
+        r = self.client.get(f"/u/{self.friend.pk}")
+        self.assertEqual(list(r.context["upcoming_events"]), [public])
+
+
+class ActionTests(EventTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.host)
+
+    def test_create_edit_delete(self):
+        r = self.client.post("/events/create", form(capacity="10"), **FETCH)
+        self.assertEqual(r.status_code, 200)
+        body = r.json()
+        self.assertTrue(body["ok"])
+        ev = Event.objects.get(pk=body["event_id"])
+        self.assertEqual((ev.title, ev.capacity, ev.interest_tags), ("Pickup soccer", 10, ["Sports", "Fitness"]))
+        self.assertEqual(ev.start.astimezone(ET).hour, later(2).hour)
+
+        r = self.client.post(f"/events/{ev.pk}/edit", {"title": "Pickup soccer (moved)", "capacity": ""}, **FETCH)
+        self.assertTrue(r.json()["ok"])
+        ev.refresh_from_db()
+        self.assertEqual((ev.title, ev.capacity, ev.location), ("Pickup soccer (moved)", None, "Shea Field"))
+
+        self.client.force_login(self.me)
+        self.assertEqual(self.client.post(f"/events/{ev.pk}/delete", **FETCH).status_code, 403)
+        self.client.force_login(self.host)
+        r = self.client.post(f"/events/{ev.pk}/delete", **FETCH)
+        self.assertEqual(r.json()["deleted"], ev.pk)
+        self.assertFalse(Event.objects.filter(pk=ev.pk).exists())
+
+    def test_create_errors_and_flyer(self):
+        r = self.client.post("/events/create", form(title="", start="not a date", tags=[]), **FETCH)
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(set(r.json()["errors"]), {"start"})  # unparseable input is reported before validation
+        r = self.client.post("/events/create", form(title="", tags=[]), **FETCH)
+        self.assertEqual(set(r.json()["errors"]), {"title", "interest_tags"})
+        doc = SimpleUploadedFile("flyer.txt", b"hello", content_type="text/plain")
+        r = self.client.post("/events/create", form(flyer=doc), **FETCH)
+        self.assertIn("flyer", r.json()["errors"])
+
+    def test_rsvp_actions(self):
+        ev = make(self.host, capacity=1)
+        self.client.force_login(self.me)
+        r = self.client.post(f"/events/{ev.pk}/rsvp", **FETCH).json()
+        self.assertEqual((r["state"], r["going"], r["spots_left"]), ("going", 1, 0))
+        self.client.force_login(self.friend)
+        r = self.client.post(f"/events/{ev.pk}/rsvp", **FETCH).json()
+        self.assertEqual(r["state"], "waitlist")
+        self.client.force_login(self.me)
+        r = self.client.post(f"/events/{ev.pk}/rsvp/cancel", **FETCH).json()
+        self.assertEqual((r["state"], r["going"]), ("full", 1))  # friend took the freed seat
+        self.assertTrue(svc.is_going(self.friend, ev))
+
+    def test_hidden_events_404_and_get_not_allowed(self):
+        private = make(self.host, visibility="connections")
+        self.client.force_login(self.me)
+        self.assertEqual(self.client.post(f"/events/{private.pk}/rsvp", **FETCH).status_code, 404)
+        self.assertEqual(self.client.get("/events/create").status_code, 405)
+
+    def test_plain_form_post_redirects(self):
+        r = self.client.post("/events/create", form(next="/profile"))
+        self.assertRedirects(r, "/profile", fetch_redirect_response=False)
