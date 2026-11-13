@@ -152,3 +152,23 @@ label.row input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;acce
 .msg-side [data-connection-tabs] button:hover{background:var(--hover)}
 .msg-side [data-connection-tabs] button.on{background:var(--hover);border-left-color:var(--accent);color:var(--accent)}
 @media(min-width:1200px){.d-shell>.dbody.msg-wide{grid-template-columns:300px minmax(0,1fr)}}
+
+/* ---------- Clubs ---------- */
+.club-tabs a{flex:1;display:flex;align-items:center;justify-content:center;min-height:44px;border-bottom:3px solid transparent;font-weight:700;font-size:13.5px;color:var(--muted);text-decoration:none}
+.club-tabs a.on{color:var(--accent);border-color:var(--accent)}
+.club-search label{background:var(--chip);border:1px solid var(--line);padding:0 14px;min-height:44px}
+.club-search input{border:0;background:none;min-height:0;padding:0;flex:1;min-width:0}
+.club-search label:focus-within{border-color:var(--text)}
+.club-cats{margin-top:-2px}
+.club-row{align-items:flex-start;cursor:pointer}
+.club-row:hover{border-color:#CFC6BC}
+.club-row .grow{display:flex;flex-direction:column;gap:2px}
+.club-row .grow>b a{color:inherit;text-decoration:none}
+.club-row .grow>b a:hover{text-decoration:underline}
+.club-row form,.club-row>.badge{flex:none;align-self:center}
+.club-blurb{margin:4px 0 0;color:var(--text);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.club-role{background:var(--gold-soft);color:var(--gold-ink)}
+.club-empty{display:flex;flex-direction:column;gap:4px;align-items:flex-start}
+.club-mine{color:inherit;text-decoration:none;padding:6px 0;border-top:1px solid var(--line)}
+.club-mine:first-of-type{border-top:0}
+.club-mine:hover .b{text-decoration:underline}

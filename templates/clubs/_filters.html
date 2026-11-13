@@ -1,0 +1,7 @@
+{% comment %}Search box and category chips for the directory (p = m | d). Plain GET form, so it
+works without JavaScript; picking a chip keeps the search and vice versa.{% endcomment %}
+<form method="get" action="/clubs" role="search" class="club-search"><label class="row">{% icon "search" %}<input name="q" value="{{ q }}" placeholder="Search clubs" aria-label="Search clubs" autocomplete="off" maxlength="60">{% if category %}<input type="hidden" name="category" value="{{ category }}">{% endif %}</label></form>
+<div class="chips club-cats" role="group" aria-label="Category">
+  <a class="chip{% if not category %} on{% endif %}" href="/clubs{% if q %}?q={{ q|urlencode }}{% endif %}"{% if not category %} aria-current="true"{% endif %}>All</a>
+  {% for c in categories %}<a class="chip{% if c == category %} on{% endif %}" href="/clubs?category={{ c|urlencode }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}"{% if c == category %} aria-current="true"{% endif %}>{{ c }}</a>{% endfor %}
+</div>

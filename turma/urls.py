@@ -9,6 +9,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("", include("accounts.urls")),
     path("", include("messaging.urls")),
+    path("", include("clubs.urls")),
     path("", include("core.urls")),
     path("", include("feed.urls")),  # Home "/" last
 ]

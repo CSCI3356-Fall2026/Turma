@@ -4,5 +4,5 @@
   <button type="button" class="nav-placeholder" disabled aria-disabled="true" title="Not available yet">{% icon "ticket" %}Events</button>
   <button type="button" class="plus" data-open="m-create" aria-label="Create" aria-haspopup="dialog" aria-expanded="false"><span>{% icon "plus" %}</span></button>
   <button type="button" class="nav-placeholder" disabled aria-disabled="true" title="Not available yet">{% icon "bag" %}Market</button>
-  <button type="button" class="nav-placeholder" disabled aria-disabled="true" title="Not available yet">{% icon "users" %}Clubs</button>
+  <a href="/clubs" class="{% if shell.tab == 'clubs' %}on{% endif %}"{% if shell.tab == 'clubs' %} aria-current="page"{% endif %}>{% icon "users" %}Clubs</a>
 </nav>

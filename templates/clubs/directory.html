@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Clubs{% endblock %}
+
+{% block m_header %}
+<div class="mhdr"><span class="ttl sp">Clubs</span><a class="iconbtn" href="/clubs/new" aria-label="Start a club">{% icon "plus" %}</a></div>
+{% endblock %}
+
+{% block mobile %}
+<div class="tabs club-tabs" role="tablist" aria-label="Clubs">
+  <a href="/clubs" role="tab" class="{% if tab == 'all' %}on{% endif %}" aria-selected="{% if tab == 'all' %}true{% else %}false{% endif %}">All clubs</a>
+  <a href="/clubs?tab=mine" role="tab" class="{% if tab == 'mine' %}on{% endif %}" aria-selected="{% if tab == 'mine' %}true{% else %}false{% endif %}">Your clubs · {{ mine|length }}</a>
+</div>
+{% if tab == "all" %}{% include "clubs/_filters.html" with p="m" %}{% endif %}
+{% include "clubs/_list.html" %}
+{% endblock %}
+
+{% block d_body_class %}two{% endblock %}
+{% block desktop %}
+<div class="rail">
+  <div class="card pad stack">
+    <div class="h3">Your clubs</div>
+    {% for r in mine %}
+      <a class="item club-mine" href="/clubs/{{ r.club.pk }}">{% avatar r.club size="s" extra="sq" %}<span class="grow sm b">{{ r.club.name }}</span>{% if r.role != "member" %}<span class="xs muted">{{ r.role|capfirst }}</span>{% endif %}</a>
+    {% empty %}
+      <p class="sm muted" style="margin:0">Clubs you join show up here.</p>
+    {% endfor %}
+    <a class="btn sm sec" href="/clubs/new" style="margin-top:4px">{% icon "plus" %}Start a club</a>
+  </div>
+</div>
+<div class="col">
+  <h1 class="h1" style="margin:0">Clubs</h1>
+  <p class="sm muted" style="margin:0">Student organizations at BC. Join one, or start your own.</p>
+  {% include "clubs/_filters.html" with p="d" %}
+  {% include "clubs/_list.html" %}
+</div>
+{% endblock %}

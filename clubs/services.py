@@ -14,7 +14,7 @@ longest-serving officer, else the longest-serving member, else it is removed.
 from django.db import IntegrityError, transaction
 from django.db.models import Count, Q, QuerySet
 
-from accounts.models import User
+from accounts.models import COLOR_CHOICES, User
 from accounts.services import ServiceError, blocked_ids
 
 from .models import CATEGORY_CHOICES, Announcement, Club, JoinRequest, Membership
@@ -147,12 +147,19 @@ def initials_for(name: str) -> str:
     return "".join(w[0] for w in words[:3]).upper()
 
 
+def color_for(name: str) -> str:
+    """A steady avatar color per club name, so the directory isn't one wall of maroon."""
+    return COLOR_CHOICES[sum(map(ord, name.lower())) % len(COLOR_CHOICES)][0]
+
+
 def create_club(me: User, **fields: str) -> Club:
     """Anyone can start a club. It's listed right away and the creator becomes its president."""
     data = _clean(fields)
     try:
         with transaction.atomic():
-            club = Club.objects.create(**data, initials=initials_for(data["name"]), created_by=me)
+            club = Club.objects.create(
+                **data, initials=initials_for(data["name"]), color=color_for(data["name"]), created_by=me,
+            )
             Membership.objects.create(club=club, user=me, role=Membership.PRESIDENT)
     except IntegrityError:  # someone took the name a moment earlier
         raise ServiceError("A club with that name already exists.")
