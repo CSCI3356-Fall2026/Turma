@@ -201,3 +201,15 @@ label.row input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;acce
 .club-danger{margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}
 .club-danger .h3{color:var(--danger)}
 .club-danger form{align-self:flex-start}
+.club-head .msg-count{background:var(--accent);color:#fff;margin-left:2px}
+.club-mrow{display:flex;flex-direction:column;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.club-mrow:first-of-type{border-top:0;padding-top:0}
+.club-mrow.item{flex-direction:row}
+.club-mrow .grow{display:flex;flex-direction:column}
+.club-mrow a{color:inherit;text-decoration:none}
+.club-mrow .grow a:hover{text-decoration:underline}
+.club-macts{gap:8px;flex:none}
+.club-roles{padding-left:52px}
+.club-title-form{gap:6px}
+.club-title-form input{min-height:34px;padding:0 10px;font-size:13px;width:180px;max-width:100%}
+@media(max-width:767px){.club-roles{padding-left:0}.club-title-form{flex:1 1 100%}.club-title-form input{flex:1;width:auto}}

@@ -4,6 +4,7 @@
     /clubs/new                 start a club (GET form, POST create → the new club)
     /clubs/<id>                club page: about, announcements, who runs it, members (members only)
     /clubs/<id>/edit           officers: edit details (GET form, POST save); the president can delete
+    /clubs/<id>/manage         officers: requests to join and the member list with role controls
 """
 
 from dataclasses import dataclass
@@ -73,6 +74,7 @@ def detail(request: HttpRequest, club_id: str) -> HttpResponse:
         "club": club,
         "r": row,
         "me_officer": bool(mine and mine.is_officer),
+        "waiting": club.join_requests.count() if mine and mine.is_officer else 0,
         "leaders": [m for m in people if m.role != Membership.MEMBER],
         "people": people if mine else [],
         "announcements": list(club.announcements.select_related("author")[:20]),
@@ -120,11 +122,32 @@ def edit(request: HttpRequest, club_id: str) -> HttpResponse:
     return HttpResponseRedirect(f"/clubs/{club.pk}")
 
 
+def manage(request: HttpRequest, club_id: str) -> HttpResponse:
+    me = request.user
+    club = get_object_or_404(svc.directory(), pk=club_id)
+    mine = svc.membership(me, club)
+    if mine is None or not mine.is_officer:
+        raise Http404
+    return render(request, "clubs/manage.html", {
+        "club": club,
+        "requests": list(svc.pending_requests(club)),
+        "people": svc.members(me, club),
+        "me_president": mine.role == Membership.PRESIDENT,
+        "title_max": svc.TITLE_MAX,
+    })
+
+
 urlpatterns = [
     path("clubs", directory, name="clubs"),
     path("clubs/new", new, name="club_new"),
     path("clubs/<str:club_id>/edit", edit, name="club_edit"),
     path("clubs/<str:club_id>/delete", actions.delete),
+    path("clubs/<str:club_id>/manage", manage, name="club_manage"),
+    path("clubs/<str:club_id>/requests/<int:request_id>/approve", actions.approve),
+    path("clubs/<str:club_id>/requests/<int:request_id>/decline", actions.decline),
+    path("clubs/<str:club_id>/members/<str:user_id>/remove", actions.remove),
+    path("clubs/<str:club_id>/members/<str:user_id>/role", actions.role),
+    path("clubs/<str:club_id>/members/<str:user_id>/president", actions.president),
     path("clubs/<str:club_id>/join", actions.join),
     path("clubs/<str:club_id>/cancel", actions.cancel),
     path("clubs/<str:club_id>/leave", actions.leave),

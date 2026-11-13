@@ -4,12 +4,17 @@
     /clubs/<id>/cancel    take back a request to join
     /clubs/<id>/leave     leave (members and officers; the president hands over first)
     /clubs/<id>/delete    president: delete the club and everything in it
+    /clubs/<id>/requests/<rid>/approve|decline      officers: answer a request to join
+    /clubs/<id>/members/<uid>/remove                officers: remove a member (president: officers too)
+    /clubs/<id>/members/<uid>/role                  president: make officer (with a title) or member
+    /clubs/<id>/members/<uid>/president             president: hand the club over
 """
 
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_POST
 
+from accounts.models import User
 from accounts.services import ServiceError
 from core.http import done
 
@@ -61,3 +66,57 @@ def delete(request: HttpRequest, club_id: str) -> HttpResponse:
     except ServiceError as e:
         return done(request, error=str(e))
     return done(request, toast=f"{club.name} was deleted", redirect="/clubs")
+
+
+def _answer(request: HttpRequest, club_id: str, request_id: int, approve: bool) -> HttpResponse:
+    club = _club(club_id)
+    try:
+        if approve:
+            who = svc.approve_request(request.user, club, request_id)
+        else:
+            who = svc.decline_request(request.user, club, request_id)
+    except ServiceError as e:
+        return done(request, error=str(e))
+    return done(request, toast=f"{who.name} joined {club.name}" if approve else "Request declined")
+
+
+@require_POST
+def approve(request: HttpRequest, club_id: str, request_id: int) -> HttpResponse:
+    return _answer(request, club_id, request_id, approve=True)
+
+
+@require_POST
+def decline(request: HttpRequest, club_id: str, request_id: int) -> HttpResponse:
+    return _answer(request, club_id, request_id, approve=False)
+
+
+@require_POST
+def remove(request: HttpRequest, club_id: str, user_id: str) -> HttpResponse:
+    club, who = _club(club_id), get_object_or_404(User, pk=user_id)
+    try:
+        svc.remove_member(request.user, club, who)
+    except ServiceError as e:
+        return done(request, error=str(e))
+    return done(request, toast=f"{who.name} was removed")
+
+
+@require_POST
+def role(request: HttpRequest, club_id: str, user_id: str) -> HttpResponse:
+    club, who = _club(club_id), get_object_or_404(User, pk=user_id)
+    try:
+        m = svc.set_role(request.user, club, who, request.POST.get("role", ""), request.POST.get("title", ""))
+    except ServiceError as e:
+        return done(request, error=str(e))
+    if m.role == "officer":
+        return done(request, toast=f"{who.name} is {('the ' + m.title) if m.title else 'an officer'}")
+    return done(request, toast=f"{who.name} is a member")
+
+
+@require_POST
+def president(request: HttpRequest, club_id: str, user_id: str) -> HttpResponse:
+    club, who = _club(club_id), get_object_or_404(User, pk=user_id)
+    try:
+        svc.transfer_presidency(request.user, club, who)
+    except ServiceError as e:
+        return done(request, error=str(e))
+    return done(request, toast=f"{who.name} is now president", redirect=f"/clubs/{club.pk}")

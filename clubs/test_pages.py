@@ -157,3 +157,58 @@ class CreateEditPageTests(ClubBase):
         r = self.client.post(f"/clubs/{self.club.pk}/delete", HTTP_X_REQUESTED_WITH="fetch")
         self.assertEqual(r.json()["redirect"], "/clubs")
         self.assertFalse(svc.Club.objects.filter(pk=self.club.pk).exists())
+
+
+class ManagePageTests(ClubBase):
+    def url(self, suffix=""):
+        return f"/clubs/{self.club.pk}{suffix}"
+
+    def test_only_officers_open_manage(self):
+        for who, code in ((self.riley, 404), (self.sam, 404), (self.maya, 200), (self.ava, 200)):
+            with self.subTest(who=who.name):
+                self.client.force_login(who)
+                self.assertEqual(self.client.get(self.url("/manage")).status_code, code)
+
+    def test_officer_sees_requests_and_approves(self):
+        self.club.privacy = "request"
+        self.club.save()
+        svc.join(self.riley, self.club)
+        req = self.club.join_requests.get()
+        self.client.force_login(self.maya)
+        r = self.client.get(self.url())
+        self.assertContains(r, '<span class="msg-count">1</span>')
+        r = self.client.get(self.url("/manage"))
+        self.assertContains(r, "Riley T.")
+        self.assertContains(r, self.url(f"/requests/{req.pk}/approve"))
+        self.client.post(self.url(f"/requests/{req.pk}/approve"))
+        self.assertTrue(svc.is_member(self.riley, self.club))
+
+    def test_officer_controls_are_limited(self):
+        self.client.force_login(self.maya)
+        r = self.client.get(self.url("/manage"))
+        self.assertContains(r, self.url(f"/members/{self.sam.pk}/remove"))
+        self.assertNotContains(r, self.url(f"/members/{self.ava.pk}/remove"))
+        self.assertNotContains(r, "/role")
+        self.assertNotContains(r, "/president")
+        r = self.client.post(self.url(f"/members/{self.sam.pk}/role"), {"role": "officer"}, HTTP_X_REQUESTED_WITH="fetch")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual(svc.role_of(self.sam, self.club), "member")
+
+    def test_president_promotes_with_title_and_hands_over(self):
+        self.client.force_login(self.ava)
+        r = self.client.get(self.url("/manage"))
+        self.assertContains(r, self.url(f"/members/{self.sam.pk}/role"))
+        self.assertContains(r, self.url(f"/members/{self.maya.pk}/remove"))
+        r = self.client.post(self.url(f"/members/{self.sam.pk}/role"), {"role": "officer", "title": "Treasurer"},
+                             HTTP_X_REQUESTED_WITH="fetch")
+        self.assertEqual(r.json()["toast"], "Sam K. is the Treasurer")
+        self.client.post(self.url(f"/members/{self.sam.pk}/president"))
+        self.assertEqual(svc.role_of(self.sam, self.club), "president")
+        self.assertEqual(svc.role_of(self.ava, self.club), "officer")
+
+    def test_remove_through_the_page(self):
+        self.client.force_login(self.maya)
+        self.client.post(self.url(f"/members/{self.sam.pk}/remove"))
+        self.assertFalse(svc.is_member(self.sam, self.club))
+        r = self.client.post(self.url(f"/members/{self.ava.pk}/remove"), HTTP_X_REQUESTED_WITH="fetch")
+        self.assertEqual(r.status_code, 400)
