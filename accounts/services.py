@@ -642,6 +642,7 @@ def delete_user_account(user: User) -> None:
     - Cleans up uploaded photo.
     - Cascades deletion of the User record (posts, comments, notifications).
     """
+    from clubs.services import hand_off_clubs
     from messaging.models import Thread
 
     with transaction.atomic():
@@ -660,6 +661,9 @@ def delete_user_account(user: User) -> None:
             t.participants.remove(user)
             if t.participants.count() < 2:
                 t.delete()
+
+        # 4. Clubs the user leads pass to another officer or member
+        hand_off_clubs(user)
 
         # 5. Connections
         Connection.objects.filter(Q(from_user=user) | Q(to_user=user)).delete()
