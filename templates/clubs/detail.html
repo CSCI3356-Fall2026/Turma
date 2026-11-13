@@ -12,6 +12,7 @@
 {% include "clubs/_people.html" with p="m" %}
 {% endblock %}
 {% block m_overlays %}
+{% if me_officer %}{% include "components/confirm.html" with id="m-delete-ann" kind="sheet" title="Delete this announcement?" text="Members won’t see it anymore." keep="Keep" go="Delete" danger=True %}{% endif %}
 {% if r.role %}{% include "components/confirm.html" with id="m-leave-club" kind="sheet" title="Leave this club?" text="You’ll stop getting its announcements. You can join again later." keep="Stay" go="Leave" danger=True %}{% endif %}
 {% endblock %}
 
@@ -28,5 +29,6 @@
 </div>
 {% endblock %}
 {% block d_overlays %}
+{% if me_officer %}{% include "components/confirm.html" with id="d-delete-ann" kind="modal" title="Delete this announcement?" text="Members won’t see it anymore." keep="Keep" go="Delete" danger=True %}{% endif %}
 {% if r.role %}{% include "components/confirm.html" with id="d-leave-club" kind="modal" title="Leave this club?" text="You’ll stop getting its announcements. You can join again later." keep="Stay" go="Leave" danger=True %}{% endif %}
 {% endblock %}

@@ -8,6 +8,8 @@
     /clubs/<id>/members/<uid>/remove                officers: remove a member (president: officers too)
     /clubs/<id>/members/<uid>/role                  president: make officer (with a title) or member
     /clubs/<id>/members/<uid>/president             president: hand the club over
+    /clubs/<id>/announcements                       officers: post an announcement (members are notified)
+    /clubs/<id>/announcements/<aid>/delete          officers: take one down
 """
 
 from django.http import HttpRequest, HttpResponse
@@ -120,3 +122,23 @@ def president(request: HttpRequest, club_id: str, user_id: str) -> HttpResponse:
     except ServiceError as e:
         return done(request, error=str(e))
     return done(request, toast=f"{who.name} is now president", redirect=f"/clubs/{club.pk}")
+
+
+@require_POST
+def announce(request: HttpRequest, club_id: str) -> HttpResponse:
+    club = _club(club_id)
+    try:
+        svc.announce(request.user, club, request.POST.get("text", ""))
+    except ServiceError as e:
+        return done(request, error=str(e))
+    return done(request, toast="Announcement posted")
+
+
+@require_POST
+def unannounce(request: HttpRequest, club_id: str, announcement_id: int) -> HttpResponse:
+    club = _club(club_id)
+    try:
+        svc.delete_announcement(request.user, club, announcement_id)
+    except ServiceError as e:
+        return done(request, error=str(e))
+    return done(request, toast="Announcement deleted")

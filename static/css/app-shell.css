@@ -213,3 +213,7 @@ label.row input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;acce
 .club-title-form{gap:6px}
 .club-title-form input{min-height:34px;padding:0 10px;font-size:13px;width:180px;max-width:100%}
 @media(max-width:767px){.club-roles{padding-left:0}.club-title-form{flex:1 1 100%}.club-title-form input{flex:1;width:auto}}
+.club-compose{gap:8px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.club-compose textarea{width:100%;resize:vertical}
+.club-ann-del{color:var(--muted);font-weight:600}
+.club-ann-del:hover{color:var(--danger)}

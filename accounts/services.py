@@ -351,11 +351,18 @@ NOTIFICATION_TYPES = {
         "notify_messages", "Messages", "New direct and group messages. Emails wait 10 minutes and skip what you’ve read",
         "chat", "c5", "Message", immediate_email=False,
     ),
+    "clubs": NotificationType(
+        "notify_clubs", "Clubs", "Announcements from your clubs, requests to join clubs you run, and answers to yours",
+        "users", "c3", "Clubs", immediate_email=True,
+    ),
 }
 TYPE_FOR_KIND = {
     "connection_request": "connection_requests",
     "connection_accepted": "connection_requests",
     "message": "messages",
+    "club_announcement": "clubs",
+    "club_request": "clubs",
+    "club_approved": "clubs",
 }
 CHANNELS = {"in_app": "In-app", "email": "Email", "both": "Both"}
 CHANNEL_FIELDS = [t.field for t in NOTIFICATION_TYPES.values()]

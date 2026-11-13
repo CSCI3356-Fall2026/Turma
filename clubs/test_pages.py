@@ -212,3 +212,52 @@ class ManagePageTests(ClubBase):
         self.assertFalse(svc.is_member(self.sam, self.club))
         r = self.client.post(self.url(f"/members/{self.ava.pk}/remove"), HTTP_X_REQUESTED_WITH="fetch")
         self.assertEqual(r.status_code, 400)
+
+
+class AnnouncementAndNotificationTests(ClubBase):
+    def url(self, suffix=""):
+        return f"/clubs/{self.club.pk}{suffix}"
+
+    def test_officer_posts_and_members_are_notified(self):
+        self.client.force_login(self.maya)
+        self.assertContains(self.client.get(self.url()), self.url("/announcements"))
+        self.client.post(self.url("/announcements"), {"text": "Screening Thursday"})
+        self.assertContains(self.client.get(self.url()), "Screening Thursday")
+        for who in (self.ava, self.sam):
+            n = who.notifications.get()
+            self.assertEqual((n.kind, n.text, n.href), ("club_announcement", "New announcement in Heights Film Society", self.url()))
+        self.assertFalse(self.maya.notifications.exists())  # not for your own post
+        self.assertFalse(self.riley.notifications.exists())  # not a member
+
+    def test_members_cannot_post_or_delete(self):
+        a = svc.announce(self.maya, self.club, "Hello")
+        self.client.force_login(self.sam)
+        self.assertNotContains(self.client.get(self.url()), self.url("/announcements"))
+        r = self.client.post(self.url("/announcements"), {"text": "Hi"}, HTTP_X_REQUESTED_WITH="fetch")
+        self.assertEqual(r.status_code, 400)
+        self.client.post(self.url(f"/announcements/{a.pk}/delete"))
+        self.assertTrue(self.club.announcements.exists())
+        self.client.force_login(self.ava)
+        self.client.post(self.url(f"/announcements/{a.pk}/delete"))
+        self.assertFalse(self.club.announcements.exists())
+
+    def test_requests_notify_officers_and_approval_notifies_student(self):
+        self.club.privacy = "request"
+        self.club.save()
+        svc.join(self.riley, self.club)
+        for who in (self.ava, self.maya):
+            n = who.notifications.get()
+            self.assertEqual((n.text, n.href), ("Riley T. asked to join Heights Film Society", self.url("/manage")))
+        self.assertFalse(self.sam.notifications.exists())
+        svc.approve_request(self.maya, self.club, self.club.join_requests.get().pk)
+        self.assertEqual(self.riley.notifications.get().href, self.url())
+
+    def test_channel_setting_is_respected(self):
+        self.sam.notify_clubs = "email"
+        self.sam.save()
+        svc.announce(self.maya, self.club, "Hello")
+        self.assertFalse(self.sam.notifications.exists())
+
+    def test_settings_lists_clubs(self):
+        self.client.force_login(self.sam)
+        self.assertContains(self.client.get("/settings"), 'name="notify_clubs"')

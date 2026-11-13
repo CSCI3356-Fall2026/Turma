@@ -15,7 +15,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import Count, Q, QuerySet
 
 from accounts.models import COLOR_CHOICES, User
-from accounts.services import ServiceError, blocked_ids
+from accounts.services import ServiceError, blocked_ids, notify
 
 from .models import CATEGORY_CHOICES, Announcement, Club, JoinRequest, Membership
 
@@ -72,6 +72,10 @@ def members(me: User, club: Club) -> list[Membership]:
     hidden = blocked_ids(me)
     rows = [m for m in club.memberships.select_related("user") if m.user_id not in hidden]
     return sorted(rows, key=lambda m: (rank[m.role], m.joined_at, m.pk))
+
+
+def officers(club: Club) -> QuerySet[Membership]:
+    return club.memberships.filter(role__in=[Membership.OFFICER, Membership.PRESIDENT]).select_related("user")
 
 
 def pending_requests(club: Club) -> QuerySet[JoinRequest]:
@@ -198,6 +202,9 @@ def join(me: User, club: Club) -> str:
         _, created = JoinRequest.objects.get_or_create(club=club, user=me)
         if not created:
             raise ServiceError("Your request is already waiting for an officer.")
+        for m in officers(club):
+            notify(m.user, "club_request", f"{me.name} asked to join {club.name}",
+                   href=f"/clubs/{club.pk}/manage", actor=me)
         return "requested"
     Membership.objects.get_or_create(club=club, user=me)
     return "joined"
@@ -225,6 +232,8 @@ def approve_request(me: User, club: Club, request_id: int) -> User:
     with transaction.atomic():
         Membership.objects.get_or_create(club=club, user=r.user)
         r.delete()
+    notify(r.user, "club_approved", f"You’re in. {club.name} accepted your request",
+           href=f"/clubs/{club.pk}", actor=me)
     return r.user
 
 
@@ -290,7 +299,10 @@ def announce(me: User, club: Club, text: str) -> Announcement:
         raise ServiceError("Write something to announce.")
     if len(text) > ANNOUNCEMENT_MAX:
         raise ServiceError(f"Announcements can be up to {ANNOUNCEMENT_MAX} characters.")
-    return Announcement.objects.create(club=club, author=me, text=text)
+    a = Announcement.objects.create(club=club, author=me, text=text)
+    for m in club.memberships.exclude(user=me).select_related("user"):
+        notify(m.user, "club_announcement", f"New announcement in {club.name}", href=f"/clubs/{club.pk}", actor=me)
+    return a
 
 
 def delete_announcement(me: User, club: Club, announcement_id: int) -> None:

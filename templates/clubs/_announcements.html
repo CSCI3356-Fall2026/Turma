@@ -1,12 +1,23 @@
-{# Announcements from officers, newest first. #}
+{% comment %}Announcements from officers, newest first. Officers get a composer and can take one
+down (confirm overlay "{p}-delete-ann"); members are notified when one is posted.{% endcomment %}
 <section class="card pad stack club-news" aria-labelledby="{{ p }}-news-t">
   <div class="h3" id="{{ p }}-news-t">Announcements</div>
+  {% if me_officer %}
+    <form method="post" action="/clubs/{{ club.pk }}/announcements" data-ajax data-reload class="stack club-compose">
+      {% csrf_token %}<input type="hidden" name="_err" value="Couldn’t post. Try again.">
+      <label class="sr-only" for="{{ p }}-ann-text">Announcement</label>
+      <textarea id="{{ p }}-ann-text" name="text" rows="3" maxlength="{{ announcement_max }}" required placeholder="Tell members what’s coming up"></textarea>
+      <div class="row between"><span class="xs muted">Members get a notification.</span><button class="btn sm">Post</button></div>
+    </form>
+  {% endif %}
   {% for a in announcements %}
     <article class="club-ann">
-      <div class="xs muted">{% if a.author %}{{ a.author.name }}{% else %}A former officer{% endif %} · {{ a.created_at|rel_short }}</div>
+      <div class="row between"><div class="xs muted">{% if a.author %}{{ a.author.name }}{% else %}A former officer{% endif %} · {{ a.created_at|rel_ago }}</div>
+        {% if me_officer %}<form method="post" action="/clubs/{{ club.pk }}/announcements/{{ a.pk }}/delete" data-ajax data-reload data-confirm="{{ p }}-delete-ann">{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t delete. Try again."><button class="link xs club-ann-del">Delete</button></form>{% endif %}
+      </div>
       <p>{{ a.text|linebreaksbr }}</p>
     </article>
   {% empty %}
-    <p class="sm muted" style="margin:0">No announcements yet.{% if me_officer %} Officers can post updates for members here.{% endif %}</p>
+    <p class="sm muted" style="margin:0">No announcements yet.</p>
   {% endfor %}
 </section>
