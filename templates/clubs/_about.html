@@ -1,0 +1,6 @@
+{# About the club: description and meeting time. #}
+<section class="card pad stack club-about" aria-labelledby="{{ p }}-about-t">
+  <div class="h3" id="{{ p }}-about-t">About</div>
+  <p class="club-desc">{{ club.description|linebreaksbr }}</p>
+  {% if club.meets %}<div class="row sm">{% icon "clock" %}<span>{{ club.meets }}</span></div>{% endif %}
+</section>

@@ -1,0 +1,12 @@
+{# Announcements from officers, newest first. #}
+<section class="card pad stack club-news" aria-labelledby="{{ p }}-news-t">
+  <div class="h3" id="{{ p }}-news-t">Announcements</div>
+  {% for a in announcements %}
+    <article class="club-ann">
+      <div class="xs muted">{% if a.author %}{{ a.author.name }}{% else %}A former officer{% endif %} · {{ a.created_at|rel_short }}</div>
+      <p>{{ a.text|linebreaksbr }}</p>
+    </article>
+  {% empty %}
+    <p class="sm muted" style="margin:0">No announcements yet.{% if me_officer %} Officers can post updates for members here.{% endif %}</p>
+  {% endfor %}
+</section>

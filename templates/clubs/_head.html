@@ -1,0 +1,16 @@
+{% comment %}Club header (both layouts): avatar, name, facts line, and what the viewer can do.
+Members get Leave (confirm overlay "{p}-leave-club"); officers get Manage once it exists.{% endcomment %}
+<div class="card club-head">
+  <div class="club-head-top">
+    {% avatar club size="lg" extra="sq" %}
+    <div class="grow">
+      <h1 class="h1 club-name">{{ club.name }}</h1>
+      <div class="sm muted">{{ club.category }} · {{ club.member_count|plural_of:"member" }}{% if club.needs_approval %} · Officers approve new members{% endif %}</div>
+    </div>
+  </div>
+  <div class="row wrap club-head-acts">
+    {% include "clubs/_join.html" with big=True %}
+    {% if r.role and r.role != "president" %}<form method="post" action="/clubs/{{ club.pk }}/leave" data-ajax data-reload data-confirm="{{ p }}-leave-club">{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t leave. Try again."><button class="btn sm ghost">Leave club</button></form>{% endif %}
+    {% if not r.role and not r.requested and club.needs_approval %}<span class="xs muted">An officer reviews each request.</span>{% endif %}
+  </div>
+</div>

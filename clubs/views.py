@@ -1,18 +1,20 @@
 """Clubs pages.
 
     /clubs                     directory: search (?q=), category (?category=), Your clubs (?tab=mine)
+    /clubs/<id>                club page: about, announcements, who runs it, members (members only)
 """
 
 from dataclasses import dataclass
 
 from django.http import HttpRequest, HttpResponse
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 from django.urls import path
 
 from accounts.models import User
 
+from . import actions
 from . import services as svc
-from .models import Club
+from .models import Club, Membership
 
 
 @dataclass
@@ -57,6 +59,26 @@ def directory(request: HttpRequest) -> HttpResponse:
     })
 
 
+def detail(request: HttpRequest, club_id: str) -> HttpResponse:
+    me = request.user
+    club = get_object_or_404(svc.directory(), pk=club_id)
+    mine = svc.membership(me, club)
+    row = Row(club, mine.role if mine else None, mine is None and svc.has_requested(me, club))
+    people = svc.members(me, club)
+    return render(request, "clubs/detail.html", {
+        "club": club,
+        "r": row,
+        "me_officer": bool(mine and mine.is_officer),
+        "leaders": [m for m in people if m.role != Membership.MEMBER],
+        "people": people if mine else [],
+        "announcements": list(club.announcements.select_related("author")[:20]),
+    })
+
+
 urlpatterns = [
     path("clubs", directory, name="clubs"),
+    path("clubs/<str:club_id>/join", actions.join),
+    path("clubs/<str:club_id>/cancel", actions.cancel),
+    path("clubs/<str:club_id>/leave", actions.leave),
+    path("clubs/<str:club_id>", detail, name="club"),
 ]

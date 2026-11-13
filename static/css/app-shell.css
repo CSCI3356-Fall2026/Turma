@@ -172,3 +172,20 @@ label.row input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;acce
 .club-mine{color:inherit;text-decoration:none;padding:6px 0;border-top:1px solid var(--line)}
 .club-mine:first-of-type{border-top:0}
 .club-mine:hover .b{text-decoration:underline}
+.d-shell>.dbody.club-two{grid-template-columns:minmax(0,1fr) 300px}
+@media(max-width:1000px){.d-shell>.dbody.club-two{grid-template-columns:1fr}}
+.club-back{display:inline-flex;align-items:center;gap:4px;text-decoration:none;align-self:flex-start}
+.club-head{border-top:2px solid var(--gold)}
+.club-head-top{display:flex;gap:16px;align-items:center;padding:18px 18px 0}
+.club-head-top .grow{min-width:0;display:flex;flex-direction:column;gap:4px}
+.club-name{margin:0;font-size:26px;text-wrap:balance}
+.club-head-acts{padding:14px 18px 18px}
+.club-head .av.lg{border:0}
+.club-desc{margin:0;font-size:14px;line-height:1.55;max-width:66ch}
+.club-about .row .ic,.club-head .ic{color:var(--muted)}
+.club-ann{border-left:3px solid var(--gold);padding:2px 0 2px 12px;display:flex;flex-direction:column;gap:4px}
+.club-ann p{margin:0;font-size:14px;line-height:1.5}
+.club-ann+.club-ann{margin-top:6px}
+.club-person{color:inherit;text-decoration:none}
+.club-person .grow{display:flex;flex-direction:column}
+.club-person:hover b,.club-person:hover .sm{text-decoration:underline}
