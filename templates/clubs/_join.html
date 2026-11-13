@@ -1,8 +1,0 @@
-{% comment %}Join control for one club (r = views.Row). Members see their role; others can join,
-ask to join, or take back a request. Forms post to /clubs/<id>/join or /cancel and reload.{% endcomment %}
-{% if r.role == "president" %}<span class="badge club-role">President</span>
-{% elif r.role == "officer" %}<span class="badge club-role">Officer</span>
-{% elif r.role %}<span class="badge">Member</span>
-{% elif r.requested %}<form method="post" action="/clubs/{{ r.club.pk }}/cancel" data-ajax data-reload>{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t cancel the request. Try again."><button class="btn sm ghost" aria-label="Cancel your request to join {{ r.club.name }}">Requested</button></form>
-{% else %}<form method="post" action="/clubs/{{ r.club.pk }}/join" data-ajax data-reload>{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t join. Try again."><button class="btn sm{% if not big %} sec{% endif %}">{% if r.club.needs_approval %}Ask to join{% else %}Join{% endif %}</button></form>
-{% endif %}

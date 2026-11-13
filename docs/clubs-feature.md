@@ -1,5 +1,9 @@
 # Clubs (Delivery 4, Backend Clubs)
 
+This branch is the **backend only**: models, rules, URLs, notifications and demo
+data. The screens belong to Frontend Clubs (role 1). Until their templates exist,
+each page URL returns its data as JSON, so everything can be used and tested now.
+
 ## What a student can do
 
 | | Any student | Member | Officer | President |
@@ -14,8 +18,9 @@
 | Approve or decline requests, remove members | | | Yes | Yes |
 | Remove an officer, make officers, hand over the club, delete it | | | | Yes |
 
-Every rule is in `clubs/services.py` and runs on the server. Pages only hide
-buttons; a request sent anyway gets a clear error and changes nothing.
+Every rule is in `clubs/services.py` and runs on the server. A request that breaks
+a rule gets a clear error and changes nothing, so the pages only need to hide
+buttons for convenience.
 
 ## Rules worth knowing
 
@@ -42,20 +47,34 @@ Declines are silent, the same as connection requests.
 
 ## Pages and URLs
 
-| URL | What |
-| --- | --- |
-| `GET /clubs` | Directory: `?q=` search, `?category=`, `?tab=mine` |
-| `GET, POST /clubs/new` | Start a club |
-| `GET /clubs/<id>` | Club page |
-| `GET, POST /clubs/<id>/edit` | Edit details (officers); delete (president) |
-| `GET /clubs/<id>/manage` | Requests and member roles (officers) |
-| `POST /clubs/<id>/join`, `/cancel`, `/leave`, `/delete` | Membership and deleting |
-| `POST /clubs/<id>/requests/<rid>/approve`, `/decline` | Answer a request |
-| `POST /clubs/<id>/members/<uid>/role`, `/remove`, `/president` | Officer tools |
-| `POST /clubs/<id>/announcements`, `/announcements/<aid>/delete` | Announcements |
+| URL | Template | Data the page gets |
+| --- | --- | --- |
+| `GET /clubs` | `clubs/directory.html` | `rows`, `mine` (lists of Row: `club`, `role`, `requested`), `q`, `category`, `categories`, `tab`, `filtered`. `?q=` searches, `?category=` filters, `?tab=mine` lists my clubs |
+| `GET /clubs/<id>` | `clubs/detail.html` | `club` (with `member_count`), `r` (my Row), `me_officer`, `waiting`, `leaders`, `people` (members only), `announcements`, `announcement_max` |
+| `GET /clubs/<id>/manage` | `clubs/manage.html` | Officers only. `club`, `requests`, `people`, `me_president`, `title_max` |
+| `GET, POST /clubs/new` and `/clubs/<id>/edit` | `clubs/form.html` | `club` (None when new), `v` (values), `error`, `categories`, `limits`, `is_president`. POST fields: `name`, `category`, `description`, `meets`, `privacy` (`open` or `request`) |
 
-Posts follow the rest of the app: `fetch()` gets JSON, plain forms get a redirect
-and a toast.
+**How the frontend hooks in:** add a template at the path above and the URL renders
+it with that data straight away. No backend change is needed. Until then, or with
+`?format=json`, the URL returns the same data as JSON. The docstring of each view
+in `clubs/views.py` lists exactly what it passes.
+
+Actions (all POST, `fetch()` gets JSON and plain forms get a redirect with a toast):
+
+| URL | Who | Does |
+| --- | --- | --- |
+| `/clubs/<id>/join` | Not a member | Joins, or sends a request. JSON `state` is `joined` or `requested` |
+| `/clubs/<id>/cancel` | Requested | Takes the request back |
+| `/clubs/<id>/leave` | Member or officer | Leaves |
+| `/clubs/<id>/delete` | President | Deletes the club |
+| `/clubs/<id>/requests/<rid>/approve`, `/decline` | Officer | Answers a request |
+| `/clubs/<id>/members/<uid>/remove` | Officer | Removes a member (president: officers too) |
+| `/clubs/<id>/members/<uid>/role` | President | `role` = `officer` (with optional `title`) or `member` |
+| `/clubs/<id>/members/<uid>/president` | President | Hands the club over |
+| `/clubs/<id>/announcements` | Officer | Posts `text` (up to 1000 characters) |
+| `/clubs/<id>/announcements/<aid>/delete` | Officer | Deletes one |
+
+A refused action answers 400 with an `error` message ready to show the student.
 
 ## For the other roles
 
@@ -64,8 +83,10 @@ and a toast.
 - **Integration (role 5):** `clubs.services.my_clubs(user)` gives a student's clubs
   for a profile tab, and `members(viewer, club)` gives the member list. Club group
   chats aren't linked yet.
-- **Frontend Clubs (role 1):** templates are in `templates/clubs/`, and styles are
-  under "Clubs" at the end of `static/css/app-shell.css`.
+- **Frontend Clubs (role 1):** build the four templates above and turn on the
+  Clubs button in `templates/shell/tabbar.html` and `snav.html`, which are still
+  placeholders. A rough draft of the screens is on the `club-frontend-draft` branch
+  if it helps; it's yours to use or ignore.
 
 ## Demo
 
