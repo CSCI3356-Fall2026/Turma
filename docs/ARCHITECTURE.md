@@ -81,15 +81,22 @@ behavior lives in `static/js/turma.js`; feature-specific handlers were removed.
 `turma.css`, `app-shell.css` and `editorial.css` style retained app pages;
 `landing.css` and campus photos remain unchanged.
 
+## Clubs
+
+Clubs came back in Delivery 4 as a fresh app (see `clubs-feature.md`). Migration
+`clubs/0003_clubs_return` creates new tables after `0002` dropped the old ones, so
+no retired club data returns. Every role check lives in `clubs/services.py`; Events
+can use `is_officer(user, club)` to decide who posts for a club.
+
 ## Retired areas and schema history
 
-Marketplace, events, clubs, their actions/components/styles/demo photos and
+Marketplace, events, the original clubs app, their actions/components/styles/demo photos and
 backends have been removed, along with their calendar and global search pages.
 Connections retains its people search. The landing page's original marketing
 copy describes the wider intended product, rather than current feature status.
 
-The `clubs`, `events`, and `market` app registrations/packages remain for
-**migration history only**. Old migrations are unchanged, including the settings
+The `events` and `market` app registrations/packages remain for
+**migration history only** (`clubs` is active again). Old migrations are unchanged, including the settings
 and profile contributors' migrations. New forward migrations first materialize
 club chat memberships, convert old thread kinds, detach notifications and student
 posts, and only then drop retired tables. Generic ID functions referenced by old
