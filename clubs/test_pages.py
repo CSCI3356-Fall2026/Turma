@@ -99,3 +99,61 @@ class ClubPageTests(ClubBase):
     def test_actions_need_post(self):
         self.client.force_login(self.riley)
         self.assertEqual(self.client.get(self.url("/join")).status_code, 405)
+
+
+class CreateEditPageTests(ClubBase):
+    def test_start_a_club(self):
+        self.client.force_login(self.riley)
+        self.assertContains(self.client.get("/clubs/new"), "Start club")
+        r = self.client.post("/clubs/new", {
+            "name": "Chess Club", "category": "Games & fandom", "description": "Weekly games.",
+            "meets": "Tue 8pm", "privacy": "request",
+        })
+        club = svc.Club.objects.get(name="Chess Club")
+        self.assertRedirects(r, f"/clubs/{club.pk}")
+        self.assertEqual(svc.role_of(self.riley, club), "president")
+        self.assertTrue(club.needs_approval)
+
+    def test_errors_keep_what_was_typed(self):
+        self.client.force_login(self.riley)
+        r = self.client.post("/clubs/new", {"name": "heights film society", "category": "Arts & creativity",
+                                            "description": "My own take"})
+        self.assertEqual(r.status_code, 400)
+        self.assertContains(r, "A club with that name already exists.", status_code=400)
+        self.assertContains(r, "My own take", status_code=400)
+
+    def test_only_officers_can_open_edit(self):
+        url = f"/clubs/{self.club.pk}/edit"
+        for who, code in ((self.riley, 404), (self.sam, 404), (self.maya, 200), (self.ava, 200)):
+            with self.subTest(who=who.name):
+                self.client.force_login(who)
+                self.assertEqual(self.client.get(url).status_code, code)
+        self.client.force_login(self.maya)
+        self.assertNotContains(self.client.get(url), "Delete Heights Film Society")
+        self.client.force_login(self.ava)
+        self.assertContains(self.client.get(url), "Delete Heights Film Society")
+
+    def test_edit_saves(self):
+        self.client.force_login(self.maya)
+        r = self.client.post(f"/clubs/{self.club.pk}/edit", {
+            "name": "Heights Film Society", "category": "Arts & creativity", "description": "New words.",
+            "meets": "Fri 6pm", "privacy": "open",
+        })
+        self.assertRedirects(r, f"/clubs/{self.club.pk}")
+        self.club.refresh_from_db()
+        self.assertEqual((self.club.description, self.club.meets), ("New words.", "Fri 6pm"))
+
+    def test_officer_sees_edit_link(self):
+        self.client.force_login(self.maya)
+        self.assertContains(self.client.get(f"/clubs/{self.club.pk}"), f'href="/clubs/{self.club.pk}/edit"')
+        self.client.force_login(self.sam)
+        self.assertNotContains(self.client.get(f"/clubs/{self.club.pk}"), f'href="/clubs/{self.club.pk}/edit"')
+
+    def test_only_president_deletes(self):
+        self.client.force_login(self.maya)
+        self.client.post(f"/clubs/{self.club.pk}/delete")
+        self.assertTrue(svc.Club.objects.filter(pk=self.club.pk).exists())
+        self.client.force_login(self.ava)
+        r = self.client.post(f"/clubs/{self.club.pk}/delete", HTTP_X_REQUESTED_WITH="fetch")
+        self.assertEqual(r.json()["redirect"], "/clubs")
+        self.assertFalse(svc.Club.objects.filter(pk=self.club.pk).exists())

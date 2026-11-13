@@ -1,16 +1,20 @@
 """Clubs pages.
 
     /clubs                     directory: search (?q=), category (?category=), Your clubs (?tab=mine)
+    /clubs/new                 start a club (GET form, POST create → the new club)
     /clubs/<id>                club page: about, announcements, who runs it, members (members only)
+    /clubs/<id>/edit           officers: edit details (GET form, POST save); the president can delete
 """
 
 from dataclasses import dataclass
 
-from django.http import HttpRequest, HttpResponse
+from django.contrib import messages
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.urls import path
 
 from accounts.models import User
+from accounts.services import ServiceError
 
 from . import actions
 from . import services as svc
@@ -75,8 +79,52 @@ def detail(request: HttpRequest, club_id: str) -> HttpResponse:
     })
 
 
+FIELDS = ("name", "category", "description", "meets", "privacy")
+
+
+def _form_page(request: HttpRequest, club: Club | None, values: dict, error: str = "") -> HttpResponse:
+    return render(request, "clubs/form.html", {
+        "club": club,
+        "v": values,
+        "error": error,
+        "categories": svc.CATEGORIES,
+        "limits": {"name": svc.NAME_MAX, "description": svc.DESCRIPTION_MAX, "meets": svc.MEETS_MAX},
+        "is_president": bool(club and svc.is_president(request.user, club)),
+    }, status=400 if error else 200)
+
+
+def new(request: HttpRequest) -> HttpResponse:
+    if request.method != "POST":
+        return _form_page(request, None, {"privacy": Club.OPEN})
+    values = {k: request.POST.get(k, "") for k in FIELDS}
+    try:
+        club = svc.create_club(request.user, **values)
+    except ServiceError as e:
+        return _form_page(request, None, values, str(e))
+    messages.success(request, f"{club.name} is live. You’re its president.")
+    return HttpResponseRedirect(f"/clubs/{club.pk}")
+
+
+def edit(request: HttpRequest, club_id: str) -> HttpResponse:
+    club = get_object_or_404(Club, pk=club_id)
+    if not svc.is_officer(request.user, club):
+        raise Http404
+    if request.method != "POST":
+        return _form_page(request, club, {k: getattr(club, k) for k in FIELDS})
+    values = {k: request.POST.get(k, "") for k in FIELDS}
+    try:
+        svc.update_club(request.user, club, **values)
+    except ServiceError as e:
+        return _form_page(request, club, values, str(e))
+    messages.success(request, "Club details saved")
+    return HttpResponseRedirect(f"/clubs/{club.pk}")
+
+
 urlpatterns = [
     path("clubs", directory, name="clubs"),
+    path("clubs/new", new, name="club_new"),
+    path("clubs/<str:club_id>/edit", edit, name="club_edit"),
+    path("clubs/<str:club_id>/delete", actions.delete),
     path("clubs/<str:club_id>/join", actions.join),
     path("clubs/<str:club_id>/cancel", actions.cancel),
     path("clubs/<str:club_id>/leave", actions.leave),

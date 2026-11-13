@@ -3,6 +3,7 @@
     /clubs/<id>/join      join an open club, or ask to join one that needs approval
     /clubs/<id>/cancel    take back a request to join
     /clubs/<id>/leave     leave (members and officers; the president hands over first)
+    /clubs/<id>/delete    president: delete the club and everything in it
 """
 
 from django.http import HttpRequest, HttpResponse
@@ -50,3 +51,13 @@ def leave(request: HttpRequest, club_id: str) -> HttpResponse:
     except ServiceError as e:
         return done(request, error=str(e))
     return done(request, toast=f"You left {club.name}", redirect=f"/clubs/{club.pk}")
+
+
+@require_POST
+def delete(request: HttpRequest, club_id: str) -> HttpResponse:
+    club = _club(club_id)
+    try:
+        svc.delete_club(request.user, club)
+    except ServiceError as e:
+        return done(request, error=str(e))
+    return done(request, toast=f"{club.name} was deleted", redirect="/clubs")

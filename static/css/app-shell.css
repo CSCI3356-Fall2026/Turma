@@ -189,3 +189,15 @@ label.row input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;acce
 .club-person{color:inherit;text-decoration:none}
 .club-person .grow{display:flex;flex-direction:column}
 .club-person:hover b,.club-person:hover .sm{text-decoration:underline}
+.d-shell>.dbody.club-narrow{max-width:640px}
+.club-form{gap:16px}
+.club-form select{width:100%}
+.club-privacy{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
+.f-legend{font-size:12.5px;font-weight:700;padding:0;margin-bottom:4px}
+.club-privacy .radio-row{align-items:flex-start;padding:8px 0}
+.club-privacy .radio-row input{margin-top:2px}
+.club-privacy .radio-row>span{display:flex;flex-direction:column;gap:2px}
+.club-form-acts{justify-content:flex-end}
+.club-danger{margin-top:24px;padding-top:16px;border-top:1px solid var(--line)}
+.club-danger .h3{color:var(--danger)}
+.club-danger form{align-self:flex-start}
