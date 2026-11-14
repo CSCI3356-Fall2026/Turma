@@ -5,7 +5,7 @@ import logging
 
 from django.conf import settings
 from django.contrib.auth import login, logout
-from django.http import HttpRequest, HttpResponse, HttpResponseRedirect
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_POST
 
@@ -225,6 +225,15 @@ def welcome_blocked(request: HttpRequest) -> HttpResponse:
 def signout(request: HttpRequest) -> HttpResponse:
     logout(request)
     return HttpResponseRedirect("/welcome")
+
+
+def dev_login(request: HttpRequest, user_id: str = "u_jordan") -> HttpResponse:
+    """Development-only shortcut: log in as any seeded user without Google OAuth."""
+    if not settings.DEBUG:
+        raise Http404
+    user = get_object_or_404(User, pk=user_id)
+    login(request, user, backend="django.contrib.auth.backends.ModelBackend")
+    return HttpResponseRedirect("/clubs")
 
 
 @require_POST

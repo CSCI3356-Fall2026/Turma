@@ -9,6 +9,8 @@ urlpatterns = [
     path("auth/google/login", actions.google_login, name="google_login"),
     path("auth/google/callback", actions.google_callback, name="google_callback"),
     path("signout", actions.signout, name="signout"),
+    path("dev/login/<str:user_id>", actions.dev_login, name="dev_login_as"),
+    path("dev/login", actions.dev_login, name="dev_login"),
     path("settings/delete-account", actions.delete_account, name="delete_account"),
     # Shared actions
     path("people/<str:user_id>/connect", actions.connect, name="connect"),
