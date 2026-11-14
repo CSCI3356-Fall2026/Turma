@@ -1,35 +1,28 @@
-"""Club pages (GET) and the forms behind them. Backend only: each view builds the context for its page.
+"""Clubs pages.
 
     /clubs                     directory: search (?q=), category (?category=), Your clubs (?tab=mine)
-    /clubs/new                 start a club (GET form options, POST create → the new club)
+    /clubs/new                 start a club (GET form, POST create → the new club)
     /clubs/<id>                club page: about, announcements, who runs it, members (members only)
-    /clubs/<id>/edit           officers: edit details (GET current values, POST save)
-    /clubs/<id>/manage         officers: requests to join and the member list with roles
-
-Templates belong to the Clubs frontend. Each view names its template (clubs/directory.html and so
-on). Until that file exists, or with ?format=json, the same context comes back as JSON, so the
-backend can be used and tested on its own. The templates get the model objects listed in each view.
+    /clubs/<id>/edit           officers: edit details (GET form, POST save); the president can delete
+    /clubs/<id>/manage         officers: requests to join and the member list with role controls
+    /clubs/<id>/photo          officers: upload or remove the club's profile photo (POST, AJAX)
 """
 
+import os
+import uuid
 from dataclasses import dataclass
-from datetime import datetime
-from typing import Any
 
 from django.contrib import messages
-from django.db.models import Model
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
-from django.template import TemplateDoesNotExist
-from django.template.loader import get_template
 from django.urls import path
+from django.views.decorators.http import require_POST
 
 from accounts.models import User
 from accounts.services import ServiceError
-from core.http import done, is_ajax
-
 from . import actions
 from . import services as svc
-from .models import Announcement, Club, JoinRequest, Membership
+from .models import Club, Membership
 
 
 @dataclass
@@ -37,8 +30,8 @@ class Row:
     """A club in a list, with what the viewer can do about it."""
 
     club: Club
-    role: str | None = None  # my role, or None if I'm not in it
-    requested: bool = False  # I asked to join and an officer hasn't answered yet
+    role: str | None = None
+    requested: bool = False
 
     @property
     def is_member(self) -> bool:
@@ -47,58 +40,14 @@ class Row:
 
 def _rows(me: User, clubs) -> list[Row]:
     clubs = list(clubs)
-    roles = dict(me.club_memberships.filter(club__in=clubs).values_list("club_id", "role"))
+    roles = dict(
+        me.club_memberships.filter(club__in=clubs).values_list("club_id", "role")
+    )
     requested = set(me.club_requests.filter(club__in=clubs).values_list("club_id", flat=True))
     return [Row(c, roles.get(c.pk), c.pk in requested) for c in clubs]
 
 
-# ---------------------------------------------------------------- JSON until the templates exist
-
-def _json(v: Any) -> Any:
-    if isinstance(v, Row):
-        return {**_json(v.club), "my_role": v.role, "requested": v.requested}
-    if isinstance(v, Club):
-        return {
-            "id": v.pk, "url": f"/clubs/{v.pk}", "name": v.name, "initials": v.initials, "color": v.color,
-            "category": v.category, "description": v.description, "meets": v.meets, "privacy": v.privacy,
-            "needs_approval": v.needs_approval, "member_count": getattr(v, "member_count", None),
-        }
-    if isinstance(v, User):
-        return {"id": v.pk, "url": f"/u/{v.pk}", "name": v.name, "name_year": v.name_year, "initials": v.initials}
-    if isinstance(v, Membership):
-        return {"user": _json(v.user), "role": v.role, "title": v.title, "joined_at": _json(v.joined_at)}
-    if isinstance(v, JoinRequest):
-        return {"id": v.pk, "user": _json(v.user), "created_at": _json(v.created_at)}
-    if isinstance(v, Announcement):
-        return {"id": v.pk, "author": _json(v.author) if v.author else None, "text": v.text,
-                "created_at": _json(v.created_at)}
-    if isinstance(v, datetime):
-        return v.isoformat()
-    if isinstance(v, dict):
-        return {k: _json(x) for k, x in v.items()}
-    if isinstance(v, (list, tuple)):
-        return [_json(x) for x in v]
-    if isinstance(v, Model):
-        return str(v)
-    return v
-
-
-def _page(request: HttpRequest, template: str, ctx: dict, status: int = 200) -> HttpResponse:
-    if request.GET.get("format") != "json":
-        try:
-            get_template(template)
-        except TemplateDoesNotExist:
-            pass
-        else:
-            return render(request, template, ctx, status=status)
-    return JsonResponse({"template": template, **_json(ctx)}, status=status)
-
-
-# ---------------------------------------------------------------- pages
-
 def directory(request: HttpRequest) -> HttpResponse:
-    """rows: [Row] (directory or, with ?tab=mine, my clubs) · mine: [Row] · q · category ·
-    categories · tab ("all" | "mine") · filtered (a search or category is applied)."""
     me = request.user
     q = " ".join(request.GET.get("q", "").split())[:60]
     category = request.GET.get("category", "")
@@ -107,7 +56,7 @@ def directory(request: HttpRequest) -> HttpResponse:
     tab = "mine" if request.GET.get("tab") == "mine" else "all"
     mine = _rows(me, svc.my_clubs(me))
     rows = mine if tab == "mine" else _rows(me, svc.directory(q, category))
-    return _page(request, "clubs/directory.html", {
+    return render(request, "clubs/directory.html", {
         "rows": rows,
         "mine": mine,
         "q": q,
@@ -119,15 +68,12 @@ def directory(request: HttpRequest) -> HttpResponse:
 
 
 def detail(request: HttpRequest, club_id: str) -> HttpResponse:
-    """club (with member_count) · r: Row for me · me_officer · waiting (requests, officers only) ·
-    leaders: [Membership] president first, shown to everyone · people: [Membership] everyone,
-    members only (empty otherwise) · announcements: [Announcement] newest first."""
     me = request.user
     club = get_object_or_404(svc.directory(), pk=club_id)
     mine = svc.membership(me, club)
     row = Row(club, mine.role if mine else None, mine is None and svc.has_requested(me, club))
     people = svc.members(me, club)
-    return _page(request, "clubs/detail.html", {
+    return render(request, "clubs/detail.html", {
         "club": club,
         "r": row,
         "me_officer": bool(mine and mine.is_officer),
@@ -139,33 +85,11 @@ def detail(request: HttpRequest, club_id: str) -> HttpResponse:
     })
 
 
-def manage(request: HttpRequest, club_id: str) -> HttpResponse:
-    """Officers only (404 for everyone else). club · requests: [JoinRequest] oldest first ·
-    people: [Membership] · me_president (may change roles and remove officers) · title_max."""
-    me = request.user
-    club = get_object_or_404(svc.directory(), pk=club_id)
-    mine = svc.membership(me, club)
-    if mine is None or not mine.is_officer:
-        raise Http404
-    return _page(request, "clubs/manage.html", {
-        "club": club,
-        "requests": list(svc.pending_requests(club)),
-        "people": svc.members(me, club),
-        "me_president": mine.role == Membership.PRESIDENT,
-        "title_max": svc.TITLE_MAX,
-    })
-
-
-# ---------------------------------------------------------------- start and edit (one form)
-
 FIELDS = ("name", "category", "description", "meets", "privacy")
 
 
 def _form_page(request: HttpRequest, club: Club | None, values: dict, error: str = "") -> HttpResponse:
-    """club (None when starting one) · v: field values · error · categories · limits · is_president."""
-    if error and is_ajax(request):
-        return done(request, error=error)
-    return _page(request, "clubs/form.html", {
+    return render(request, "clubs/form.html", {
         "club": club,
         "v": values,
         "error": error,
@@ -173,13 +97,6 @@ def _form_page(request: HttpRequest, club: Club | None, values: dict, error: str
         "limits": {"name": svc.NAME_MAX, "description": svc.DESCRIPTION_MAX, "meets": svc.MEETS_MAX},
         "is_president": bool(club and svc.is_president(request.user, club)),
     }, status=400 if error else 200)
-
-
-def _saved(request: HttpRequest, club: Club, toast: str) -> HttpResponse:
-    if is_ajax(request):
-        return done(request, toast=toast, redirect=f"/clubs/{club.pk}", club=club.pk)
-    messages.success(request, toast)
-    return HttpResponseRedirect(f"/clubs/{club.pk}")
 
 
 def new(request: HttpRequest) -> HttpResponse:
@@ -190,7 +107,8 @@ def new(request: HttpRequest) -> HttpResponse:
         club = svc.create_club(request.user, **values)
     except ServiceError as e:
         return _form_page(request, None, values, str(e))
-    return _saved(request, club, f"{club.name} is live. You’re its president.")
+    messages.success(request, f"{club.name} is live. You’re its president.")
+    return HttpResponseRedirect(f"/clubs/{club.pk}")
 
 
 def edit(request: HttpRequest, club_id: str) -> HttpResponse:
@@ -204,7 +122,59 @@ def edit(request: HttpRequest, club_id: str) -> HttpResponse:
         svc.update_club(request.user, club, **values)
     except ServiceError as e:
         return _form_page(request, club, values, str(e))
-    return _saved(request, club, "Club details saved")
+    messages.success(request, "Club details saved")
+    return HttpResponseRedirect(f"/clubs/{club.pk}")
+
+
+def manage(request: HttpRequest, club_id: str) -> HttpResponse:
+    me = request.user
+    club = get_object_or_404(svc.directory(), pk=club_id)
+    mine = svc.membership(me, club)
+    if mine is None or not mine.is_officer:
+        raise Http404
+    return render(request, "clubs/manage.html", {
+        "club": club,
+        "requests": list(svc.pending_requests(club)),
+        "people": svc.members(me, club),
+        "me_president": mine.role == Membership.PRESIDENT,
+        "title_max": svc.TITLE_MAX,
+    })
+
+
+@require_POST
+def photo(request: HttpRequest, club_id: str) -> JsonResponse:
+    """Upload or remove a club's profile photo. Officers only. Expects a multipart POST."""
+    club = get_object_or_404(Club, pk=club_id)
+    if not svc.is_officer(request.user, club):
+        return JsonResponse({"error": "Officers only."}, status=403)
+
+    action = request.POST.get("action", "upload")
+
+    if action == "upload":
+        f = request.FILES.get("photo")
+        if not f:
+            return JsonResponse({"error": "Choose a photo to upload."}, status=400)
+        ext = os.path.splitext(f.name)[1].lower()
+        if ext not in (".jpg", ".jpeg", ".png", ".gif", ".webp"):
+            return JsonResponse({"error": "Upload a JPG, PNG, GIF or WebP image."}, status=400)
+        if f.size > 5 * 1024 * 1024:
+            return JsonResponse({"error": "Photo must be under 5 MB."}, status=400)
+        # Delete the old file so storage doesn't fill with orphans.
+        if club.photo:
+            club.photo.delete(save=False)
+        f.name = f"{club.pk}-{uuid.uuid4().hex[:8]}{ext}"
+        club.photo = f
+        club.save(update_fields=["photo"])
+        return JsonResponse({"ok": True, "photo_url": club.photo_url, "toast": "Club photo saved"})
+
+    if action == "remove":
+        if club.photo:
+            club.photo.delete(save=False)
+        club.photo = ""
+        club.save(update_fields=["photo"])
+        return JsonResponse({"ok": True, "photo_url": "", "toast": "Club photo removed"})
+
+    return JsonResponse({"error": "Unknown action."}, status=400)
 
 
 urlpatterns = [
@@ -212,10 +182,8 @@ urlpatterns = [
     path("clubs/new", new, name="club_new"),
     path("clubs/<str:club_id>/edit", edit, name="club_edit"),
     path("clubs/<str:club_id>/delete", actions.delete),
+    path("clubs/<str:club_id>/photo", photo, name="club_photo"),
     path("clubs/<str:club_id>/manage", manage, name="club_manage"),
-    path("clubs/<str:club_id>/join", actions.join),
-    path("clubs/<str:club_id>/cancel", actions.cancel),
-    path("clubs/<str:club_id>/leave", actions.leave),
     path("clubs/<str:club_id>/requests/<int:request_id>/approve", actions.approve),
     path("clubs/<str:club_id>/requests/<int:request_id>/decline", actions.decline),
     path("clubs/<str:club_id>/members/<str:user_id>/remove", actions.remove),
@@ -223,5 +191,8 @@ urlpatterns = [
     path("clubs/<str:club_id>/members/<str:user_id>/president", actions.president),
     path("clubs/<str:club_id>/announcements", actions.announce),
     path("clubs/<str:club_id>/announcements/<int:announcement_id>/delete", actions.unannounce),
+    path("clubs/<str:club_id>/join", actions.join),
+    path("clubs/<str:club_id>/cancel", actions.cancel),
+    path("clubs/<str:club_id>/leave", actions.leave),
     path("clubs/<str:club_id>", detail, name="club"),
 ]

@@ -22,6 +22,7 @@ class Club(models.Model):
     name = models.CharField(max_length=60, unique=True)
     initials = models.CharField(max_length=3)
     color = models.CharField(max_length=3, choices=COLOR_CHOICES, blank=True, default="")
+    photo = models.FileField(upload_to="club_photos/", blank=True)
     category = models.CharField(max_length=30, choices=CATEGORY_CHOICES)
     description = models.TextField(max_length=600)
     meets = models.CharField(max_length=80, blank=True, default="")  # "Thursdays 7pm, Devlin 008"
@@ -38,6 +39,11 @@ class Club(models.Model):
     @property
     def needs_approval(self) -> bool:
         return self.privacy == self.REQUEST
+
+    @property
+    def photo_url(self) -> str:
+        """URL for the club's uploaded photo, or empty string (falls back to initials avatar)."""
+        return self.photo.url if self.photo else ""
 
 
 class Membership(models.Model):

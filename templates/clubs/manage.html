@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Manage {{ club.name }}{% endblock %}
+
+{% block m_header %}
+<div class="mhdr"><a class="iconbtn plain" href="/clubs/{{ club.pk }}" aria-label="Back to {{ club.name }}" data-back>{% icon "back" %}</a><span class="ttl sp">Manage members</span></div>
+{% endblock %}
+
+{% block mobile %}
+<div class="row">{% avatar club size="s" extra="sq" %}<b class="sm">{{ club.name }}</b></div>
+{% include "clubs/_manage.html" with p="m" %}
+{% endblock %}
+{% block m_overlays %}{% include "clubs/_manage_confirms.html" with p="m" %}{% endblock %}
+
+{% block d_body_class %}one club-narrow club-manage{% endblock %}
+{% block desktop %}
+<div class="col">
+  <a class="link sm club-back" href="/clubs/{{ club.pk }}">{% icon "back" %}{{ club.name }}</a>
+  <h1 class="h1" style="margin:0">Manage members</h1>
+  {% include "clubs/_manage.html" with p="d" %}
+</div>
+{% endblock %}
+{% block d_overlays %}{% include "clubs/_manage_confirms.html" with p="d" %}{% endblock %}

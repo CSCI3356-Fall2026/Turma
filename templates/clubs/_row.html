@@ -1,0 +1,10 @@
+{# One club in the directory (r = views.Row). The whole card opens the club page. #}
+<div class="card pad item club-row" data-href="/clubs/{{ r.club.pk }}" tabindex="-1">
+  {% avatar r.club extra="sq" %}
+  <div class="grow">
+    <b><a href="/clubs/{{ r.club.pk }}">{{ r.club.name }}</a></b>
+    <span class="xs muted">{{ r.club.category }} · {{ r.club.member_count|plural_of:"member" }}{% if r.club.needs_approval %} · Approval to join{% endif %}</span>
+    <p class="sm club-blurb">{{ r.club.description }}</p>
+  </div>
+  {% include "clubs/_join.html" %}
+</div>
