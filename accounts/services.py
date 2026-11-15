@@ -351,11 +351,18 @@ NOTIFICATION_TYPES = {
         "notify_messages", "Messages", "New direct and group messages. Emails wait 10 minutes and skip what you’ve read",
         "chat", "c5", "Message", immediate_email=False,
     ),
+    "clubs": NotificationType(
+        "notify_clubs", "Clubs", "Announcements from your clubs, requests to join clubs you run, and answers to yours",
+        "users", "c3", "Clubs", immediate_email=True,
+    ),
 }
 TYPE_FOR_KIND = {
     "connection_request": "connection_requests",
     "connection_accepted": "connection_requests",
     "message": "messages",
+    "club_announcement": "clubs",
+    "club_request": "clubs",
+    "club_approved": "clubs",
 }
 CHANNELS = {"in_app": "In-app", "email": "Email", "both": "Both"}
 CHANNEL_FIELDS = [t.field for t in NOTIFICATION_TYPES.values()]
@@ -642,6 +649,7 @@ def delete_user_account(user: User) -> None:
     - Cleans up uploaded photo.
     - Cascades deletion of the User record (posts, comments, notifications).
     """
+    from clubs.services import hand_off_clubs
     from events.services import release_user
     from messaging.models import Thread
 
@@ -664,6 +672,9 @@ def delete_user_account(user: User) -> None:
             t.participants.remove(user)
             if t.participants.count() < 2:
                 t.delete()
+
+        # 4. Clubs the user leads pass to another officer or member
+        hand_off_clubs(user)
 
         # 5. Connections
         Connection.objects.filter(Q(from_user=user) | Q(to_user=user)).delete()

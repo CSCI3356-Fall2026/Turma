@@ -28,10 +28,10 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.sessions",
     "django.contrib.messages",
+    "core",  # before staticfiles, so core's runserver (applies new migrations first) is the one used
     "django.contrib.staticfiles",
-    "core",
     "accounts",
-    "clubs",  # Historical migrations only; no active models or routes.
+    "clubs",  # Clubs, memberships, join requests and announcements.
     "events",  # Events, RSVPs and waitlists (see docs/events-backend-handoff.txt).
     "feed",
     "market",  # Historical migrations only.

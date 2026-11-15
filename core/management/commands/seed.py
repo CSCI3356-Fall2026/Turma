@@ -1,4 +1,4 @@
-"""Optional demo data for retained student profiles, feed and conversations.
+"""Optional demo data for student profiles, feed, conversations and clubs.
 
 This command resets demo data. Never run it against a database you want to keep.
 """
@@ -6,6 +6,8 @@ from datetime import datetime, timedelta
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 from accounts.models import User, Connection, ConnectionRequestLog, EmailLog, Notification, Report
+from clubs.models import Announcement, Club, JoinRequest, Membership
+from clubs.services import color_for, initials_for
 from core.clock import DEMO_START, ET
 from events.models import RSVP, Event, WaitlistEntry
 from feed.models import Post, PostComment
@@ -59,6 +61,33 @@ USERS = [
     ("u_lp", "Lucas P.", "LP", "c5", "2027", "Physics", dict(interests=["Coding", "AI"], bio="Physics, mostly simulations.")),
 ]
 
+# id, name, category, privacy, meets, description, president, officers [(id, title)], members, waiting, announcements
+CLUBS = [
+    ("c_film", "Heights Film Society", "Arts & creativity", "open", "Thursdays 7pm, Devlin 008",
+     "We watch one film a week and make a short film every semester. No experience needed, just opinions.",
+     "u_maya", [("u_sam", "Treasurer")], ["u_jordan", "u_kai", "u_mateo"], [],
+     [("u_maya", "First screening of the semester is Thursday: Paris, Texas. Bring snacks, we have the room until 10.", days_ago(2))]),
+    ("c_run", "BC Running Club", "Sports & fitness", "open", "Mon, Wed, Fri 6:30am, Plex steps",
+     "Easy group runs around the reservoir three mornings a week. Every pace is welcome and nobody gets left behind.",
+     "u_mateo", [("u_jordan", "Route planner")], ["u_theo", "u_dana", "u_amara"], [],
+     [("u_jordan", "Friday’s run is the long loop, about 5 miles. Meet at the Plex steps at 6:30.", hours_ago(20)),
+      ("u_mateo", "Welcome to everyone who signed up at the activities fair!", days_ago(9))]),
+    ("c_code", "Eagle Coders", "Tech & science", "request", "Tuesdays 6pm, 245 Beacon St, room 105",
+     "Weekly build nights for students who want to ship real projects. Bring a laptop and an idea, or join someone else’s team.",
+     "u_jordan", [("u_priya_s", "Workshops lead")], ["u_amara", "u_mike"], ["u_theo", "u_nora"],
+     [("u_priya_s", "Git workshop next Tuesday. If you’ve never made a pull request, this one is for you.", days_ago(1))]),
+    ("c_wics", "Women in Computer Science", "Tech & science", "request", "Every other Wednesday 6pm, Fulton 511",
+     "Workshops, mentoring and a supportive community for women and non-binary students in computer science.",
+     "u_priya_s", [], ["u_amara", "u_sarah"], [], []),
+    ("c_service", "Saturday Service Corps", "Service & community", "open", "Saturdays 9am, meet at Corcoran Commons",
+     "Weekend volunteering around Boston: food banks, park cleanups and tutoring. Sign up for the Saturdays that work for you.",
+     "u_ana", [], ["u_leo", "u_priya_n"], [], []),
+    ("c_chess", "Chess Club", "Games & fandom", "open", "Sundays 2pm, O’Neill Library lobby",
+     "Casual games, puzzles and the occasional tournament. All levels, boards provided.",
+     "u_leo", [], ["u_kai"], [], []),
+]
+
+
 class Command(BaseCommand):
     help = "Reset and load optional demo profiles, student posts, events and a direct conversation."
 
@@ -71,7 +100,7 @@ class Command(BaseCommand):
         if options.get("as_email") and not options["as_email"].strip().lower().endswith("@bc.edu"):
             raise CommandError("--as must be an @bc.edu address (only BC accounts can sign in).")
         for model in (WaitlistEntry, RSVP, Event, Message, ThreadState, Thread, PostComment, Post, Notification, EmailLog,
-                      Report, ConnectionRequestLog, Connection):
+                      Report, ConnectionRequestLog, Connection, Club):
             model.objects.all().delete()
         User.objects.filter(is_superuser=False).delete()
         users = {}
@@ -130,6 +159,7 @@ class Command(BaseCommand):
         thread.participants.add(users["u_jordan"], users["u_mateo"])
         Message.objects.create(thread=thread, sender=users["u_mateo"], text="Running tomorrow before class?", created_at=mins_ago(25))
         ThreadState.objects.create(thread=thread, user=users["u_jordan"], last_read_at=mins_ago(60))
+        self.seed_clubs(users)
         jordan = users["u_jordan"]
         Notification.objects.create(user=jordan, kind="connection_request", text="Dana L. sent you a connection request",
             meta="Connections", href="/connections", actor=users["u_dana"], created_at=mins_ago(5))
@@ -142,4 +172,21 @@ class Command(BaseCommand):
             self.stdout.write(f"Demo student is now {jordan.name} <{jordan.email}>.")
         self.stdout.write(self.style.SUCCESS(
             f"Seeded {User.objects.count()} users, {Post.objects.count()} student posts, {Event.objects.count()} events, "
-            f"{Thread.objects.count()} threads."))
+            f"{Thread.objects.count()} threads, {Club.objects.count()} clubs."))
+
+    def seed_clubs(self, users):
+        """Jordan (the demo student) runs Eagle Coders, is an officer of the Running Club and a member
+        of the Film Society, so every club role can be shown from one account."""
+        for cid, name, category, privacy, meets, description, president, officers, members, waiting, news in CLUBS:
+            club = Club.objects.create(id=cid, name=name, initials=initials_for(name), color=color_for(name),
+                category=category, privacy=privacy, meets=meets, description=description,
+                created_by=users[president], created_at=days_ago(90))
+            Membership.objects.create(club=club, user=users[president], role="president", joined_at=days_ago(90))
+            for i, (uid, title) in enumerate(officers):
+                Membership.objects.create(club=club, user=users[uid], role="officer", title=title, joined_at=days_ago(80 - i))
+            for i, uid in enumerate(members):
+                Membership.objects.create(club=club, user=users[uid], joined_at=days_ago(30 - i))
+            for i, uid in enumerate(waiting):
+                JoinRequest.objects.create(club=club, user=users[uid], created_at=hours_ago(3 + i))
+            for author, text, when in news:
+                Announcement.objects.create(club=club, author=users[author], text=text, created_at=when)

@@ -25,7 +25,7 @@ class ResetTests(TestCase):
         self.client.force_login(self.me)
 
     def test_retired_routes_do_not_resolve(self):
-        for path in ('/post/new', '/clubs', '/clubs/new', '/market', '/market/new',
+        for path in ('/post/new', '/market', '/market/new',
                      '/calendar', '/search', '/onboarding/clubs'):
             with self.subTest(path=path), self.assertRaises(Resolver404):
                 resolve(path)
@@ -38,7 +38,7 @@ class ResetTests(TestCase):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)
                 html = response.content.decode()
-                for prefix in ('/market', '/clubs', '/calendar', '/search'):
+                for prefix in ('/market', '/calendar', '/search'):
                     self.assertNotIn(f'href="{prefix}', html)
                     self.assertNotIn(f'action="{prefix}', html)
 

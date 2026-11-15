@@ -26,6 +26,8 @@ class HomeTests(FeedTestBase):
             self.assertIn(f'id="d-ev-{ev.pk}"', html)
         for gone in ["Share something with BC…", 'action="/post/new"', "post-card"]:
             self.assertNotIn(gone, html)
+        self.assertIn('href="/clubs"', html)  # Clubs is live in the nav (from main)
+        self.assertIn('href="/events"', html)  # My Events
 
     def test_tabs(self):
         html = self.client.get("/").content.decode()

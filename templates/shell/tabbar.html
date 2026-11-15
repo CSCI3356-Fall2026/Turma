@@ -4,5 +4,5 @@
   <a href="/events" class="{% if shell.tab == 'events' %}on{% endif %}"{% if shell.tab == 'events' %} aria-current="page"{% endif %}>{% icon "ticket" %}My Events</a>
   <a href="/events/new" class="plus" data-ev-overlay aria-label="New event"><span>{% icon "plus" %}</span></a>
   <button type="button" class="nav-placeholder" disabled aria-disabled="true" title="Not available yet">{% icon "bag" %}Market</button>
-  <button type="button" class="nav-placeholder" disabled aria-disabled="true" title="Not available yet">{% icon "users" %}Clubs</button>
+  <a href="/clubs" class="{% if shell.tab == 'clubs' %}on{% endif %}"{% if shell.tab == 'clubs' %} aria-current="page"{% endif %}>{% icon "users" %}Clubs</a>
 </nav>

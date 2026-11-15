@@ -21,6 +21,8 @@ def _active(path: str) -> tuple[str, str]:
         return "messages", "messages"
     if path.startswith("/events"):
         return "events", "events"
+    if path.startswith("/clubs"):
+        return "clubs", "clubs"
     if path == "/" or path.startswith("/post"):
         return "home", "home"
     return "", ""

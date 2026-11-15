@@ -108,6 +108,9 @@ class ProjectResetMigrationTests(TransactionTestCase):
         self.assertFalse(new.get_model("accounts", "Connection").objects.exists())
         self.assertEqual(new.get_model("accounts", "User").objects.get(pk=alice.pk).reply_minutes, 7)
         tables = connection.introspection.table_names()
-        self.assertFalse([table for table in tables if table.startswith(("clubs_", "market_"))])
-        # Events came back with a new schema (events/0003); the retired event tables stay gone.
+        self.assertFalse([table for table in tables if table.startswith("market_")])
+        # Events and clubs came back with new schemas (events 0003, clubs 0003); the retired tables
+        # and their rows stay gone.
         self.assertFalse({"events_eventalert", "events_eventcomment"} & set(tables))
+        self.assertFalse({"clubs_clubfile", "clubs_clubalert"} & set(tables))
+        self.assertFalse(new.get_model("clubs", "Club").objects.exists())
