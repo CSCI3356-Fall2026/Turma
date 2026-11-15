@@ -1,103 +1,32 @@
-"""Event pages: the events list (/events) and an event's own page (/events/<id>).
+"""Event pages: the list (/events), an event's page (/events/<id>), and the create and edit forms
+(/events/new, /events/<id>/edit).
 
-Every rule lives in events/services.py. These views only gather a viewer's EventCard for each
-event and add the display text the card template needs.
+Every rule lives in events/services.py. The forms post to the actions in events/actions.py
+(/events/create and /events/<id>/edit), which answer with JSON; static/js/events.js shows field
+errors or moves on to the event page.
 """
-
-import re
-from dataclasses import dataclass
 
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import render
-from django.templatetags.static import static
 from django.urls import path
 
-from core.fmt import MONTHS, WEEKDAYS, et, range_text
+from core.clock import now
+from core.fmt import et
+from core.interests import INTEREST_THEMES
 
+from . import actions
 from . import services as svc
-from .models import Event
+from .cards import blurb, card_view, card_views  # noqa: F401  (blurb re-exported for tests)
+from .hosting import directory
+from .models import CONNECTIONS, MEMBERS, PUBLIC, Event
 
-DEFAULT_BANNER = "img/landing/gasson-day.jpg"
-BLURB_MAX = 78  # characters; keeps every card's description to two lines
-_FIRST_SENTENCE = re.compile(r"^.*?[.!?](?=\s|$)", re.S)
-
-
-def blurb(text: str, limit: int = BLURB_MAX) -> tuple[str, bool]:
-    """The description cut after its first sentence (and at most `limit` characters, on a word
-    boundary). Returns (text, was_cut)."""
-    text = " ".join((text or "").split())
-    if not text:
-        return "", False
-    m = _FIRST_SENTENCE.match(text)
-    short = m.group(0) if m else text
-    if len(short) > limit:
-        short = short[:limit].rsplit(" ", 1)[0]
-    if len(short) < len(text):
-        return short.rstrip(".,;:!?") + "…", True
-    return short, False
-
-
-def host_url(me, ev: Event) -> str:
-    """Where the organisation line links: the club's page when the event is posted under a club,
-    else the student who posted it."""
-    if ev.host_club_id:
-        return f"/clubs/{ev.host_club_id}"
-    return "/profile" if ev.created_by_id == me.pk else f"/u/{ev.created_by_id}"
-
-
-def host_initials(name: str) -> str:
-    words = [w for w in name.split() if w[:1].isalnum()]
-    caps = [w for w in words if w[0].isupper()] or words
-    return "".join(w[0] for w in caps[:2]).upper()
-
-
-@dataclass
-class CardView:
-    """One event as the card shows it to one viewer."""
-
-    card: svc.EventCard
-    banner: str
-    banner_alt: str
-    dow: str          # "THU"
-    day: str          # "19"
-    full_date: str    # "Thursday, Nov 19"
-    time: str         # "9–11pm"
-    blurb: str
-    blurb_cut: bool
-    count: str        # "18/30 going" or "42 going"
-    host_url: str
-    host_initials: str
-
-    @property
-    def event(self) -> Event:
-        return self.card.event
-
-
-def card_view(me, ev: Event) -> CardView:
-    c = svc.card(me, ev)
-    start = et(ev.start)
-    text, cut = blurb(ev.description)
-    count = f"{c.going}/{ev.capacity} going" if ev.capacity is not None else f"{c.going} going"
-    return CardView(
-        card=c,
-        banner=ev.flyer_url or static(DEFAULT_BANNER),
-        banner_alt=f"Flyer for {ev.title}" if ev.flyer_url else "Gasson Hall, Boston College",
-        dow=WEEKDAYS[start.weekday()].upper(),
-        day=str(start.day),
-        full_date=f"{start.strftime('%A')}, {MONTHS[start.month - 1]} {start.day}",
-        time=range_text(ev.start, ev.end),
-        blurb=text,
-        blurb_cut=cut,
-        count=count,
-        host_url=host_url(me, ev),
-        host_initials=host_initials(c.host_name),
-    )
+DT_INPUT = "%Y-%m-%dT%H:%M"  # <input type="datetime-local">
 
 
 def events_list(request: HttpRequest) -> HttpResponse:
     me = request.user
     filters = svc.EventFilters.from_querydict(request.GET)
-    cards = [card_view(me, ev) for ev in svc.filter_events(me, filters)]
+    cards = card_views(me, svc.filter_events(me, filters))
     return render(request, "events/list.html", {"cards": cards, "filters": filters})
 
 
@@ -109,7 +38,56 @@ def event_detail(request: HttpRequest, event_id: str) -> HttpResponse:
     return render(request, "events/detail.html", {"c": card_view(me, ev)})
 
 
+# ---------------------------------------------------------------- create / edit forms
+
+def _visibility_options(can_host: bool) -> list[tuple[str, str, str]]:
+    opts = [(PUBLIC, "Everyone at BC", "Any verified BC student can see it."),
+            (CONNECTIONS, "My connections", "Only students you’re connected with.")]
+    if can_host:
+        opts.append((MEMBERS, "Club members", "Only members of the club you post it under."))
+    return opts
+
+
+def _form_ctx(me, ev: Event | None) -> dict:
+    hosts = directory().postable_hosts(me)
+    if ev is None:
+        values = {"title": "", "description": "", "location": "", "start": "", "end": "",
+                  "tags": [], "price": "", "price_note": "", "capacity": "", "visibility": PUBLIC,
+                  "host": ""}
+    else:
+        values = {"title": ev.title, "description": ev.description, "location": ev.location,
+                  "start": et(ev.start).strftime(DT_INPUT), "end": et(ev.end).strftime(DT_INPUT),
+                  "tags": list(ev.interest_tags), "price": "" if ev.is_free else f"{ev.price:g}",
+                  "price_note": ev.price_note, "capacity": "" if ev.capacity is None else ev.capacity,
+                  "visibility": ev.visibility, "host": ev.host_club_id or ""}
+    return {
+        "ev": ev, "v": values, "hosts": hosts,
+        "can_delete": ev is not None,
+        "theme_tags": list(INTEREST_THEMES.items()),
+        "visibility_options": _visibility_options(bool(hosts) or (ev is not None and bool(ev.host_club_id))),
+        "min_start": et(now()).strftime(DT_INPUT),
+        "flyer_url": ev.flyer_url if ev else "",
+        "action": f"/events/{ev.pk}/edit" if ev else "/events/create",
+    }
+
+
+def new_event(request: HttpRequest) -> HttpResponse:
+    return render(request, "events/form.html", _form_ctx(request.user, None))
+
+
+def edit_event(request: HttpRequest, event_id: str) -> HttpResponse:
+    """GET: the edit form. POST: the edit action (same URL, so the backend route is unchanged)."""
+    if request.method == "POST":
+        return actions.edit(request, event_id)
+    me = request.user
+    ev = svc.get_visible(me, event_id)
+    if ev is None or not svc.can_manage(me, ev):
+        raise Http404
+    return render(request, "events/form.html", _form_ctx(me, ev))
+
+
 urlpatterns = [
     path("events", events_list, name="events"),
+    path("events/new", new_event, name="event_new"),
     path("events/<str:event_id>", event_detail, name="event"),
 ]

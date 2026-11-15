@@ -79,7 +79,8 @@ def _fail(request: HttpRequest, errors: dict[str, str]) -> HttpResponse:
 
 def _seat_info(me, ev: Event) -> dict:
     ev = svc.get_visible(me, ev.pk) or ev  # re-read the annotated count
-    return {"state": svc.rsvp_state(me, ev), "going": ev.going, "spots_left": ev.spots_left}
+    return {"state": svc.rsvp_state(me, ev), "going": ev.going, "spots_left": ev.spots_left,
+            "waitlist_position": svc.waitlist_position(me, ev)}
 
 
 @require_POST

@@ -1,8 +1,14 @@
-"""Events frontend: the /events list, the event cards and the /events/<id> page."""
+"""Events frontend: cards and their RSVP states, the /events list, the event page, the create and
+edit forms, and the profile "Upcoming" tab."""
 
-from events.models import RSVP
-from events.tests import EventTestBase, make, student
+from datetime import timedelta
+
+from accounts.models import Connection
+from events.models import RSVP, Event, WaitlistEntry
+from events.tests import EventTestBase, later, make
 from events.views import blurb
+
+FETCH = {"HTTP_X_REQUESTED_WITH": "fetch"}
 
 
 class BlurbTests(EventTestBase):
@@ -20,44 +26,83 @@ class BlurbTests(EventTestBase):
         self.assertEqual(blurb(""), ("", False))
 
 
-class EventPagesTests(EventTestBase):
+class CardStateTests(EventTestBase):
     def setUp(self):
         super().setUp()
         self.client.force_login(self.me)
 
-    def test_list_shows_a_card_with_default_banner_and_links(self):
-        ev = make(self.host, title="Late night study", description="Coffee and bagels. Bring notes.")
-        html = self.client.get("/events").content.decode()
-        self.assertIn('id="ev-%s"' % ev.pk, html)
+    def page(self, url="/events"):
+        return self.client.get(url).content.decode()
+
+    def test_card_basics(self):
+        ev = make(self.host, title="Late night study", description="Coffee and bagels. Bring notes.",
+                  interest_tags=["Coding", "Music"])
+        html = self.page()
+        self.assertIn('id="d-ev-%s"' % ev.pk, html)
+        self.assertIn('id="m-ev-%s"' % ev.pk, html)
         self.assertIn("img/landing/gasson-day.jpg", html)
-        self.assertIn('href="/events/%s"' % ev.pk, html)          # title + View more
-        self.assertIn('href="/u/%s"' % self.host.pk, html)        # host link
+        self.assertIn('href="/events/%s"' % ev.pk, html)
+        self.assertIn('href="/u/%s"' % self.host.pk, html)
         self.assertIn("Coffee and bagels…", html)
-        self.assertIn('action="/events/%s/rsvp"' % ev.pk, html)
+        self.assertIn('<span class="ev-tag">Coding</span><span class="ev-tag">Music</span>', html)
         self.assertIn("0 going", html)
 
-    def test_capacity_count_and_full_event_is_greyed_out(self):
-        ev = make(self.host, capacity=1)
-        html = self.client.get("/events").content.decode()
-        self.assertIn("0/1 going", html)
-        RSVP.objects.create(event=ev, user=self.friend)
-        html = self.client.get("/events").content.decode()
-        self.assertIn("1/1 going", html)
-        self.assertIn('class="ev-btn ev-btn-off" disabled', html)
-        self.assertNotIn('action="/events/%s/rsvp"' % ev.pk, html)
+    def test_open(self):
+        ev = make(self.host, capacity=30)
+        html = self.page()
+        self.assertIn('action="/events/%s/rsvp"' % ev.pk, html)
+        self.assertIn("ev-btn-fill", html)
+        self.assertIn("0/30 going", html)
 
-    def test_going_shows_cancel(self):
+    def test_full_offers_the_waitlist(self):
+        ev = make(self.host, capacity=1)
+        RSVP.objects.create(event=ev, user=self.friend)
+        html = self.page()
+        self.assertIn("1/1 going", html)
+        self.assertIn("Join waitlist", html)
+        r = self.client.post(f"/events/{ev.pk}/rsvp", **FETCH).json()
+        self.assertEqual((r["state"], r["waitlist_position"]), ("waitlist", 1))
+
+    def test_waitlisted_shows_place_in_line_and_can_leave(self):
+        ev = make(self.host, capacity=1)
+        RSVP.objects.create(event=ev, user=self.friend)
+        WaitlistEntry.objects.create(event=ev, user=self.stranger)
+        WaitlistEntry.objects.create(event=ev, user=self.me)
+        html = self.page()
+        self.assertIn("Waitlist #2", html)
+        self.assertIn('action="/events/%s/rsvp/cancel" data-ajax data-rsvp data-confirm="d-ev-leave"' % ev.pk, html)
+        self.assertIn('id="d-ev-leave"', html)
+
+    def test_going_cancels_after_a_confirm(self):
         ev = make(self.host)
         RSVP.objects.create(event=ev, user=self.me)
-        html = self.client.get("/events").content.decode()
-        self.assertIn('action="/events/%s/rsvp/cancel"' % ev.pk, html)
+        html = self.page()
+        self.assertIn('data-confirm="d-ev-cancel"', html)
+        self.assertIn('id="d-ev-cancel"', html)
         self.assertIn("1 going", html)
 
-    def test_rsvp_json_drives_the_card(self):
-        ev = make(self.host, capacity=30)
-        r = self.client.post(f"/events/{ev.pk}/rsvp", HTTP_X_REQUESTED_WITH="fetch")
-        self.assertEqual(r.json()["state"], "going")
-        self.assertEqual(r.json()["going"], 1)
+    def test_host_sees_edit(self):
+        ev = make(self.me)
+        self.assertIn('href="/events/%s/edit"' % ev.pk, self.page())
+
+    def test_past_event_page_shows_ended(self):
+        start = later(-3)
+        ev = make(self.host, start=start, end=start + timedelta(hours=1))
+        html = self.page(f"/events/{ev.pk}")
+        self.assertIn(">Ended<", html)
+
+    def test_cancel_promotes_and_redraws(self):
+        ev = make(self.host, capacity=1)
+        RSVP.objects.create(event=ev, user=self.me)
+        WaitlistEntry.objects.create(event=ev, user=self.friend)
+        r = self.client.post(f"/events/{ev.pk}/rsvp/cancel", **FETCH).json()
+        self.assertEqual((r["state"], r["going"]), ("full", 1))
+
+
+class PageTests(EventTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.me)
 
     def test_event_page_and_hidden_events(self):
         ev = make(self.host, title="Open mic", location="Hillside", description="Sign up at the door.")
@@ -66,8 +111,79 @@ class EventPagesTests(EventTestBase):
         self.assertContains(r, "Hillside")
         hidden = make(self.stranger, visibility="connections")
         self.assertEqual(self.client.get(f"/events/{hidden.pk}").status_code, 404)
-        self.assertEqual(self.client.get("/events/new").status_code, 404)
 
-    def test_nav_links_to_events(self):
+    def test_nav_and_create_menu_link_to_events(self):
         html = self.client.get("/events").content.decode()
         self.assertIn('href="/events" aria-current="page"', html)
+        self.assertIn('href="/events/new"', html)
+
+
+class FormTests(EventTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.me)
+
+    def test_new_form_renders(self):
+        r = self.client.get("/events/new")
+        self.assertContains(r, 'action="/events/create"')
+        self.assertContains(r, 'name="tags" value="Running"')
+        self.assertContains(r, "Post event")
+
+    def test_create_through_the_form_fields(self):
+        start = later(3)
+        r = self.client.post("/events/create", {
+            "title": "Pickup soccer", "location": "Shea Field", "description": "Bring cleats.",
+            "start": start.strftime("%Y-%m-%dT%H:%M"),
+            "end": (start + timedelta(hours=2)).strftime("%Y-%m-%dT%H:%M"),
+            "tags": ["Sports"], "capacity": "20", "price": "", "price_note": "", "visibility": "public",
+        }, **FETCH).json()
+        self.assertTrue(r["ok"])
+        ev = Event.objects.get(pk=r["event_id"])
+        self.assertEqual((ev.title, ev.capacity, ev.interest_tags), ("Pickup soccer", 20, ["Sports"]))
+
+    def test_errors_come_back_per_field(self):
+        r = self.client.post("/events/create", {"title": "", "location": "", "visibility": "public"}, **FETCH)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("title", r.json()["errors"])
+
+    def test_edit_form_prefills_and_saves(self):
+        ev = make(self.me, title="Old title", capacity=10)
+        r = self.client.get(f"/events/{ev.pk}/edit")
+        self.assertContains(r, 'value="Old title"')
+        self.assertContains(r, 'value="10"')
+        self.assertContains(r, "Delete event")
+        r = self.client.post(f"/events/{ev.pk}/edit", {"title": "New title"}, **FETCH).json()
+        self.assertTrue(r["ok"])
+        ev.refresh_from_db()
+        self.assertEqual(ev.title, "New title")
+
+    def test_only_managers_can_open_edit(self):
+        ev = make(self.host)
+        self.assertEqual(self.client.get(f"/events/{ev.pk}/edit").status_code, 404)
+
+
+class ProfileUpcomingTests(EventTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.me)
+        # Activity tabs on someone else's profile need a connection.
+        Connection.objects.create(from_user=self.me, to_user=self.host, status="accepted")
+
+    def test_own_profile_lists_rsvps_as_cards(self):
+        ev = make(self.host, title="Trivia night")
+        RSVP.objects.create(event=ev, user=self.me)
+        html = self.client.get("/profile?tab=upcoming").content.decode()
+        self.assertIn('id="d-ev-%s"' % ev.pk, html)
+        self.assertIn("Trivia night", html)
+        self.assertNotIn("once Events launches", html)
+
+    def test_empty_states(self):
+        self.assertContains(self.client.get("/profile?tab=upcoming"), "Events you RSVP to will show up here.")
+        r = self.client.get(f"/u/{self.host.pk}?tab=upcoming")
+        self.assertContains(r, "hasn’t RSVP’d to any upcoming events you can see.")
+
+    def test_other_profile_shows_their_rsvps(self):
+        ev = make(self.stranger, title="Board games")
+        RSVP.objects.create(event=ev, user=self.host)
+        html = self.client.get(f"/u/{self.host.pk}?tab=upcoming").content.decode()
+        self.assertIn("Board games", html)

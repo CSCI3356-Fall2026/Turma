@@ -1,0 +1,3 @@
+{# Confirm overlays for cancelling an RSVP / leaving a waitlist. p = shell prefix, kind = sheet|modal. #}
+{% include "components/confirm.html" with id=p|add:"-ev-cancel" kind=kind title="Cancel your RSVP?" text="If the event is full, your seat goes to the next person on the waitlist." keep="Keep my spot" go="Cancel RSVP" danger=True %}
+{% include "components/confirm.html" with id=p|add:"-ev-leave" kind=kind title="Leave the waitlist?" text="You’ll lose your place in line." keep="Stay on it" go="Leave waitlist" danger=True %}

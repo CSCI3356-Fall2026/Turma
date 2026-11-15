@@ -1,21 +1,20 @@
 {% extends "base.html" %}
 {% block title %}Events{% endblock %}
-{% block head %}<link rel="stylesheet" href="{% asset 'css/events.css' %}">{% endblock %}
 
 {% block m_header %}
-<div class="mhdr"><span class="ttl sp">Events</span></div>
+<div class="mhdr"><span class="ttl sp">Events</span><a class="iconbtn" href="/events/new" aria-label="Create an event">{% icon "plus" %}</a></div>
 {% endblock %}
 
 {% block mobile %}
-{% include "events/_grid.html" %}
+{% include "events/_grid.html" with p="m" %}
 {% endblock %}
+{% block m_overlays %}{% include "events/_confirms.html" with p="m" kind="sheet" %}{% endblock %}
 
 {% block d_body_class %}one{% endblock %}
 {% block desktop %}
 <div class="col">
-  <h1 class="h1">Events</h1>
-  {% include "events/_grid.html" %}
+  <div class="row between" style="align-items:flex-end"><h1 class="h1" style="margin:0">Events</h1><a class="btn sm" href="/events/new">{% icon "plus" %}New event</a></div>
+  {% include "events/_grid.html" with p="d" %}
 </div>
 {% endblock %}
-
-{% block scripts %}<script src="{% asset 'js/events.js' %}" defer></script>{% endblock %}
+{% block d_overlays %}{% include "events/_confirms.html" with p="d" kind="modal" %}{% endblock %}
