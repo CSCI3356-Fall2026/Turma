@@ -1,21 +1,15 @@
-{# Desktop sidebar (spec §5.2): logo, retained links, Create button + Create menu dropdown. #}
+{# Desktop sidebar (spec §5.2): logo, retained links, New event button (opens the event form overlay). #}
 <aside class="snav" aria-label="Main">
   <a class="logo" href="/" aria-label="Turma home"><i>t</i><span>turma</span></a>
   {% with s=shell.side %}
   <a class="side-link{% if s == 'home' %} on{% endif %}" href="/"{% if s == 'home' %} aria-current="page"{% endif %}>{% icon "home" %}<span>Home</span></a>
   <button type="button" class="side-link nav-placeholder" disabled aria-disabled="true" title="Not available yet">{% icon "cal" %}<span>Calendar</span></button>
-  <button type="button" class="side-link nav-placeholder" disabled aria-disabled="true" title="Not available yet">{% icon "ticket" %}<span>Events</span></button>
+  <a class="side-link{% if s == 'events' %} on{% endif %}" href="/events"{% if s == 'events' %} aria-current="page"{% endif %}>{% icon "ticket" %}<span>My Events</span></a>
   <button type="button" class="side-link nav-placeholder" disabled aria-disabled="true" title="Not available yet">{% icon "bag" %}<span>Market</span></button>
   <a class="side-link{% if s == 'clubs' %} on{% endif %}" href="/clubs"{% if s == 'clubs' %} aria-current="page"{% endif %}>{% icon "users" %}<span>Clubs</span></a>
   <a class="side-link{% if s == 'messages' %} on{% endif %}" href="/messages"{% if s == 'messages' %} aria-current="page"{% endif %}>{% icon "chat" %}<span>Messages</span></a>
   <a class="side-link{% if s == 'connections' %} on{% endif %}" href="/connections"{% if s == 'connections' %} aria-current="page"{% endif %}>{% icon "users" %}<span>Connections</span></a>
   <a class="side-link{% if s == 'profile' %} on{% endif %}" href="/profile"{% if s == 'profile' %} aria-current="page"{% endif %}>{% icon "user" %}<span>Profile</span></a>
   {% endwith %}
-  <button type="button" class="btn" data-open="d-create" aria-haspopup="menu" aria-expanded="false" style="margin-top:12px">{% icon "plus" %}<span>Create</span></button>
+  <a class="btn" href="/events/new" data-ev-overlay style="margin-top:12px">{% icon "plus" %}<span>New event</span></a>
 </aside>
-<div class="ndrop menu" id="d-create" hidden>
-  <div class="h3" style="padding:12px 14px 2px">Create</div>
-  <div class="stack" style="padding:6px 8px 10px">
-    <a class="side-link" href="/?compose=1">{% icon "chat" %}<span>Post</span></a>
-  </div>
-</div>

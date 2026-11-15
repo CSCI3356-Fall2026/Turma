@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block title %}{% if ev %}Edit event{% else %}New event{% endif %}{% endblock %}
+{# Full-page fallback for /events/new and /events/<id>/edit (opened directly or without JavaScript). #}
+{# Normally the same form opens as an overlay; see static/js/events.js.                              #}
+
+{% block m_header %}
+<div class="mhdr"><a class="iconbtn plain" href="{% if ev %}/events/{{ ev.pk }}{% else %}/{% endif %}" aria-label="Back" data-back>{% icon "back" %}</a><span class="ttl sp">{% if ev %}Edit event{% else %}New event{% endif %}</span></div>
+{% endblock %}
+{% block mobile %}<div class="card pad">{% include "events/_form.html" with p="m" %}</div>{% endblock %}
+
+{% block d_body_class %}one{% endblock %}
+{% block desktop %}<div class="col" style="max-width:720px"><div class="card pad">{% include "events/_form.html" with p="d" %}</div></div>{% endblock %}

@@ -1,5 +1,0 @@
-<div class="stack"><div class="h3" id="{{ p }}-tags-l">Interest tags</div>
-  <div class="chips wrap" data-chips="multi" data-name="tags" role="group" aria-labelledby="{{ p }}-tags-l">
-    {% for name in form.interests %}<button type="button" class="chip{% if name in form.tags %} on{% endif %}" data-value="{{ name }}">{{ name }}</button>{% endfor %}
-  </div>
-</div>

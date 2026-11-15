@@ -1,0 +1,14 @@
+{# Profile "Upcoming" tab: event cards for what this student RSVP'd to. p = shell prefix; who = their first name ("" on your own profile). #}
+<div id="{{ p }}-p-upcoming" role="tabpanel" class="stack"{% if tab != "upcoming" %} hidden{% endif %}>
+  {% if upcoming_cards %}
+    <div class="ev-grid">{% for c in upcoming_cards %}{% include "events/_card.html" %}{% endfor %}</div>
+  {% else %}
+    <div class="card pad stack ev-panel-empty">
+      <span style="width:44px;height:44px;background:var(--line);display:grid;place-items:center;font-size:20px" aria-hidden="true">{% icon "ticket" %}</span>
+      <div class="h3">Upcoming events</div>
+      <div class="sm muted">{% if who %}{{ who }} hasn’t RSVP’d to any upcoming events you can see.{% else %}Events you RSVP to will show up here.{% endif %}</div>
+      {% if not who %}<a class="btn sm sec" href="/">Browse events</a>{% endif %}
+    </div>
+  {% endif %}
+  {% if p == "m" %}{% include "events/_confirms.html" with kind="sheet" %}{% else %}{% include "events/_confirms.html" with kind="modal" %}{% endif %}
+</div>

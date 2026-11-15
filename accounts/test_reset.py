@@ -25,7 +25,7 @@ class ResetTests(TestCase):
         self.client.force_login(self.me)
 
     def test_retired_routes_do_not_resolve(self):
-        for path in ('/events', '/events/new', '/market', '/market/new',
+        for path in ('/post/new', '/market', '/market/new',
                      '/calendar', '/search', '/onboarding/clubs'):
             with self.subTest(path=path), self.assertRaises(Resolver404):
                 resolve(path)
@@ -38,38 +38,15 @@ class ResetTests(TestCase):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)
                 html = response.content.decode()
-                for prefix in ('/events', '/market', '/calendar', '/search'):
+                for prefix in ('/market', '/calendar', '/search'):
                     self.assertNotIn(f'href="{prefix}', html)
                     self.assertNotIn(f'action="{prefix}', html)
 
-    def test_home_keeps_student_posts_and_full_program_name(self):
+    def test_home_is_the_event_feed(self):
         response = self.client.get('/')
-        self.assertContains(response, 'A student update')
-        self.assertContains(response, 'Computer Science')
-        self.assertNotContains(response, 'Happening tonight')
+        self.assertContains(response, 'No upcoming events yet')
+        self.assertNotContains(response, 'A student update')  # posts were retired from the interface
         self.assertNotContains(response, 'Market near you')
-
-    def test_post_creation_keeps_links_and_interest_tags(self):
-        response = self.client.post('/post/new', {'body': 'Study together', 'link': 'bc.edu', 'tags': ['Coding']})
-        self.assertEqual(response.status_code, 302)
-        post = Post.objects.get(body='Study together')
-        self.assertEqual(post.author_user, self.me)
-        self.assertEqual(post.link, 'https://bc.edu')
-        self.assertEqual(post.interest_tags, ['Coding'])
-
-    def test_likes_and_comments_still_work(self):
-        headers = {'HTTP_X_REQUESTED_WITH': 'fetch'}
-        self.assertEqual(self.client.post(f'/posts/{self.post.pk}/like', **headers).status_code, 200)
-        self.assertTrue(self.post.liked_by.filter(pk=self.me.pk).exists())
-        self.assertEqual(self.client.post(f'/posts/{self.post.pk}/comment', {'text': 'Count me in'}, **headers).status_code, 200)
-        self.assertTrue(self.post.comments.filter(author=self.me, text='Count me in').exists())
-
-    def test_interest_filter_survives_without_event_filters(self):
-        self.client.get('/?f=1&interest=Music')
-        response = self.client.get('/')
-        self.assertNotContains(response, 'A student update')
-        self.client.get('/?f=1&interest=Coding')
-        self.assertContains(self.client.get('/'), 'A student update')
 
     def test_interests_continue_directly_to_people(self):
         self.me.onboarding_complete = False

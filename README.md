@@ -4,10 +4,10 @@ A verified student community for Boston College, built with Django 5.2,
 server-rendered templates, and plain JavaScript.
 
 The current implementation includes the landing page, Google sign-in, onboarding,
-a student homepage feed, messaging/connections, profiles, and settings.
-Marketplace, events, and clubs are reserved for future team development; their
-active implementations have been removed. Their navigation items remain visible
-as disabled placeholders with no destination. The landing page keeps its original
+a Home feed of upcoming events, events with RSVPs and waitlists, clubs,
+messaging/connections, profiles, and settings. Marketplace and Calendar are
+reserved for future team development; their navigation items remain visible as
+disabled placeholders with no destination. The landing page keeps its original
 product vision and campus photos.
 
 ## Run locally
@@ -24,9 +24,26 @@ Any verified `@bc.edu` Google account can sign in. The shared Google client rema
 in the committed `.env`; see [Google sign-in](docs/google-auth.md).
 
 Onboarding collects a photo, academic programs and interests, then offers people
-to connect with. Club selection is no longer a step. Home supports student posts,
-links, interest tags and filters, All/Friends/Suggested tabs, likes, and comments.
-Messaging supports direct and group chats between accepted connections.
+to connect with. Club selection is no longer a step. Home is the feed of upcoming
+events (All / For you / Friends). Student posts were retired from the interface; their
+data and models are kept. Messaging supports direct and group chats between accepted
+connections.
+
+## Events
+
+- **Home** (`/`) lists upcoming events as cards: banner (the flyer, or Gasson Hall), date
+  tile, tags, title, the first sentence of the description, date and time, and the host.
+  Hovering a banner shows the whole image.
+- **RSVP** is one button per card: RSVP, Join waitlist (full), Going, Waitlist #N, Edit (your
+  own event) or Ended. When a seat opens, the waitlist moves up automatically.
+- **My Events** (`/events`) has Going, Waitlist and Hosting tabs. Profiles show the events a
+  student RSVP'd to under **Upcoming**.
+- **New event** (sidebar, mobile +) opens the form in an overlay; editing opens the same
+  form. Events are 1 hour unless an end time is set, start by 10:30 PM and end the same day.
+  Tags: 1 to 3, from recently used, popular or search.
+- Rules live in `events/services.py`; the backend API is described in
+  `docs/events-backend-handoff.txt`. Clubs can host events once the clubs feature registers
+  `EVENTS_CLUB_DIRECTORY` (handoff section 7).
 
 ## Notifications
 

@@ -11,6 +11,7 @@ There is no frontend framework or build step. See [local setup](../README.md).
 | `accounts` | BC Google OAuth, user profiles, four-step onboarding, connections, blocking, notifications, reports, settings and account deletion |
 | `feed` | Student posts, links, interest tags/filters, feed suggestions, likes and comments |
 | `messaging` | Direct/group conversations, connection permissions, message history, read state, muting, inbox and Connections page |
+| `events` | Backend only (no pages yet): event CRUD, RSVP with capacity waitlist, visibility, filters, profile upcoming events, and the club/group hosting hook. See [events handoff](events-backend-handoff.txt) |
 | `core` | Clock, shared formatting/icons/profile choices, request gates, shell context, photo credits, 404 and optional demo seed command |
 
 Models hold persisted state; services implement rules; views/actions handle HTTP.
@@ -95,8 +96,9 @@ backends have been removed, along with their calendar and global search pages.
 Connections retains its people search. The landing page's original marketing
 copy describes the wider intended product, rather than current feature status.
 
-The `events` and `market` app registrations/packages remain for
-**migration history only** (`clubs` is active again). Old migrations are unchanged, including the settings
+Events came back as a backend in `events/0003_event_framework` (new schema; the old tables stay
+dropped), and `clubs` is active again. The `market` app registration/package remains for
+**migration history only**. Old migrations are unchanged, including the settings
 and profile contributors' migrations. New forward migrations first materialize
 club chat memberships, convert old thread kinds, detach notifications and student
 posts, and only then drop retired tables. Generic ID functions referenced by old

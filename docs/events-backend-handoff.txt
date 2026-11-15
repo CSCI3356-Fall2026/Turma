@@ -1,0 +1,262 @@
+TURMA EVENTS BACKEND: HANDOFF NOTES
+====================================
+Date: 2026-11-11
+Scope: backend only (models, rules, POST actions, profile data, tests). No templates, CSS
+or JavaScript were changed. The Events, Calendar and Clubs nav items are still disabled placeholders.
+
+Who this is for:
+  * Events frontend teammate: build the pages on top of sections 3–6.
+  * Clubs teammate: implement the club/group hook in section 7.
+
+
+1. WHAT WAS BUILT
+-----------------
+  * Event CRUD with permissions (creator, or a club/group's managers).
+  * RSVP as "Going" with an optional capacity. A full event puts students on a waitlist, and they
+    move up automatically when a seat opens: someone cancels, the host raises capacity, or a
+    student deletes their account.
+  * Visibility: everyone at BC / my connections / club-or-group members only. Blocks always
+    hide events in both directions.
+  * Filtering: time windows, date range, interest tags, "matches my interests", free/paid, text
+    search, host club, my events (going / waitlist / hosting), has spots left.
+  * Interest tags are the event's category. Hosts pick 1–3 from the SAME list students choose
+    from on their profile (core/interests.py → INTERESTS). There is no separate category or area
+    field. Location is free text.
+  * Profile: /profile and /u/<id> now receive `upcoming_events` (events the student RSVP'd to that
+    haven't ended).
+  * Club hosting hook: events can be posted under a club or group id. Who may do that is
+    decided by the clubs feature through one small interface (section 7).
+  * Demo seed (`manage.py seed`) adds 3 events with RSVPs and a waitlisted student.
+
+Files
+  events/models.py         Event, RSVP, WaitlistEntry
+  events/hosting.py        ClubDirectory interface + NullClubDirectory + directory()
+  events/services.py       every rule (permissions, queries, CRUD, RSVP, filters, EventCard)
+  events/actions.py        POST endpoints, form parsing
+  events/urls.py           routes (included from turma/urls.py)
+  events/admin.py          Django admin
+  events/tests.py          28 tests
+  events/migrations/0003_event_framework.py
+  Also touched: turma/settings.py (EVENTS_CLUB_DIRECTORY), turma/urls.py, accounts/views.py
+  (profile context), accounts/services.py (account deletion releases seats),
+  core/test_reset_migrations.py, core/management/commands/seed.py, docs/ARCHITECTURE.md.
+
+
+2. DATA MODEL (events/models.py)
+--------------------------------
+Event
+  id             "e_xxxxxxxxxx" string primary key
+  title          ≤ 80 chars, required
+  description    ≤ 1000 chars, optional
+  start, end     aware datetimes; DB constraint end > start
+  location       ≤ 120 chars free text, required
+  interest_tags  JSON list, 1–3 labels from core.interests.INTERESTS
+  price          Decimal (0 = free), price_note ≤ 60 chars ("Pizza provided", "Bring cash")
+  capacity       int or null (null = unlimited)
+  visibility     "public" | "connections" | "members"
+  flyer          optional image upload (media/flyers/), ≤ 5 MB
+  created_by     the student who posted it (always set; deleting them deletes the event)
+  host_club_id   string club/group id or null (see section 7)
+  created_at, updated_at
+
+  Handy properties: going (count), is_free, is_past, spots_left (None if unlimited),
+  is_full, flyer_url.
+
+RSVP           (event, user, created_at), unique per pair. user.rsvps / event.rsvps
+WaitlistEntry  (event, user, created_at), unique per pair, ordered first-come first-served.
+               user.event_waitlist / event.waitlist
+
+
+3. SERVICES API (events/services.py, imported as `from events import services as ev_svc`)
+----------------------------------------------------------------------------------------
+Visibility & permissions
+  visible_events(me, upcoming_only=True) -> QuerySet[Event]   annotated with going_count
+  can_see(me, ev) -> bool
+  get_visible(me, event_id) -> Event | None                   includes past events
+  can_manage(me, ev) -> bool        creator, or directory().can_post_for(me, ev.host_club_id)
+  host_name(ev) -> str              club/group name if hosted and known, else creator's name
+
+Page queries
+  filter_events(me, EventFilters) -> list[Event]      upcoming only, soonest first
+  upcoming_for_user(viewer, user) -> list[Event]      profile tab
+  hosted_events(me, upcoming_only=True) -> list[Event]
+  events_for_club(me, club_id, upcoming_only=True) -> list[Event]   for the club page
+  attendees(me, ev) -> list[User]        going list minus blocked users
+  friends_going(me, ev) -> list[User]
+  is_going(me, ev), waitlist_position(me, ev) -> int | None (1-based)
+  rsvp_state(me, ev) -> "past" | "host" | "going" | "waitlist" | "full" | "open"
+  price_line(ev) -> "Free" / "$5 · Pizza provided · 3 spots left"
+  card(me, ev) -> EventCard   bundles everything a row/detail page needs:
+      .event .state .can_manage .host_name .going .spots_left .waitlist_position
+      .friends_going .price_line
+
+What each rsvp_state should show (suggested):
+  open      "RSVP" button                 → POST /events/<id>/rsvp
+  full      "Join waitlist" button        → POST /events/<id>/rsvp (lands on waitlist)
+  going     "Going ✓" + "Cancel RSVP"     → POST /events/<id>/rsvp/cancel
+  waitlist  "Waitlist #N" + "Leave"       → POST /events/<id>/rsvp/cancel
+  host      Edit / Delete (creator)
+  past      no RSVP controls
+  Check card.can_manage separately to show Edit/Delete to club officers who aren't the creator.
+
+Create / edit / delete
+  EventInput(title, description, start, end, location, interest_tags, price, price_note,
+             capacity, visibility, host_club_id, flyer)
+  validate_event(me, data, existing=None) -> {field: message}   ({} = valid)
+  create_event(me, data) -> Event                      raises EventValidationError(.errors)
+  update_event(me, ev, data) -> (Event, promoted_users) raises ServiceError / EventValidationError
+  delete_event(me, ev)                                  raises ServiceError if not allowed
+  Validation rules: title and location required; end after start; start in the future (on edit,
+  only when start changes); 1–3 valid interest tags; price $0–$9,999; capacity ≥ 1 and not
+  below the current going count; "members" visibility requires a host club; host club requires
+  can_post_for; only the creator may remove the host club; flyer must be an image ≤ 5 MB.
+
+RSVP
+  rsvp(me, ev) -> "going" | "waitlist"      safe to repeat; refuses past events, the creator,
+                                            and events `me` can't see (ServiceError)
+  cancel_rsvp(me, ev) -> promoted User | None
+  release_user(user)                        used by account deletion
+  RSVP changes lock the event row inside a transaction, so two students can't take the last seat.
+
+
+4. ROUTES (events/urls.py): ALL POST, NO PAGES YET
+--------------------------------------------------
+All use core.http.done(). Send header `X-Requested-With: fetch` for JSON, or post a normal
+form and get a redirect (to the `next` field, else the Referer) plus a toast. Include
+{% csrf_token %}. Events you can't see return 404. A GET returns 405.
+
+  POST /events/create                 → {"ok", "toast", "event_id"}
+  POST /events/<id>/edit              → {"ok", "toast", "event_id", "promoted": n}   403 if not allowed
+  POST /events/<id>/delete            → {"ok", "toast", "deleted": id}               403 if not allowed
+  POST /events/<id>/rsvp              → {"ok", "toast", "state", "going", "spots_left"}
+  POST /events/<id>/rsvp/cancel       → {"ok", "toast", "state", "going", "spots_left"}
+  Errors: HTTP 400 {"ok": false, "error": "<first message>", "errors": {field: message}}
+
+Form fields for create/edit (multipart if a flyer is attached):
+  title, description, location, price_note
+  start, end      <input type="datetime-local"> values, e.g. 2025-10-24T19:00 (read as Boston time)
+  tags            repeat the field once per tag (checkboxes named "tags"), 1–3 from INTERESTS
+  price           "0", "5", "7.50" (blank = free)
+  capacity        whole number, blank = unlimited
+  visibility      public | connections | members
+  host            club/group id from directory().postable_hosts(me), blank = post as yourself
+  flyer           image file
+  next            optional redirect target for non-JS form posts
+  On EDIT you may send only the fields that changed. Missing fields keep their current values.
+  Note: sending capacity="" clears the limit.
+
+Errors use the field names above, except host → "host_club_id" and tags → "interest_tags".
+
+Pages to add (frontend): /events (list + filters), /events/new, /events/<id>, /events/<id>/edit.
+When you add them, update accounts/test_reset.py (test_retired_routes_do_not_resolve and the
+nav-href checks) and feed/tests.py (asserts no href="/events" on Home), and enable the Events nav.
+
+
+5. FILTER QUERY PARAMETERS (EventFilters.from_querydict(request.GET))
+-------------------------------------------------------------------
+  when=today|this_week|weekend|next_week    (weekend = Fri 5pm → Sun night; overlaps count)
+  from=YYYY-MM-DD   to=YYYY-MM-DD
+  interest=Music&interest=Coding            any shared tag matches
+  for_me=1                                  overlaps the viewer's profile interests
+  price=free|paid
+  q=text                                    title / description / location contains
+  host=<club id>
+  mine=going|waitlist|hosting
+  spots=1                                   only events with seats left
+Bad values are ignored. EventFilters.active tells you whether to show "Clear filters".
+as_dict() is JSON/session-safe, and from_querydict(as_dict()) round-trips (the same pattern as
+Home's session filters in feed/views.py).
+
+
+6. PROFILE INTEGRATION
+----------------------
+accounts/views.py now puts `upcoming_events` (list[Event], soonest first) in the context of:
+  /profile        your own RSVPs
+  /u/<id>         that student's RSVPs, limited to events YOU are allowed to see
+                  (a connections-only event stays hidden from non-connections)
+Not rendered yet: templates/accounts/_activity_panels.html still shows the "once Events
+launches" placeholder in the "upcoming" panel. Replace it with a loop over upcoming_events.
+Hosted events are not included (use hosted_events(me) if you want a "Hosting" list).
+
+
+7. CLUB / GROUP RELATIONSHIP: FOR THE CLUBS TEAMMATE
+---------------------------------------------------
+Events don't import the clubs app. They store `Event.host_club_id` (a string, max 40, indexed;
+matches the "c_xxxxxxxxxx" ids from core.ids.club_id) and ask a directory object for permissions.
+
+Agreed rules:
+  * Club (kind "club"): officers and admins may post, edit and delete the club's events.
+  * Group (kind "group"): the student who created the group may post, edit and delete its events.
+  * The student who personally created an event can always edit/delete it.
+  * "members"-only events are visible to every member of that club/group.
+
+Step 1: implement the interface (see events/hosting.py) somewhere in clubs, e.g. clubs/events_hook.py:
+
+    from events.hosting import HostOption
+
+    class ClubEventDirectory:
+        def postable_hosts(self, user):          # list[HostOption(id, name, kind)]
+            ...clubs where user is officer/admin + groups where user is created_by...
+        def can_post_for(self, user, club_id):   # bool
+        def club_name(self, club_id):            # str ("" if unknown)
+        def member_club_ids(self, user):         # set[str] of every club/group user belongs to
+
+Step 2: register it in turma/settings.py:
+    EVENTS_CLUB_DIRECTORY = "clubs.events_hook.ClubEventDirectory"
+
+Until that setting is set, NullClubDirectory is used: nobody can post under a club, and
+postable_hosts() is empty (so the "Post as" picker shows only "Yourself").
+
+Step 3 (optional, recommended): once clubs.Club exists, turn the column into a real foreign key
+without losing data. In events/models.py replace the host_club_id line with
+    host_club = models.ForeignKey("clubs.Club", null=True, blank=True, on_delete=models.CASCADE,
+                                  related_name="events")
+and write this migration by hand (the column name and type stay host_club_id varchar(40)).
+This snippet has not been run yet because there's no Club model. Test it with makemigrations --check and migrate:
+
+    from django.db import migrations, models
+    import django.db.models.deletion
+
+    class Migration(migrations.Migration):
+        dependencies = [("events", "0003_event_framework"), ("clubs", "<your Club migration>")]
+        operations = [
+            migrations.SeparateDatabaseAndState(
+                state_operations=[
+                    migrations.RemoveField("event", "host_club_id"),
+                    migrations.AddField("event", "host_club", models.ForeignKey(
+                        null=True, blank=True, db_constraint=False, related_name="events",
+                        on_delete=django.db.models.deletion.CASCADE, to="clubs.club")),
+                ],
+            ),
+            migrations.AlterField("event", "host_club", models.ForeignKey(
+                null=True, blank=True, related_name="events",
+                on_delete=django.db.models.deletion.CASCADE, to="clubs.club")),
+        ]
+
+  Clear any host_club_id values that don't match a Club first. events/services.py only uses
+  `host_club_id` (ev.host_club_id, host_club_id__in=…, Event(host_club_id=…)), which a
+  ForeignKey named host_club still provides, so no service code has to change. The FakeClubDirectory in
+  events/tests.py shows the expected behaviour and is a good template for your own tests.
+
+
+8. NOT DONE / FOLLOW-UPS
+------------------------
+  * All event pages and templates, the Events/Calendar nav buttons, and the profile "Upcoming" panel.
+  * Notifications for new RSVPs, waitlist promotion and event changes. The steps are in
+    docs/ARCHITECTURE.md › Notifications. cancel_rsvp() and update_event() already return
+    the promoted students, ready to pass to accounts.services.notify().
+  * Comments on events, invite-only lists, reminders, calendar/.ics export (the pre-reset
+    versions can be read with `git show 2098acf^:events/services.py`).
+  * Flyer images are validated by content type only. Add Pillow verification if needed.
+
+
+9. TESTING
+----------
+  .venv\Scripts\python manage.py test events        (28 tests, all passing)
+  .venv\Scripts\python manage.py test               (full suite)
+Known failures that already exist on main and are unrelated to events: 36 errors from tests
+that open "/dev/null" (fails on Windows only), messaging ConnectionsTests.test_search, and an
+intermittent messaging DmKeyMigrationTests failure. That test creates two threads with the same
+timestamp and breaks the tie on random ids.
+Try it by hand: `manage.py seed`, sign in as the demo student, then use the Django shell or
+admin (/admin/events/) to see e_tempo_run, e_mini_hack (full, Kai waitlisted) and e_game_night.

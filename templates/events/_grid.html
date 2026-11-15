@@ -1,0 +1,11 @@
+{% if cards %}
+<div class="ev-grid">
+  {% for c in cards %}{% include "events/_card.html" %}{% endfor %}
+</div>
+{% else %}
+<div class="card pad stack">
+  <div class="h2">{{ empty.0 }}</div>
+  <p class="sm muted" style="margin:0">{{ empty.1 }}</p>
+  <a class="btn sm sec" href="/events/new" data-ev-overlay style="align-self:flex-start">Create an event</a>
+</div>
+{% endif %}

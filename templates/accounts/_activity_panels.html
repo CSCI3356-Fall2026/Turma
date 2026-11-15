@@ -1,10 +1,10 @@
-{# The three activity tab panels. p = id prefix; who = the other student's first name, empty on your own profile. #}
+{# The three activity tab panels (Upcoming is live; Clubs and Marketplace are placeholders). p = id prefix; who = the other student's first name, empty on your own profile. #}
 {% if who %}
-  {% include "accounts/_activity_panel.html" with id=p|add:"-p-upcoming" value="upcoming" glyph="ticket" title="Upcoming events" text=who|add:"’s RSVPs will show up here once Events launches." %}
+  {% include "events/_profile_upcoming.html" %}
   {% include "accounts/_activity_panel.html" with id=p|add:"-p-clubs" value="clubs" glyph="users" title="Clubs" text=who|add:"’s clubs will show up here once Clubs launches." %}
   {% include "accounts/_activity_panel.html" with id=p|add:"-p-listings" value="listings" glyph="bag" title="Marketplace" text=who|add:"’s listings will show up here once Marketplace launches." %}
 {% else %}
-  {% include "accounts/_activity_panel.html" with id=p|add:"-p-upcoming" value="upcoming" glyph="ticket" title="Upcoming events" text="Events you RSVP to will show up here once Events launches." %}
+  {% include "events/_profile_upcoming.html" with who="" %}
   {% include "accounts/_activity_panel.html" with id=p|add:"-p-clubs" value="clubs" glyph="users" title="Clubs" text="Clubs you join will show up here once Clubs launches." %}
   {% include "accounts/_activity_panel.html" with id=p|add:"-p-listings" value="listings" glyph="bag" title="Marketplace" text="Your listings will show up here once Marketplace launches." %}
 {% endif %}

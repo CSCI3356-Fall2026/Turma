@@ -1,0 +1,28 @@
+{% with ev=c.event card=c.card %}
+<article class="ev-card ev-page" data-ev-card data-p="{{ p }}" data-cap="{{ ev.capacity|default_if_none:'' }}" aria-labelledby="{{ p }}-evp-{{ ev.pk }}-t">
+  <div class="ev-banner"><img src="{{ c.banner }}" alt="{{ c.banner_alt }}"></div>
+  <div class="ev-body">
+    <div class="ev-top">
+      <div class="ev-date" aria-label="{{ c.full_date }}"><span class="ev-dow" aria-hidden="true">{{ c.dow }}</span><span class="ev-day" aria-hidden="true">{{ c.day }}</span></div>
+      <div class="ev-rsvp">
+        {% include "events/_rsvp.html" %}
+        <span class="ev-count" data-ev-count>{{ c.count }}</span>
+      </div>
+    </div>
+    <div class="ev-tags" aria-label="Tags">{% for t in ev.interest_tags %}<span class="ev-tag">{{ t }}</span>{% endfor %}</div>
+    <h1 class="ev-title" id="{{ p }}-evp-{{ ev.pk }}-t">{{ ev.title }}</h1>
+    <div class="ev-when ev-when-lg">
+      <span>{% icon "cal" %}{{ c.full_date }}</span>
+      <span>{% icon "clock" %}{{ c.time }}</span>
+      <span>{% icon "pin" %}{{ ev.location }}</span>
+      <span>{% icon "ticket" %}{{ card.price_line }}</span>
+    </div>
+    {% if ev.description %}<p class="ev-full-desc">{{ ev.description|linebreaksbr }}</p>{% endif %}
+    {% if card.can_manage and card.state != "host" %}<div class="row" style="margin-bottom:12px"><a class="btn sm sec" href="/events/{{ ev.pk }}/edit" data-ev-overlay>Edit event</a></div>{% endif %}
+    <div class="ev-foot">
+      <span class="xs muted">{% if card.friends_going %}{{ card.friends_going|length }} of your connections going{% endif %}</span>
+      <a class="ev-host" href="{{ c.host_url }}"><span class="ev-host-av" aria-hidden="true">{{ c.host_initials }}</span><span class="ev-host-name">{{ card.host_name }}</span></a>
+    </div>
+  </div>
+</article>
+{% endwith %}

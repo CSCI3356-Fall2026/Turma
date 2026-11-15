@@ -9,6 +9,7 @@ from accounts.models import User, Connection, ConnectionRequestLog, EmailLog, No
 from clubs.models import Announcement, Club, JoinRequest, Membership
 from clubs.services import color_for, initials_for
 from core.clock import DEMO_START, ET
+from events.models import RSVP, Event, WaitlistEntry
 from feed.models import Post, PostComment
 from messaging.models import Thread, ThreadState, Message
 
@@ -88,7 +89,7 @@ CLUBS = [
 
 
 class Command(BaseCommand):
-    help = "Reset and load optional demo profiles, student posts and a direct conversation."
+    help = "Reset and load optional demo profiles, student posts, events and a direct conversation."
 
     def add_arguments(self, parser):
         parser.add_argument("--as", dest="as_email", metavar="EMAIL")
@@ -98,7 +99,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if options.get("as_email") and not options["as_email"].strip().lower().endswith("@bc.edu"):
             raise CommandError("--as must be an @bc.edu address (only BC accounts can sign in).")
-        for model in (Message, ThreadState, Thread, PostComment, Post, Notification, EmailLog,
+        for model in (WaitlistEntry, RSVP, Event, Message, ThreadState, Thread, PostComment, Post, Notification, EmailLog,
                       Report, ConnectionRequestLog, Connection, Club):
             model.objects.all().delete()
         User.objects.filter(is_superuser=False).delete()
@@ -108,7 +109,9 @@ class Command(BaseCommand):
             email = extra.pop("email", f"{name.split()[0].lower()}{name.split()[1][0].lower()}{year[-2:]}@bc.edu")
             user = User(id=uid, username=email, email=email, name=name, initials=initials,
                 color=color, class_year=year, major=major, onboarding_complete=True,
-                created_at=days_ago(40), **extra)
+                # Demo students count as having signed in, so Connections people search (which only
+                # lists students who have signed in) can find them.
+                created_at=days_ago(40), last_login=days_ago(1), **extra)
             user.set_unusable_password()
             user.save()
             users[uid] = user
@@ -137,6 +140,23 @@ class Command(BaseCommand):
         PostComment.objects.create(post=post, author=users["u_theo"], text="I’m in, see you at the gate.", created_at=mins_ago(12))
         Post.objects.create(id="p_amara", author_user=users["u_amara"], body="Looking for a study partner.",
             interest_tags=["Coding", "AI"], created_at=hours_ago(1))
+        # Events (backend only for now; no pages render them yet).
+        def event(eid, creator, title, start, hours, location, tags, **extra):
+            return Event.objects.create(id=eid, created_by=users[creator], title=title, start=start,
+                end=start + timedelta(hours=hours), location=location, interest_tags=tags,
+                created_at=days_ago(3), **extra)
+
+        run = event("e_tempo_run", "u_maya", "Saturday tempo run", at(2025, 10, 18, 9), 1.5,
+            "Gasson Hall steps", ["Running", "Fitness"], description="Easy 5 miles around the reservoir.")
+        hack = event("e_mini_hack", "u_priya_n", "Mini hackathon: AI for campus", at(2025, 10, 22, 18), 4,
+            "O'Neill Library, 3rd floor", ["Coding", "AI"], capacity=3, price_note="Pizza provided",
+            description="Teams of two, three-hour build, short demos at the end.")
+        event("e_game_night", "u_mateo", "Board game night", at(2025, 10, 24, 20), 3,
+            "Mateo's room, Walsh Hall", ["Board Games", "Social Events"], visibility="connections")
+        for eid, uid in ((run, "u_jordan"), (run, "u_mk"), (hack, "u_amara"), (hack, "u_leo"), (hack, "u_lp")):
+            RSVP.objects.create(event=eid, user=users[uid], created_at=days_ago(1))
+        WaitlistEntry.objects.create(event=hack, user=users["u_kai"], created_at=hours_ago(5))
+
         thread = Thread.objects.create(id="t_mateo", kind="dm", connection_established=True, dm_key="u_jordan|u_mateo", created_at=days_ago(5))
         thread.participants.add(users["u_jordan"], users["u_mateo"])
         Message.objects.create(thread=thread, sender=users["u_mateo"], text="Running tomorrow before class?", created_at=mins_ago(25))
@@ -153,8 +173,8 @@ class Command(BaseCommand):
             jordan.save()
             self.stdout.write(f"Demo student is now {jordan.name} <{jordan.email}>.")
         self.stdout.write(self.style.SUCCESS(
-            f"Seeded {User.objects.count()} users, {Post.objects.count()} student posts, {Thread.objects.count()} threads, "
-            f"{Club.objects.count()} clubs."))
+            f"Seeded {User.objects.count()} users, {Post.objects.count()} student posts, {Event.objects.count()} events, "
+            f"{Thread.objects.count()} threads, {Club.objects.count()} clubs."))
 
     def seed_clubs(self, users):
         """Jordan (the demo student) runs Eagle Coders, is an officer of the Running Club and a member

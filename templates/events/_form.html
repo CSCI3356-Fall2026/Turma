@@ -1,0 +1,145 @@
+{% load static %}
+{# The event form. Shown alone in the overlay (?overlay=1, p="ov") or inside events/form.html (p="m"/"d"). #}
+{# Field names match events/actions.py parse_event_input. events.js fills start/end from the date + times.#}
+<form class="ev-form stack" method="post" action="{{ action }}" enctype="multipart/form-data" data-ajax data-ev-form="{% if ev %}edit{% else %}create{% endif %}" novalidate aria-labelledby="{{ p }}-evf-t">
+  {% csrf_token %}
+  <input type="hidden" name="_err" value="Couldn’t save the event. Try again.">
+  <input type="hidden" name="next" value="{% if ev %}/events/{{ ev.pk }}{% else %}/events{% endif %}">
+  <div class="ev-form-head">
+    <h1 class="h2" id="{{ p }}-evf-t" style="margin:0">{% if ev %}Edit event{% else %}New event{% endif %}</h1>
+    {% if p == "ov" %}<button type="button" class="iconbtn plain" data-ev-close aria-label="Close">{% icon "x" %}</button>{% endif %}
+  </div>
+
+  <label class="f">Title
+    <input name="title" value="{{ v.title }}" maxlength="80" required placeholder="Late night study break" data-ev-first>
+    <span class="err" data-err="title" hidden></span>
+  </label>
+
+  {# ---------------------------------------------------------------- when #}
+  {# Native date and time fields, so phones show their own pickers (Apple's wheels on iPhone).   #}
+  {# events.js combines them into the hidden start/end fields the backend reads. Events start by #}
+  {# 10:30 PM and end the same day (events.services.validate_event checks this too).             #}
+  <fieldset class="ev-fs ev-when-fs" data-when data-today="{{ today }}" data-start="{{ start_value }}" data-end="{{ end_value }}">
+    <legend>When</legend>
+    <input type="hidden" name="start" value="{{ start_value }}" data-when-start>
+    <input type="hidden" name="end" value="{{ end_value }}" data-when-end>
+    <div class="ev-when-row">
+      <label class="f ev-when-date">Date
+        <input type="date" value="{{ start_value|slice:':10' }}" min="{{ date_min }}" required data-when-date>
+      </label>
+      <label class="f ev-when-time">Starts
+        <input type="time" value="{{ start_value|slice:'11:' }}" max="22:30" step="300" required data-when-time="start">
+      </label>
+      <label class="f ev-when-time ev-end-slot" data-end-slot{% if not has_end %} data-off{% endif %}>Ends
+        <input type="time" value="{{ end_value|slice:'11:' }}" max="23:59" step="300" data-when-time="end"{% if not has_end %} tabindex="-1"{% endif %}>
+      </label>
+    </div>
+    <label class="ev-switch"><input type="checkbox" data-end-toggle{% if has_end %} checked{% endif %}><span class="ev-switch-ui" aria-hidden="true"></span><span>Set an end time <span class="muted">(otherwise it’s 1 hour)</span></span></label>
+    <div class="ev-when-summary" data-when-summary aria-live="polite"></div>
+    <span class="err" data-when-hint hidden></span>
+    <span class="err" data-err="start" hidden></span>
+    <span class="err" data-err="end" hidden></span>
+  </fieldset>
+
+  <label class="f">Location
+    <input name="location" value="{{ v.location }}" maxlength="120" required placeholder="O'Neill Library, 2nd floor">
+    <span class="err" data-err="location" hidden></span>
+  </label>
+
+  <label class="f">Description
+    <textarea name="description" maxlength="1000" rows="4" placeholder="What should people know? The first sentence shows on the event card.">{{ v.description }}</textarea>
+    <span class="err" data-err="description" hidden></span>
+  </label>
+
+  {# ---------------------------------------------------------------- tags #}
+  {# One hidden checkbox per tag is what gets submitted; every chip just toggles its checkbox. #}
+  <fieldset class="ev-fs" data-tag-picker>
+    <legend>Tags <span class="muted">· pick 1 to 3</span> <b class="ev-tag-count" data-tag-count aria-live="polite">{{ v.tags|length }}/3</b></legend>
+    <div class="ev-tag-pool" aria-hidden="true">
+      {% for t in all_tags %}<input type="checkbox" name="tags" value="{{ t }}" data-tag="{{ t }}" tabindex="-1"{% if t in v.tags %} checked{% endif %}>{% endfor %}
+    </div>
+    <div class="ev-tag-row" data-tag-selected-row{% if not v.tags %} hidden{% endif %}>
+      <div class="xs muted">Selected</div>
+      <div class="chips wrap" data-tag-selected></div>
+    </div>
+    {% if recent_tags %}
+    <div class="ev-tag-row">
+      <div class="xs muted">Recently used</div>
+      <div class="chips wrap">{% for t in recent_tags %}<button type="button" class="ev-chip" data-tag-chip="{{ t }}" aria-pressed="false">{{ t }}</button>{% endfor %}</div>
+    </div>
+    {% endif %}
+    <div class="ev-tag-row">
+      <div class="xs muted">Popular</div>
+      <div class="chips wrap">{% for t in popular_tags %}<button type="button" class="ev-chip" data-tag-chip="{{ t }}" aria-pressed="false">{{ t }}</button>{% endfor %}</div>
+    </div>
+    <div class="ev-tag-row">
+      <label class="ev-tag-search">{% icon "search" %}<input type="search" placeholder="Search all tags" data-tag-search aria-label="Search all tags" autocomplete="off"></label>
+      <div class="chips wrap" data-tag-results hidden>
+        {% for t in all_tags %}<button type="button" class="ev-chip" data-tag-chip="{{ t }}" data-tag-result aria-pressed="false" hidden>{{ t }}</button>{% endfor %}
+        <span class="xs muted" data-tag-none hidden>No tags match.</span>
+      </div>
+    </div>
+    <span class="err" data-err="interest_tags" hidden></span>
+  </fieldset>
+
+  {# ---------------------------------------------------------------- banner #}
+  <div class="ev-flyer">
+    <span class="ev-flabel">Banner image <span class="muted">(optional)</span></span>
+    <div class="ev-flyer-row">
+      <img class="ev-flyer-preview" data-flyer-preview src="{% if flyer_url %}{{ flyer_url }}{% else %}{% static 'img/landing/gasson-day.jpg' %}{% endif %}" alt="Banner preview">
+      <label class="btn sm ghost ev-file">{% icon "image" %}<span>{% if flyer_url %}Replace image{% else %}Upload image{% endif %}</span><input type="file" name="flyer" accept="image/*" data-flyer-input></label>
+    </div>
+    <span class="xs muted">Without an image, the card shows Gasson Hall. Images up to 5 MB.</span>
+    <span class="err" data-err="flyer" hidden></span>
+  </div>
+
+  <div class="ev-two">
+    <label class="f">Capacity
+      <input type="number" name="capacity" value="{{ v.capacity }}" min="1" step="1" inputmode="numeric" placeholder="No limit">
+      <span class="xs muted" style="font-weight:400">When it fills up, people can join a waitlist.</span>
+      <span class="err" data-err="capacity" hidden></span>
+    </label>
+    <label class="f">Price ($)
+      <input type="number" name="price" value="{{ v.price }}" min="0" max="9999" step="0.01" inputmode="decimal" placeholder="Free">
+      <span class="err" data-err="price" hidden></span>
+    </label>
+  </div>
+
+  <label class="f"><span>Price note <span class="muted" style="font-weight:400">(optional)</span></span>
+    <input name="price_note" value="{{ v.price_note }}" maxlength="60" placeholder="Pizza provided">
+    <span class="err" data-err="price_note" hidden></span>
+  </label>
+
+  {% if hosts %}
+  <label class="f">Post as
+    <select name="host">
+      <option value="">Yourself</option>
+      {% for h in hosts %}<option value="{{ h.id }}"{% if v.host == h.id %} selected{% endif %}>{{ h.name }}</option>{% endfor %}
+    </select>
+    <span class="err" data-err="host_club_id" hidden></span>
+  </label>
+  {% endif %}
+
+  <fieldset class="ev-fs">
+    <legend>Who can see it</legend>
+    {% for value, label, help in visibility_options %}
+    <label class="ev-radio"><input type="radio" name="visibility" value="{{ value }}"{% if v.visibility == value %} checked{% endif %}><span><b>{{ label }}</b><span class="xs muted">{{ help }}</span></span></label>
+    {% endfor %}
+    <span class="err" data-err="visibility" hidden></span>
+  </fieldset>
+
+  <div class="row ev-form-actions">
+    <button type="submit" class="btn">{% if ev %}Save changes{% else %}Post event{% endif %}</button>
+    {% if p == "ov" %}<button type="button" class="btn ghost" data-ev-close>Cancel</button>{% else %}<a class="btn ghost" href="{% if ev %}/events/{{ ev.pk }}{% else %}/{% endif %}">Cancel</a>{% endif %}
+  </div>
+</form>
+{% if can_delete %}
+<form class="ev-delete" method="post" action="/events/{{ ev.pk }}/delete" data-ajax data-ev-form="delete">{% csrf_token %}
+  <input type="hidden" name="next" value="/events">
+  <button type="button" class="btn sm danger" data-ev-delete-ask>Delete event</button>
+  <div class="ev-delete-confirm" data-ev-delete-confirm hidden role="group" aria-label="Confirm delete">
+    <span class="sm">Delete this event? Everyone who RSVP’d or is on the waitlist loses their spot.</span>
+    <div class="row"><button type="button" class="btn sm ghost" data-ev-delete-keep>Keep it</button><button type="submit" class="btn sm danger">Delete event</button></div>
+  </div>
+</form>
+{% endif %}

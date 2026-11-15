@@ -31,8 +31,8 @@ INSTALLED_APPS = [
     "core",  # before staticfiles, so core's runserver (applies new migrations first) is the one used
     "django.contrib.staticfiles",
     "accounts",
-    "clubs",
-    "events",  # Historical migrations only.
+    "clubs",  # Clubs, memberships, join requests and announcements.
+    "events",  # Events, RSVPs and waitlists (see docs/events-backend-handoff.txt).
     "feed",
     "market",  # Historical migrations only.
     "messaging",
@@ -133,3 +133,7 @@ LOGGING = {
 # Demo clock: unless DEMO_CLOCK=off, "now" is Fri Oct 17, 2025, 5:30pm ET,
 # advancing in real time from server start (spec §3.1).
 DEMO_CLOCK = os.environ.get("DEMO_CLOCK", "on") != "off"
+
+# Dotted path to the clubs feature's events.hosting.ClubDirectory implementation.
+# None = clubs not built yet: nobody can post events under a club or group.
+EVENTS_CLUB_DIRECTORY = None

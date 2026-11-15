@@ -11,6 +11,7 @@ urlpatterns = [
     path("", include("messaging.urls")),
     path("", include("clubs.urls")),
     path("", include("core.urls")),
+    path("", include("events.urls")),
     path("", include("feed.urls")),  # Home "/" last
 ]
 if settings.DEBUG:

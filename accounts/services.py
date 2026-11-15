@@ -650,9 +650,13 @@ def delete_user_account(user: User) -> None:
     - Cascades deletion of the User record (posts, comments, notifications).
     """
     from clubs.services import hand_off_clubs
+    from events.services import release_user
     from messaging.models import Thread
 
     with transaction.atomic():
+        # 0. Give up event seats so waitlisted students move up (their own events cascade).
+        release_user(user)
+
         # 1. Group chats created by the user
         Thread.objects.filter(kind="group", created_by=user).delete()
         for t in Thread.objects.filter(kind="group", created_by__isnull=True, participants=user):

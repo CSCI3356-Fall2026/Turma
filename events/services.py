@@ -1,0 +1,495 @@
+"""Event rules: who can see and manage an event, create/edit/delete, RSVP with a capacity
+waitlist, filtering and the per-viewer data the pages need.
+
+Views and actions only gather input and render; every rule lives here. See
+docs/events-backend-handoff.txt for the API tour.
+"""
+
+from dataclasses import dataclass, field
+from datetime import date, datetime, time, timedelta
+from decimal import Decimal
+
+from django.db import transaction
+from django.db.models import Count, F, Q, QuerySet
+
+from accounts.models import User
+from accounts.services import ServiceError, blocked_ids, connected_ids
+from core.clock import now
+from core.fmt import et, price_text, start_of_day, today, week_bounds
+from core.interests import INTERESTS
+
+from .hosting import directory
+from .models import CONNECTIONS, MAX_EVENT_TAGS, MEMBERS, PUBLIC, RSVP, VISIBILITY_CHOICES, Event, WaitlistEntry
+
+MAX_FLYER_BYTES = 5 * 1024 * 1024
+MAX_PRICE = Decimal("10000")
+LATEST_START = time(22, 30)  # events start by 10:30pm Boston time and end the same day
+VISIBILITIES = {v for v, _ in VISIBILITY_CHOICES}
+
+
+class EventValidationError(ServiceError):
+    """Raised by create/update with every field error at once: {field: message}."""
+
+    def __init__(self, errors: dict[str, str]):
+        self.errors = errors
+        super().__init__(next(iter(errors.values())))
+
+
+# ---------------------------------------------------------------- permissions & visibility
+
+def _managed_club_ids(me: User) -> set[str]:
+    return {h.id for h in directory().postable_hosts(me)}
+
+
+def can_manage(me: User, ev: Event) -> bool:
+    """The creator, or anyone allowed to post for the host club (club officer/admin, group creator)."""
+    if ev.created_by_id == me.pk:
+        return True
+    return bool(ev.host_club_id) and directory().can_post_for(me, ev.host_club_id)
+
+
+def visible_events(me: User, *, upcoming_only: bool = True) -> QuerySet[Event]:
+    """Every event `me` may see, annotated with `going_count`.
+
+    Public events are visible to everyone; "connections" events to the creator's accepted
+    connections; "members" events to the host club's members. The creator and the host club's
+    managers always see their own events. Events created by someone either of you blocked are hidden.
+    """
+    clubs = directory().member_club_ids(me) | _managed_club_ids(me)
+    rule = (
+        Q(visibility=PUBLIC)
+        | Q(created_by=me)
+        | Q(visibility=CONNECTIONS, created_by_id__in=connected_ids(me))
+        | Q(host_club_id__in=clubs)
+    )
+    qs = (Event.objects.select_related("created_by").filter(rule)
+          .exclude(created_by_id__in=blocked_ids(me))
+          .annotate(going_count=Count("rsvps", distinct=True)))
+    if upcoming_only:
+        qs = qs.filter(end__gt=now())
+    return qs.order_by("start", "pk")
+
+
+def can_see(me: User, ev: Event) -> bool:
+    return visible_events(me, upcoming_only=False).filter(pk=ev.pk).exists()
+
+
+def get_visible(me: User, event_id: str) -> Event | None:
+    return visible_events(me, upcoming_only=False).filter(pk=event_id).first()
+
+
+def host_name(ev: Event) -> str:
+    """The club/group name when posted under one (and the clubs feature knows it), else the student."""
+    if ev.host_club_id:
+        name = directory().club_name(ev.host_club_id)
+        if name:
+            return name
+    return ev.created_by.name
+
+
+# ---------------------------------------------------------------- queries for pages
+
+def upcoming_for_user(viewer: User, user: User) -> list[Event]:
+    """Profile "Upcoming events": what `user` RSVP'd to, not yet over, limited to what `viewer` can see."""
+    going = RSVP.objects.filter(user=user).values("event_id")
+    return list(visible_events(viewer).filter(pk__in=going))
+
+
+def hosted_events(me: User, *, upcoming_only: bool = True) -> list[Event]:
+    """Events `me` created or can manage through a club/group."""
+    rule = Q(created_by=me) | Q(host_club_id__in=_managed_club_ids(me))
+    return list(visible_events(me, upcoming_only=upcoming_only).filter(rule))
+
+
+def events_for_club(me: User, club_id: str, *, upcoming_only: bool = True) -> list[Event]:
+    """A club/group page's events, as `me` may see them."""
+    return list(visible_events(me, upcoming_only=upcoming_only).filter(host_club_id=club_id))
+
+
+def attendees(me: User, ev: Event) -> list[User]:
+    """Who's going, oldest RSVP first, minus anyone either of you blocked."""
+    return list(User.objects.filter(rsvps__event=ev).exclude(pk__in=blocked_ids(me)).order_by("rsvps__created_at"))
+
+
+def friends_going(me: User, ev: Event) -> list[User]:
+    ids = connected_ids(me) - blocked_ids(me)
+    return list(User.objects.filter(pk__in=ids, rsvps__event=ev).order_by("name"))
+
+
+def is_going(me: User, ev: Event) -> bool:
+    return ev.rsvps.filter(user=me).exists()
+
+
+def waitlist_position(me: User, ev: Event) -> int | None:
+    """1-based place in line, or None when not waitlisted."""
+    ids = list(ev.waitlist.values_list("user_id", flat=True))
+    return ids.index(me.pk) + 1 if me.pk in ids else None
+
+
+def rsvp_state(me: User, ev: Event) -> str:
+    """'past' | 'host' | 'going' | 'waitlist' | 'full' | 'open' (checked in that order)."""
+    if ev.is_past:
+        return "past"
+    if ev.created_by_id == me.pk:
+        return "host"
+    if is_going(me, ev):
+        return "going"
+    if ev.waitlist.filter(user=me).exists():
+        return "waitlist"
+    return "full" if ev.is_full else "open"
+
+
+def price_line(ev: Event) -> str:
+    """'Free', '$5 · Bring cash', '$5 · 12 spots left'."""
+    parts = [price_text(float(ev.price))]
+    if ev.price_note:
+        parts.append(ev.price_note)
+    if ev.capacity is not None:
+        parts.append(f"{ev.spots_left} spot{'s' if ev.spots_left != 1 else ''} left")
+    return " · ".join(parts)
+
+
+@dataclass
+class EventCard:
+    """Everything a list row or detail page needs for one viewer."""
+
+    event: Event
+    state: str
+    can_manage: bool
+    host_name: str
+    going: int
+    spots_left: int | None
+    waitlist_position: int | None
+    friends_going: list[User] = field(default_factory=list)
+
+    @property
+    def price_line(self) -> str:
+        return price_line(self.event)
+
+
+def card(me: User, ev: Event) -> EventCard:
+    state = rsvp_state(me, ev)
+    return EventCard(
+        event=ev, state=state, can_manage=can_manage(me, ev), host_name=host_name(ev),
+        going=ev.going, spots_left=ev.spots_left,
+        waitlist_position=waitlist_position(me, ev) if state == "waitlist" else None,
+        friends_going=friends_going(me, ev),
+    )
+
+
+# ---------------------------------------------------------------- create / edit / delete
+
+@dataclass
+class EventInput:
+    title: str = ""
+    description: str = ""
+    start: datetime | None = None
+    end: datetime | None = None
+    location: str = ""
+    interest_tags: list[str] = field(default_factory=list)
+    price: Decimal = Decimal("0")
+    price_note: str = ""
+    capacity: int | None = None
+    visibility: str = PUBLIC
+    host_club_id: str | None = None
+    flyer: object | None = None  # an UploadedFile, or None to leave it unchanged
+
+
+def clean_tags(tags) -> list[str]:
+    """Known interest labels only, in order, without duplicates."""
+    out: list[str] = []
+    for t in tags or []:
+        if t in INTERESTS and t not in out:
+            out.append(t)
+    return out
+
+
+def validate_event(me: User, data: EventInput, existing: Event | None = None) -> dict[str, str]:
+    """All field errors at once ({} when valid). `existing` is the event being edited."""
+    errors: dict[str, str] = {}
+    data.title = (data.title or "").strip()
+    data.description = (data.description or "").strip()
+    data.location = (data.location or "").strip()
+    data.price_note = (data.price_note or "").strip()
+    data.host_club_id = (data.host_club_id or "").strip() or None
+
+    if not data.title:
+        errors["title"] = "Give your event a title."
+    elif len(data.title) > 80:
+        errors["title"] = "Keep the title under 80 characters."
+    if len(data.description) > 1000:
+        errors["description"] = "Keep the description under 1,000 characters."
+    if not data.location:
+        errors["location"] = "Add where it’s happening."
+    elif len(data.location) > 120:
+        errors["location"] = "Keep the location under 120 characters."
+
+    if data.start is None:
+        errors["start"] = "Pick a start time."
+    if data.end is None:
+        errors["end"] = "Pick an end time."
+    if data.start and data.end and data.end <= data.start:
+        errors["end"] = "End time must be after the start."
+    elif data.start and data.end and et(data.end).date() != et(data.start).date():
+        errors["end"] = "Events must end on the same day they start."
+    if data.start and et(data.start).time() > LATEST_START:
+        errors["start"] = "Events can start at 10:30 PM at the latest."
+    start_changed = existing is None or (data.start and data.start != existing.start)
+    if data.start and start_changed and data.start <= now():
+        errors["start"] = "Start time must be in the future."
+
+    tags = clean_tags(data.interest_tags)
+    if any(t not in INTERESTS for t in data.interest_tags or []):
+        errors["interest_tags"] = "Pick tags from the interest list."
+    elif not tags:
+        errors["interest_tags"] = "Pick at least one interest tag."
+    elif len(tags) > MAX_EVENT_TAGS:
+        errors["interest_tags"] = f"Pick up to {MAX_EVENT_TAGS} interest tags."
+    data.interest_tags = tags
+
+    if data.price is None or data.price < 0 or data.price >= MAX_PRICE:
+        errors["price"] = "Enter a price between $0 and $9,999."
+    if len(data.price_note) > 60:
+        errors["price_note"] = "Keep the price note under 60 characters."
+
+    if data.capacity is not None:
+        if data.capacity < 1:
+            errors["capacity"] = "Capacity must be at least 1, or left blank for no limit."
+        elif existing is not None and data.capacity < existing.rsvps.count():
+            errors["capacity"] = f"{existing.rsvps.count()} people are already going. Capacity can’t be lower."
+
+    if data.visibility not in VISIBILITIES:
+        errors["visibility"] = "Pick who can see this event."
+    elif data.visibility == MEMBERS and not data.host_club_id:
+        errors["visibility"] = "Members-only events must be posted under a club or group."
+
+    old_host = existing.host_club_id if existing else None
+    if data.host_club_id != old_host:
+        if data.host_club_id and not directory().can_post_for(me, data.host_club_id):
+            errors["host_club_id"] = "You can’t post events for that club or group."
+        elif not data.host_club_id and existing is not None and existing.created_by_id != me.pk:
+            errors["host_club_id"] = "Only the student who created this event can make it personal."
+
+    flyer = data.flyer
+    if flyer is not None:
+        if getattr(flyer, "size", 0) > MAX_FLYER_BYTES:
+            errors["flyer"] = "Flyers must be 5 MB or smaller."
+        elif not (getattr(flyer, "content_type", "") or "").startswith("image/"):
+            errors["flyer"] = "Flyers must be an image."
+    return errors
+
+
+EVENT_FIELDS = ("title", "description", "start", "end", "location", "interest_tags", "price",
+           "price_note", "capacity", "visibility", "host_club_id")
+
+
+def create_event(me: User, data: EventInput) -> Event:
+    errors = validate_event(me, data)
+    if errors:
+        raise EventValidationError(errors)
+    ev = Event(created_by=me, **{f: getattr(data, f) for f in EVENT_FIELDS})
+    if data.flyer is not None:
+        ev.flyer = data.flyer
+    ev.save()
+    return ev
+
+
+def update_event(me: User, ev: Event, data: EventInput) -> tuple[Event, list[User]]:
+    """Edit an event. Returns (event, students promoted off the waitlist by a higher capacity)."""
+    if not can_manage(me, ev):
+        raise ServiceError("You can’t edit this event.")
+    with transaction.atomic():
+        locked = Event.objects.select_for_update().get(pk=ev.pk)
+        errors = validate_event(me, data, existing=locked)
+        if errors:
+            raise EventValidationError(errors)
+        for f in EVENT_FIELDS:
+            setattr(locked, f, getattr(data, f))
+        if data.flyer is not None:
+            if locked.flyer:
+                locked.flyer.delete(save=False)
+            locked.flyer = data.flyer
+        locked.updated_at = now()
+        locked.save()
+        promoted = _fill_seats(locked)
+    return locked, promoted
+
+
+def delete_event(me: User, ev: Event) -> None:
+    if not can_manage(me, ev):
+        raise ServiceError("You can’t delete this event.")
+    if ev.flyer:
+        ev.flyer.delete(save=False)
+    ev.delete()  # RSVPs and waitlist entries cascade
+
+
+# ---------------------------------------------------------------- RSVP + waitlist
+
+def _fill_seats(ev: Event) -> list[User]:
+    """Move students from the front of the waitlist into open seats. Call inside a transaction
+    holding the event row lock."""
+    if ev.end <= now():
+        return []
+    promoted = []
+    going = ev.rsvps.count()
+    for entry in ev.waitlist.select_related("user"):
+        if ev.capacity is not None and going >= ev.capacity:
+            break
+        RSVP.objects.get_or_create(event=ev, user=entry.user)
+        entry.delete()
+        promoted.append(entry.user)
+        going += 1
+    return promoted
+
+
+def rsvp(me: User, ev: Event) -> str:
+    """RSVP `me`. Returns "going", or "waitlist" when the event is at capacity. Repeating is harmless."""
+    if not can_see(me, ev):
+        raise ServiceError("This event isn’t available.")
+    with transaction.atomic():
+        ev = Event.objects.select_for_update().get(pk=ev.pk)
+        if ev.is_past:
+            raise ServiceError("This event has already ended.")
+        if ev.created_by_id == me.pk:
+            raise ServiceError("You’re hosting this event.")
+        if ev.rsvps.filter(user=me).exists():
+            return "going"
+        if ev.waitlist.filter(user=me).exists():
+            return "waitlist"
+        if ev.capacity is not None and ev.rsvps.count() >= ev.capacity:
+            WaitlistEntry.objects.create(event=ev, user=me)
+            return "waitlist"
+        RSVP.objects.create(event=ev, user=me)
+        return "going"
+
+
+def cancel_rsvp(me: User, ev: Event) -> User | None:
+    """Leave the guest list or the waitlist. Returns the student promoted into the freed seat, if any."""
+    with transaction.atomic():
+        ev = Event.objects.select_for_update().get(pk=ev.pk)
+        removed, _ = RSVP.objects.filter(event=ev, user=me).delete()
+        if removed:
+            promoted = _fill_seats(ev)
+            return promoted[0] if promoted else None
+        WaitlistEntry.objects.filter(event=ev, user=me).delete()
+        return None
+
+
+def release_user(user: User) -> None:
+    """Account deletion: give up every upcoming seat so the waitlist moves up."""
+    for ev in Event.objects.filter(rsvps__user=user, end__gt=now()).exclude(created_by=user):
+        cancel_rsvp(user, ev)
+
+
+# ---------------------------------------------------------------- filters
+
+WHEN_CHOICES = ("today", "this_week", "weekend", "next_week")
+MINE_CHOICES = ("going", "waitlist", "hosting")
+PRICE_CHOICES = ("free", "paid")
+
+
+def _parse_date(value) -> date | None:
+    try:
+        return date.fromisoformat(value) if value else None
+    except (TypeError, ValueError):
+        return None
+
+
+@dataclass
+class EventFilters:
+    when: str | None = None
+    date_from: date | None = None
+    date_to: date | None = None
+    interests: list[str] = field(default_factory=list)
+    for_me: bool = False
+    price: str | None = None
+    q: str = ""
+    host_club_id: str | None = None
+    mine: str | None = None
+    has_spots: bool = False
+
+    @property
+    def active(self) -> bool:
+        return any((self.when, self.date_from, self.date_to, self.interests, self.for_me, self.price,
+                    self.q, self.host_club_id, self.mine, self.has_spots))
+
+    @classmethod
+    def from_querydict(cls, qd) -> "EventFilters":
+        """Read ?when=&from=&to=&interest=…&for_me=1&price=&q=&host=&mine=&spots=1. Bad values are ignored."""
+        def pick(key, allowed):
+            v = qd.get(key)
+            return v if v in allowed else None
+
+        getlist = qd.getlist if hasattr(qd, "getlist") else (lambda k: qd.get(k) or [])
+        return cls(
+            when=pick("when", WHEN_CHOICES),
+            date_from=_parse_date(qd.get("from")),
+            date_to=_parse_date(qd.get("to")),
+            interests=clean_tags(getlist("interest")),
+            for_me=qd.get("for_me") in ("1", "true", True),
+            price=pick("price", PRICE_CHOICES),
+            q=(qd.get("q") or "").strip()[:80],
+            host_club_id=(qd.get("host") or "").strip() or None,
+            mine=pick("mine", MINE_CHOICES),
+            has_spots=qd.get("spots") in ("1", "true", True),
+        )
+
+    def as_dict(self) -> dict:
+        """Session/JSON-safe copy (dates as ISO strings); from_querydict(as_dict()) round-trips."""
+        return {
+            "when": self.when, "from": self.date_from.isoformat() if self.date_from else None,
+            "to": self.date_to.isoformat() if self.date_to else None, "interest": list(self.interests),
+            "for_me": self.for_me, "price": self.price, "q": self.q, "host": self.host_club_id,
+            "mine": self.mine, "spots": self.has_spots,
+        }
+
+
+def _when_window(when: str) -> tuple[datetime, datetime]:
+    t = today()
+    week_start, week_end = week_bounds(t)
+    if when == "today":
+        return start_of_day(t), start_of_day(t + timedelta(days=1))
+    if when == "this_week":
+        return start_of_day(t), start_of_day(week_end + timedelta(days=1))
+    if when == "weekend":  # Friday 5pm through Sunday night
+        return start_of_day(week_start + timedelta(days=4)) + timedelta(hours=17), start_of_day(week_end + timedelta(days=1))
+    nxt = week_start + timedelta(days=7)  # next_week
+    return start_of_day(nxt), start_of_day(nxt + timedelta(days=7))
+
+
+def filter_events(me: User, f: EventFilters) -> list[Event]:
+    """Upcoming events `me` can see that match every active filter, soonest first.
+    Time filters match any event that overlaps the window."""
+    qs = visible_events(me)
+    if f.when:
+        a, b = _when_window(f.when)
+        qs = qs.filter(start__lt=b, end__gt=a)
+    if f.date_from:
+        qs = qs.filter(end__gt=start_of_day(f.date_from))
+    if f.date_to:
+        qs = qs.filter(start__lt=start_of_day(f.date_to + timedelta(days=1)))
+    if f.price == "free":
+        qs = qs.filter(price=0)
+    elif f.price == "paid":
+        qs = qs.filter(price__gt=0)
+    if f.q:
+        qs = qs.filter(Q(title__icontains=f.q) | Q(description__icontains=f.q) | Q(location__icontains=f.q))
+    if f.host_club_id:
+        qs = qs.filter(host_club_id=f.host_club_id)
+    if f.mine == "going":
+        qs = qs.filter(pk__in=RSVP.objects.filter(user=me).values("event_id"))
+    elif f.mine == "waitlist":
+        qs = qs.filter(pk__in=WaitlistEntry.objects.filter(user=me).values("event_id"))
+    elif f.mine == "hosting":
+        qs = qs.filter(Q(created_by=me) | Q(host_club_id__in=_managed_club_ids(me)))
+    if f.has_spots:
+        qs = qs.filter(Q(capacity__isnull=True) | Q(capacity__gt=F("going_count")))
+    events = list(qs)
+    # Tags live in a JSON list (SQLite has no JSON-contains lookup), so match them in Python.
+    if f.interests:
+        wanted = set(f.interests)
+        events = [e for e in events if wanted & set(e.interest_tags)]
+    if f.for_me:
+        mine = set(me.interests or [])
+        events = [e for e in events if mine & set(e.interest_tags)]
+    return events

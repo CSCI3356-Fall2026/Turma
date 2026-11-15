@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&display=swap">
   <link rel="stylesheet" href="{% asset 'css/app-shell.css' %}">
   <link rel="stylesheet" href="{% asset 'css/editorial.css' %}">
+  <link rel="stylesheet" href="{% asset 'css/events.css' %}">
   {% block head %}{% endblock %}
 </head>
 {# Every page renders a mobile shell (< 768px) and a desktop shell (≥ 768px); CSS shows one. #}
@@ -25,7 +26,6 @@
     {% block mobile %}{% endblock %}
   </main>
   {% block tabbar %}{% include "shell/tabbar.html" %}{% endblock %}
-  {% include "shell/create_sheet.html" %}
   {% include "shell/notif_sheet.html" %}
   {% include "shell/account_sheet.html" %}
   {% include "components/shared_overlays.html" with p="m" %}
@@ -47,6 +47,7 @@
 
 {% include "shell/toast.html" %}
 <script src="{% asset 'js/turma.js' %}" defer></script>
+<script src="{% asset 'js/events.js' %}" defer></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>
