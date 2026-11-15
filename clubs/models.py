@@ -5,6 +5,8 @@ can do what live in clubs.services, never in templates.
 """
 
 from django.db import models
+from django.db.models.signals import pre_delete
+from django.dispatch import receiver
 
 from accounts.models import COLOR_CHOICES, User
 from core.clock import now
@@ -102,3 +104,10 @@ class ClubMessage(models.Model):
 
     class Meta:
         ordering = ["created_at", "pk"]
+
+
+@receiver(pre_delete, sender=Club)
+def delete_club_events(sender, instance, using, **kwargs):
+    from events.models import Event
+
+    Event.objects.using(using).filter(host_club_id=instance.pk).delete()
