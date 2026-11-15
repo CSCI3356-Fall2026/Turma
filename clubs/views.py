@@ -68,6 +68,8 @@ def directory(request: HttpRequest) -> HttpResponse:
 
 
 def detail(request: HttpRequest, club_id: str) -> HttpResponse:
+    from events.services import events_for_club
+
     me = request.user
     club = get_object_or_404(svc.directory(), pk=club_id)
     mine = svc.membership(me, club)
@@ -82,6 +84,7 @@ def detail(request: HttpRequest, club_id: str) -> HttpResponse:
         "leaders": [m for m in people if m.role != Membership.MEMBER],
         "people": people if mine else [],
         "announcements": list(club.announcements.select_related("author")[:20]),
+        "club_events": events_for_club(me, club.pk),
     })
 
 

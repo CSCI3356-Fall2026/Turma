@@ -8,6 +8,7 @@
 {% block mobile %}
 {% include "clubs/_head.html" with p="m" %}
 {% include "clubs/_about.html" with p="m" %}
+{% include "clubs/_events.html" with p="m" %}
 {% include "clubs/_announcements.html" with p="m" %}
 {% include "clubs/_people.html" with p="m" %}
 {% endblock %}
@@ -22,6 +23,7 @@
   <a class="link sm club-back" href="/clubs">{% icon "back" %}All clubs</a>
   {% include "clubs/_head.html" with p="d" %}
   {% include "clubs/_about.html" with p="d" %}
+  {% include "clubs/_events.html" with p="d" %}
   {% include "clubs/_announcements.html" with p="d" %}
 </div>
 <div class="rail">

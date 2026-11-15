@@ -189,7 +189,11 @@ def update_club(me: User, club: Club, **fields: str) -> Club:
 
 def delete_club(me: User, club: Club) -> None:
     _require_president(me, club)
-    club.delete()
+    from events.models import Event
+
+    with transaction.atomic():
+        Event.objects.filter(host_club_id=club.pk).delete()
+        club.delete()
 
 
 # ---------------------------------------------------------------- joining and leaving
@@ -323,6 +327,8 @@ def hand_off_clubs(user: User) -> None:
         with transaction.atomic():
             m.delete()
             if heir is None:
+                from events.models import Event
+                Event.objects.filter(host_club_id=club.pk).delete()
                 club.delete()
             else:
                 heir.role, heir.title = Membership.PRESIDENT, ""
