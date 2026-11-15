@@ -5,7 +5,8 @@ from urllib.parse import quote
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.contrib import messages
 
-PUBLIC_PREFIXES = ("/welcome", "/auth/", "/credits", "/static/", "/media/", "/admin", "/favicon")
+# /dev/login is public so it works signed out; the view itself refuses outside DEBUG on localhost.
+PUBLIC_PREFIXES = ("/welcome", "/auth/", "/credits", "/static/", "/media/", "/admin", "/favicon", "/dev/login")
 
 
 class DemoModesMiddleware:

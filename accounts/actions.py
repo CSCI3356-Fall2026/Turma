@@ -6,6 +6,7 @@ import logging
 from django.conf import settings
 from django.contrib.auth import login, logout
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect
+from django.http.request import split_domain_port
 from django.shortcuts import get_object_or_404, render
 from django.views.decorators.http import require_POST
 
@@ -227,11 +228,19 @@ def signout(request: HttpRequest) -> HttpResponse:
     return HttpResponseRedirect("/welcome")
 
 
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "[::1]"}
+LOCAL_ADDRS = {"127.0.0.1", "::1"}
+
+
 def dev_login(request: HttpRequest, user_id: str = "u_jordan") -> HttpResponse:
-    """Development-only shortcut: log in as any seeded user without Google OAuth."""
-    if not settings.DEBUG:
+    """Development-only shortcut: sign in as a seeded student without Google OAuth.
+
+    It skips sign-in entirely, so it only answers in DEBUG, on this machine (localhost, from a
+    loopback address), and never for staff accounts. Anywhere else it is a 404."""
+    host, _ = split_domain_port(request.get_host())
+    if not (settings.DEBUG and host in LOCAL_HOSTS and request.META.get("REMOTE_ADDR") in LOCAL_ADDRS):
         raise Http404
-    user = get_object_or_404(User, pk=user_id)
+    user = get_object_or_404(User, pk=user_id, is_staff=False, is_superuser=False)
     login(request, user, backend="django.contrib.auth.backends.ModelBackend")
     return HttpResponseRedirect("/clubs")
 
