@@ -6,7 +6,7 @@ docs/events-backend-handoff.txt for the API tour.
 """
 
 from dataclasses import dataclass, field
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from django.db import transaction
@@ -15,7 +15,7 @@ from django.db.models import Count, F, Q, QuerySet
 from accounts.models import User
 from accounts.services import ServiceError, blocked_ids, connected_ids
 from core.clock import now
-from core.fmt import price_text, start_of_day, today, week_bounds
+from core.fmt import et, price_text, start_of_day, today, week_bounds
 from core.interests import INTERESTS
 
 from .hosting import directory
@@ -23,6 +23,7 @@ from .models import CONNECTIONS, MAX_EVENT_TAGS, MEMBERS, PUBLIC, RSVP, VISIBILI
 
 MAX_FLYER_BYTES = 5 * 1024 * 1024
 MAX_PRICE = Decimal("10000")
+LATEST_START = time(22, 30)  # events start by 10:30pm Boston time and end the same day
 VISIBILITIES = {v for v, _ in VISIBILITY_CHOICES}
 
 
@@ -229,6 +230,10 @@ def validate_event(me: User, data: EventInput, existing: Event | None = None) ->
         errors["end"] = "Pick an end time."
     if data.start and data.end and data.end <= data.start:
         errors["end"] = "End time must be after the start."
+    elif data.start and data.end and et(data.end).date() != et(data.start).date():
+        errors["end"] = "Events must end on the same day they start."
+    if data.start and et(data.start).time() > LATEST_START:
+        errors["start"] = "Events can start at 10:30 PM at the latest."
     start_changed = existing is None or (data.start and data.start != existing.start)
     if data.start and start_changed and data.start <= now():
         errors["start"] = "Start time must be in the future."

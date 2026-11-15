@@ -1,7 +1,7 @@
 /* Events frontend. Loaded on every page.
  *  1. RSVP      redraw a card's button and count from the RSVP reply {state, going, waitlist_position}.
  *  2. Overlay   links marked data-ev-overlay open the create/edit form in an overlay (?overlay=1).
- *  3. When      month calendar + start time (+ optional end time) wheels in click-open pickers.
+ *  3. When      native date / start time (+ optional end time) fields → hidden start/end fields.
  *  4. Tags      selected / recently used / popular chips + search; max 3.
  *  5. Form      field errors, banner preview, delete confirm, where to go after saving. */
 (function () {
@@ -132,260 +132,87 @@
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
 
-  // ================================================================== 3. when: calendar + time wheels
-  var ROW = 36;
+  // ================================================================== 3. when: native date + time fields
+  // The fields hold wall-clock Boston times; do date arithmetic in UTC so the browser's own time zone
+  // and daylight saving never shift them. Rules (also enforced in events.services.validate_event):
+  // start by 10:30 PM, end after the start on the same day, 1 hour long unless an end time is set.
+  var LATEST_START = 22 * 60 + 30;
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   var pad = function (n) { return String(n).padStart(2, "0"); };
 
-  // Dates and times are wall-clock Boston times ("2025-10-24T19:00"). Do the arithmetic in UTC so the
-  // browser's own time zone and daylight saving never shift them.
   function parse(s) {
     var m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2}))?/.exec(s || "");
     return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0))) : null;
   }
-  function ymd(d) { return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate()); }
-  function stamp(d) { return ymd(d) + "T" + pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes()); }
-  function addMin(d, n) { return new Date(d.getTime() + n * 60000); }
+  function stamp(d) {
+    return d.getUTCFullYear() + "-" + pad(d.getUTCMonth() + 1) + "-" + pad(d.getUTCDate()) + "T" + pad(d.getUTCHours()) + ":" + pad(d.getUTCMinutes());
+  }
+  function mins(t) { var m = /^(\d{2}):(\d{2})/.exec(t || ""); return m ? +m[1] * 60 + +m[2] : null; }
+  function hhmm(n) { return pad(Math.floor(n / 60)) + ":" + pad(n % 60); }
   function dayLabel(d, today) {
-    var day = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()); // ignore the time of day
-    var diff = Math.round((day - today) / 86400000);
+    var diff = Math.round((d - today) / 86400000);
     if (diff === 0) return "Today";
     if (diff === 1) return "Tomorrow";
     var s = DAYS[d.getUTCDay()] + ", " + MONTHS[d.getUTCMonth()] + " " + d.getUTCDate();
     return d.getUTCFullYear() !== today.getUTCFullYear() ? s + ", " + d.getUTCFullYear() : s;
   }
-  function clock(d) {
-    var h = d.getUTCHours(), m = d.getUTCMinutes();
-    return (h % 12 || 12) + ":" + pad(m) + " " + (h < 12 ? "AM" : "PM");
-  }
+  function clock(n) { var h = Math.floor(n / 60), m = n % 60; return (h % 12 || 12) + ":" + pad(m) + " " + (h < 12 ? "AM" : "PM"); }
 
-  function buildWheel(el, options, value, onChange) {
-    el.innerHTML = options.map(function (o, i) {
-      return '<div class="ev-wheel-opt" role="option" data-i="' + i + '" aria-selected="false">' + esc(o.label) + "</div>";
-    }).join("");
-    el._opts = options;
-    el._onChange = onChange;
-    var idx = Math.max(0, options.findIndex(function (o) { return o.value === value; }));
-    select(el, idx, false, true);
-    var timer = null;
-    el.addEventListener("scroll", function () {
-      clearTimeout(timer);
-      timer = setTimeout(function () {
-        var i = Math.max(0, Math.min(el._opts.length - 1, Math.round(el.scrollTop / ROW)));
-        if (i !== el._index) select(el, i, false, false, false);
-      }, 90);
-    });
-    el.addEventListener("click", function (e) {
-      var opt = e.target.closest(".ev-wheel-opt");
-      if (opt) select(el, +opt.dataset.i, true, false, true);
-    });
-    el.addEventListener("keydown", function (e) {
-      var step = { ArrowDown: 1, ArrowUp: -1, PageDown: 7, PageUp: -7 }[e.key];
-      if (e.key === "Home") step = -el._index;
-      if (e.key === "End") step = el._opts.length - 1 - el._index;
-      if (step === undefined) return;
-      e.preventDefault();
-      select(el, Math.max(0, Math.min(el._opts.length - 1, el._index + step)), true, false, true);
-    });
-    // A wheel built while hidden (the other shell, a collapsed end time) can't scroll yet: line it
-    // up once it becomes visible.
-    if ("IntersectionObserver" in window) {
-      new IntersectionObserver(function (entries) {
-        entries.forEach(function (en) { if (en.isIntersecting) el.scrollTop = el._index * ROW; });
-      }).observe(el);
-    }
-  }
-
-  function select(el, i, smooth, silent, scroll) {
-    el._index = i;
-    $$(".ev-wheel-opt", el).forEach(function (o, j) {
-      o.setAttribute("aria-selected", j === i ? "true" : "false");
-      o.classList.toggle("on", j === i);
-    });
-    var opt = el.children[i];
-    if (opt) el.setAttribute("aria-activedescendant", opt.id || (opt.id = "evw-" + Math.random().toString(36).slice(2, 9)));
-    if (scroll !== false) el.scrollTo({ top: i * ROW, behavior: smooth ? "smooth" : "auto" });
-    if (!silent && el._onChange) el._onChange(el._opts[i].value);
-  }
-
-  function setWheel(el, value) {
-    var i = el._opts.findIndex(function (o) { return o.value === value; });
-    if (i >= 0) select(el, i, true, true);
-  }
-
-  var HOURS = [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(function (h) { return { value: h, label: String(h) }; });
-  var AMPM = [{ value: "AM", label: "AM" }, { value: "PM", label: "PM" }];
-  function minutes(extra) {
-    var list = [];
-    for (var m = 0; m < 60; m += 5) list.push(m);
-    extra.forEach(function (x) { if (list.indexOf(x) === -1) list.push(x); });
-    return list.sort(function (a, b) { return a - b; }).map(function (m) { return { value: m, label: pad(m) }; });
-  }
-  function parts(d) { var h = d.getUTCHours(); return { h: h % 12 || 12, m: d.getUTCMinutes(), a: h < 12 ? "AM" : "PM" }; }
-  function to24(h, a) { return (h % 12) + (a === "PM" ? 12 : 0); }
-
-  var MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
-    "October", "November", "December"];
-  var DAYS_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
-  function initWhen(fs) {
-    if (fs._ready) return;
-    fs._ready = true;
+  function updateWhen(fs, changed) {
     var today = parse(fs.dataset.today);
-    var minDay = parse(fs.dataset.firstDay);
-    var maxDay = new Date(minDay.getTime() + ((+fs.dataset.days || 366) - 1) * 86400000);
-    var start = parse(fs.dataset.start);
-    var end = parse(fs.dataset.end);
-    var state = { date: ymd(start), sh: parts(start).h, sm: parts(start).m, sa: parts(start).a,
-                  eh: parts(end).h, em: parts(end).m, ea: parts(end).a };
-    var toggle = $("[data-end-toggle]", fs);
-    var endSlot = $("[data-end-wheels]", fs);
-    var startIn = $("[data-when-start]", fs), endIn = $("[data-when-end]", fs);
-    var summary = $("[data-when-summary]", fs);
-    var w = function (k) { return $('[data-wheel="' + k + '"]', fs); };
+    var dateIn = $("[data-when-date]", fs);
+    var startT = $('[data-when-time="start"]', fs), endT = $('[data-when-time="end"]', fs);
+    var toggle = $("[data-end-toggle]", fs), slot = $("[data-end-slot]", fs);
+    var hint = $("[data-when-hint]", fs), summary = $("[data-when-summary]", fs);
+    var problem = "";
 
-    function compute() {
-      var s = addMin(parse(state.date), to24(state.sh, state.sa) * 60 + state.sm);
-      var e;
-      if (toggle.checked) {
-        e = addMin(parse(state.date), to24(state.eh, state.ea) * 60 + state.em);
-        if (e <= s) e = addMin(e, 24 * 60); // an end time before the start means the next day
-      } else {
-        e = addMin(s, 60);
-      }
-      startIn.value = stamp(s);
-      endIn.value = stamp(e);
-      $('[data-time-text="start"]', fs).textContent = clock(s);
-      $('[data-time-text="end"]', fs).textContent = clock(e) + (ymd(e) !== ymd(s) ? " (next day)" : "");
-      summary.textContent = dayLabel(s, today) + " · " + clock(s) + " – " + clock(e) + (ymd(e) !== ymd(s) ? " (next day)" : "") +
-        (toggle.checked ? "" : " · 1 hour");
+    var s = mins(startT.value);
+    if (s !== null && s > LATEST_START) {
+      s = LATEST_START;
+      startT.value = hhmm(s);
+      fs._tooLate = true;    // keep the note until they pick another start time
+    } else if (changed === startT && s !== LATEST_START) {
+      fs._tooLate = false;
     }
-    function syncEnd() { // end = start + 1 hour
-      var e = parts(addMin(parse(state.date), to24(state.sh, state.sa) * 60 + state.sm + 60));
-      state.eh = e.h; state.em = e.m; state.ea = e.a;
-      ["eh", "em", "ea"].forEach(function (k) { if (w(k)._opts) setWheel(w(k), state[k]); });
+    if (fs._tooLate) problem = "Events can start at 10:30 PM at the latest.";
+    var on = toggle.checked;
+    if (slot.hasAttribute("data-off") === on) {   // the switch changed: show or empty the Ends slot
+      if (on) slot.removeAttribute("data-off"); else slot.setAttribute("data-off", "");
+      endT.tabIndex = on ? 0 : -1;
+      if (on && changed === toggle && s !== null) endT.value = hhmm(Math.min(s + 60, 23 * 60 + 55));
     }
-    function set(k) { return function (v) { state[k] = v; if (!toggle.checked) syncEnd(); compute(); }; }
-
-    // ---------------------------------------------------------------- calendar
-    var cal = $("[data-cal]", fs);
-    var grid = $("[data-cal-days]", cal);
-    var view = parse(state.date.slice(0, 7) + "-01");
-
-    function monthStart(d) { return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)); }
-    function shiftMonth(d, n) { return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1)); }
-    function inRange(d) { return d >= minDay && d <= maxDay; }
-
-    function renderCal(focusDay) {
-      $("[data-cal-title]", cal).textContent = MONTHS_LONG[view.getUTCMonth()] + " " + view.getUTCFullYear();
-      $("[data-cal-prev]", cal).disabled = monthStart(minDay) >= view;
-      $("[data-cal-next]", cal).disabled = shiftMonth(view, 1) > maxDay;
-      var html = "", lead = view.getUTCDay();
-      for (var i = 0; i < lead; i++) html += '<span class="ev-cal-blank"></span>';
-      var n = new Date(Date.UTC(view.getUTCFullYear(), view.getUTCMonth() + 1, 0)).getUTCDate();
-      var sel = state.date, todayS = ymd(today);
-      var tabDay = sel.slice(0, 7) === ymd(view).slice(0, 7) ? sel : null;
-      for (var d = 1; d <= n; d++) {
-        var day = new Date(Date.UTC(view.getUTCFullYear(), view.getUTCMonth(), d));
-        var v = ymd(day), ok = inRange(day);
-        if (!tabDay && ok) tabDay = v;
-        html += '<button type="button" class="ev-cal-day' + (v === sel ? " on" : "") + (v === todayS ? " today" : "") + '"' +
-          ' data-day="' + v + '" aria-pressed="' + (v === sel) + '" aria-label="' + DAYS_LONG[day.getUTCDay()] + ", " +
-          MONTHS_LONG[day.getUTCMonth()] + " " + d + (v === todayS ? " (today)" : "") + '"' +
-          (ok ? "" : " disabled") + ' tabindex="-1">' + d + "</button>";
-      }
-      grid.innerHTML = html;
-      var t = $('[data-day="' + (focusDay || tabDay) + '"]', grid) || $(".ev-cal-day:not([disabled])", grid);
-      if (t) { t.tabIndex = 0; if (focusDay) t.focus(); }
+    if (!on && s !== null) endT.value = hhmm(s + 60);   // ≤ 11:30 PM, so always the same day
+    var e = mins(endT.value);
+    if (on && s !== null && e !== null && e <= s) {
+      problem = problem || "The end time must be after the start. Events end the same day they start.";
+      endT.setAttribute("aria-invalid", "true");
+    } else {
+      endT.removeAttribute("aria-invalid");
     }
 
-    cal.addEventListener("click", function (e) {
-      if (e.target.closest("[data-cal-prev]")) { view = shiftMonth(view, -1); renderCal(); return; }
-      if (e.target.closest("[data-cal-next]")) { view = shiftMonth(view, 1); renderCal(); return; }
-      var b = e.target.closest("[data-day]");
-      if (b && !b.disabled) { state.date = b.dataset.day; renderCal(state.date); compute(); }
-    });
-    grid.addEventListener("keydown", function (e) {
-      var b = e.target.closest("[data-day]");
-      var step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
-      if (!b || step === undefined) return;
-      e.preventDefault();
-      var next = new Date(parse(b.dataset.day).getTime() + step * 86400000);
-      if (!inRange(next)) return;
-      if (monthStart(next).getTime() !== view.getTime()) view = monthStart(next);
-      renderCal(ymd(next));
-    });
-    renderCal();
-
-    // ---------------------------------------------------------------- time pickers
-    buildWheel(w("sh"), HOURS, state.sh, set("sh"));
-    buildWheel(w("sm"), minutes([state.sm, state.em]), state.sm, set("sm"));
-    buildWheel(w("sa"), AMPM, state.sa, set("sa"));
-    buildWheel(w("eh"), HOURS, state.eh, function (v) { state.eh = v; compute(); });
-    buildWheel(w("em"), minutes([state.sm, state.em]), state.em, function (v) { state.em = v; compute(); });
-    buildWheel(w("ea"), AMPM, state.ea, function (v) { state.ea = v; compute(); });
-
-    function setOff(off) {
-      if (off) { endSlot.setAttribute("data-off", ""); closePops(fs); }
-      else endSlot.removeAttribute("data-off");
-      $("button", endSlot).tabIndex = off ? -1 : 0;
-      endSlot.setAttribute("aria-hidden", off ? "true" : "false");
+    var day = parse(dateIn.value);
+    if (day && s !== null) {
+      $("[data-when-start]", fs).value = stamp(new Date(day.getTime() + s * 60000));
+      if (e !== null) $("[data-when-end]", fs).value = stamp(new Date(day.getTime() + e * 60000));
+      summary.textContent = dayLabel(day, today) + " · " + clock(s) + (e !== null ? " – " + clock(e) : "") + (on ? "" : " · 1 hour");
+    } else {
+      summary.textContent = "";
     }
-    toggle.addEventListener("change", function () {
-      setOff(!toggle.checked);
-      if (toggle.checked) syncEnd();
-      compute();
-    });
-    setOff(!toggle.checked);
-    compute();
+    hint.textContent = problem;
+    hint.hidden = !problem;
   }
 
-  // Time popovers: open on click; close with Done, Escape or a click elsewhere.
-  function closePops(root, except) {
-    $$("[data-time-pop]", root).forEach(function (pop) {
-      if (pop === except || pop.hidden) return;
-      pop.hidden = true;
-      var btn = $('[data-time-btn="' + pop.dataset.timePop + '"]', pop.closest("[data-when]"));
-      if (btn) btn.setAttribute("aria-expanded", "false");
-    });
-  }
-  function openPop(btn) {
-    var fs = btn.closest("[data-when]");
-    var pop = $('[data-time-pop="' + btn.dataset.timeBtn + '"]', fs);
-    closePops(document, pop);
-    var open = pop.hidden;
-    pop.hidden = !open;
-    btn.setAttribute("aria-expanded", open ? "true" : "false");
-    if (open) {
-      $$(".ev-wheel", pop).forEach(function (wh) { wh.scrollTop = wh._index * ROW; });
-      var first = $(".ev-wheel", pop);
-      if (first) first.focus({ preventScroll: true });
-    }
-  }
-  document.addEventListener("click", function (e) {
-    var btn = e.target.closest("[data-time-btn]");
-    if (btn) { openPop(btn); return; }
-    var done = e.target.closest("[data-time-done]");
-    if (done) {
-      var pop = done.closest("[data-time-pop]");
-      closePops(document);
-      var b = $('[data-time-btn="' + pop.dataset.timePop + '"]', pop.closest("[data-when]"));
-      if (b) b.focus();
-      return;
-    }
-    if (!e.target.closest("[data-time-pop]")) closePops(document);
+  function initWhen(fs) { if (!fs._ready) { fs._ready = true; updateWhen(fs, null); } }
+
+  document.addEventListener("change", function (e) {
+    var fs = e.target.closest && e.target.closest("[data-when]");
+    if (fs) updateWhen(fs, e.target);
   });
-  document.addEventListener("keydown", function (e) {
-    if (e.key !== "Escape") return;
-    var pop = $$("[data-time-pop]").filter(function (p) { return !p.hidden; })[0];
-    if (!pop) return;
-    e.preventDefault();
-    e.stopImmediatePropagation(); // close the time picker, not the whole form
-    closePops(document);
-    var b = $('[data-time-btn="' + pop.dataset.timePop + '"]', pop.closest("[data-when]"));
-    if (b) b.focus();
-  }, true);
+  document.addEventListener("input", function (e) {
+    var fs = e.target.closest && e.target.closest("[data-when]");
+    if (fs && e.target.matches("[data-when-date], [data-when-time]")) updateWhen(fs, e.target);
+  });
 
   // ================================================================== 4. tags
   var MAX_TAGS = 3;

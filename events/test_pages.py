@@ -140,11 +140,11 @@ class FormTests(EventTestBase):
         self.assertContains(r, 'action="/events/create"')
         self.assertContains(r, 'name="tags" value="Running"')
         self.assertContains(r, "Post event")
-        self.assertContains(r, "data-cal-days")                  # date: month calendar
-        self.assertContains(r, 'data-time-btn="start"')           # time: click-open wheel
-        self.assertContains(r, 'data-wheel="sh"')
+        self.assertContains(r, 'type="date"')                      # native pickers (Apple's on iPhone)
+        self.assertContains(r, 'type="time" value=')
+        self.assertContains(r, 'max="22:30"')
         self.assertContains(r, "Set an end time")
-        self.assertContains(r, "ev-end-slot\" data-end-wheels data-off")  # no end time: empty slot
+        self.assertContains(r, 'ev-end-slot" data-end-slot data-off')  # no end time: empty slot
 
     def test_overlay_returns_just_the_form(self):
         html = self.client.get("/events/new?overlay=1").content.decode()
@@ -169,6 +169,25 @@ class FormTests(EventTestBase):
         self.assertIn('data-tag-chip="Anime"', html[recent:popular])
         self.assertIn("Search all tags", html)
         self.assertEqual(html[popular:html.index("Search all tags")].count("data-tag-chip="), 10)
+
+    def test_latest_start_is_10_30_pm(self):
+        def post(start_h, start_m, length):
+            start = later(3).replace(hour=start_h, minute=start_m)
+            return self.client.post("/events/create", {
+                "title": "Late", "location": "Here", "tags": ["Parties"], "visibility": "public",
+                "start": start.strftime("%Y-%m-%dT%H:%M"), "end": (start + length).strftime("%Y-%m-%dT%H:%M"),
+            }, **FETCH)
+        self.assertEqual(post(22, 30, timedelta(hours=1)).status_code, 200)
+        r = post(22, 35, timedelta(minutes=30))
+        self.assertEqual(r.json()["errors"]["start"], "Events can start at 10:30 PM at the latest.")
+
+    def test_events_end_the_same_day(self):
+        start = later(3).replace(hour=21, minute=0)
+        r = self.client.post("/events/create", {
+            "title": "Overnight", "location": "Here", "tags": ["Parties"], "visibility": "public",
+            "start": start.strftime("%Y-%m-%dT%H:%M"), "end": (start + timedelta(hours=4)).strftime("%Y-%m-%dT%H:%M"),
+        }, **FETCH)
+        self.assertEqual(r.json()["errors"]["end"], "Events must end on the same day they start.")
 
     def test_edit_shows_end_switch_on_for_custom_length(self):
         ev = make(self.me)  # 2 hours long

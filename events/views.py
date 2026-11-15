@@ -29,7 +29,6 @@ DEFAULT_POPULAR = ["Social Events", "Music", "Sports", "Food & Cooking", "Partie
 POPULAR_COUNT = 10
 RECENT_COUNT = 6
 DEFAULT_LENGTH = timedelta(hours=1)
-WHEEL_DAYS = 366  # the date wheel runs a year ahead
 
 MY_TABS = [("going", "Going"), ("waitlist", "Waitlist"), ("hosting", "Hosting")]
 
@@ -91,7 +90,7 @@ def _visibility_options(can_host: bool) -> list[tuple[str, str, str]]:
 
 
 def _default_start():
-    """The next whole hour (tomorrow 7pm if that's after 11pm)."""
+    """The next whole hour; 7pm instead when that's after 10:30pm (tomorrow) or before 7am."""
     t = et(now()).replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
     if t.hour >= 23 or t.hour < 7:
         t = (t + timedelta(days=1 if t.hour >= 23 else 0)).replace(hour=19)
@@ -115,12 +114,11 @@ def _form_ctx(me, ev: Event | None, p: str) -> dict:
     return {
         "ev": ev, "v": values, "hosts": hosts, "p": p,
         "can_delete": ev is not None,
-        # When: a date wheel, a start-time wheel, and an optional end-time wheel.
+        # When: native date, start time and optional end time fields (1 hour long by default).
         "start_value": start.strftime("%Y-%m-%dT%H:%M"),
         "end_value": end.strftime("%Y-%m-%dT%H:%M"),
         "has_end": ev is not None and (end - start) != DEFAULT_LENGTH,
-        "wheel_first_day": min(today, start.date()).isoformat(),
-        "wheel_days": WHEEL_DAYS,
+        "date_min": min(today, start.date()).isoformat(),
         "today": today.isoformat(),
         # Tags: recently used, popular, and search over the rest.
         "recent_tags": recent,
