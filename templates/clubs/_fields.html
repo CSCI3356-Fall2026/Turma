@@ -46,7 +46,7 @@ checks everything again and sends the page back with `error` if something is off
 {% if is_president %}
 <div class="club-danger stack">
   <div class="h3">Delete club</div>
-  <p class="sm muted" style="margin:0">This removes the club, its members list and its announcements for good.</p>
+  <p class="sm muted" style="margin:0">This removes the club, its members, announcements, chat, and hosted events for good.</p>
   <form method="post" action="/clubs/{{ club.pk }}/delete" data-ajax data-confirm="{{ p }}-delete-club">{% csrf_token %}<input type="hidden" name="_err" value="Couldn't delete the club. Try again."><button class="btn sm danger">Delete {{ club.name }}</button></form>
 </div>
 {% endif %}

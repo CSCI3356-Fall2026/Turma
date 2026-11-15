@@ -40,6 +40,14 @@ class ClubBase(TestCase):
 
 
 class CreateAndEditTests(ClubBase):
+    def test_deleting_clubs_in_bulk_removes_hosted_events(self):
+        from events.models import Event
+        from events.tests import make
+
+        event = make(self.ava, host_club_id=self.club.pk)
+        Club.objects.filter(pk=self.club.pk).delete()
+        self.assertFalse(Event.objects.filter(pk=event.pk).exists())
+
     def test_creator_becomes_president(self):
         self.assertEqual(svc.role_of(self.ava, self.club), "president")
         self.assertEqual(self.club.initials, "HFS")

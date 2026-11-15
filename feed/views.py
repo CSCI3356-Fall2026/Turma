@@ -22,23 +22,26 @@ EMPTY = {
 }
 
 
-def home_events(me, tab: str):
+def home_events(me, tab: str, filters=None):
+    filters = filters or ev_svc.EventFilters()
     if tab == "for_you":
-        return ev_svc.filter_events(me, ev_svc.EventFilters(for_me=True))
+        filters.for_me = True
+    events = ev_svc.filter_events(me, filters)
     if tab == "friends":
         ids = connected_ids(me)
-        return list(ev_svc.visible_events(me)
-                    .filter(Q(created_by_id__in=ids) | Q(rsvps__user_id__in=ids)).distinct())
-    return ev_svc.filter_events(me, ev_svc.EventFilters())
+        friend_events = set(ev_svc.visible_events(me).filter(Q(created_by_id__in=ids) | Q(rsvps__user_id__in=ids)).values_list("pk", flat=True))
+        return [event for event in events if event.pk in friend_events]
+    return events
 
 
 def home(request):
     me = request.user
     tab = request.GET.get("tab") if request.GET.get("tab") in dict(TABS) else "all"
+    filters = ev_svc.EventFilters.from_querydict(request.GET)
     return render(request, "feed/home.html", {
         "greeting_line": f"{greeting()}, {first_name(me.name)}",
-        "tab": tab, "tabs": TABS, "empty": EMPTY[tab],
-        "cards": card_views(me, home_events(me, tab)),
+        "tab": tab, "tabs": TABS, "empty": ("No matching events", "Try changing your filters.") if filters.active else EMPTY[tab],
+        "cards": card_views(me, home_events(me, tab, filters)), "filters": filters,
     })
 
 

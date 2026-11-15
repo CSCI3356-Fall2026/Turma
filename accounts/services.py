@@ -631,6 +631,9 @@ def save_preferences(me: User, data) -> None:
         if data.get(key) in PRIVACY_LONG:
             setattr(me, key, data.get(key))
             fields.append(key)
+    if data.get("privacy_clubs") in ("connections", "private"):
+        me.privacy_clubs = data.get("privacy_clubs")
+        fields.append("privacy_clubs")
     if fields:
         me.save(update_fields=fields)
 

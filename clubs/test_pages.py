@@ -44,6 +44,50 @@ class ClubPageTests(ClubBase):
     def url(self, suffix=""):
         return f"/clubs/{self.club.pk}{suffix}"
 
+    def test_chat_members_can_post_without_connections(self):
+        self.client.force_login(self.sam)
+        self.assertContains(self.client.get(self.url()), self.url("/chat"))
+        response = self.client.post(self.url("/chat"), {"text": "Hello club"})
+        self.assertRedirects(response, self.url("/chat"))
+        self.client.force_login(self.maya)
+        self.assertContains(self.client.get(self.url("/chat")), "Hello club")
+
+    def test_chat_hides_blocked_messages_and_requires_membership(self):
+        self.client.force_login(self.sam)
+        self.client.post(self.url("/chat"), {"text": "Hidden message"})
+        self.maya.blocked.add(self.sam)
+        self.client.force_login(self.maya)
+        self.assertNotContains(self.client.get(self.url("/chat")), "Hidden message")
+        self.client.post(self.url("/chat"), {"text": "Other hidden message"})
+        self.client.force_login(self.sam)
+        self.assertNotContains(self.client.get(self.url("/chat")), "Other hidden message")
+        self.client.force_login(self.riley)
+        self.assertEqual(self.client.get(self.url("/chat")).status_code, 404)
+        self.assertEqual(self.client.post(self.url("/chat"), {"text": "No"}).status_code, 404)
+        self.client.force_login(self.sam)
+        self.client.post(self.url("/leave"))
+        self.assertEqual(self.client.get(self.url("/chat")).status_code, 404)
+
+    def test_chat_rejects_blank_message(self):
+        self.client.force_login(self.sam)
+        self.assertEqual(self.client.post(self.url("/chat"), {"text": "   "}).status_code, 400)
+
+    def test_club_page_lists_only_visible_upcoming_club_events(self):
+        from events.tests import make, later
+        from datetime import timedelta
+
+        public = make(self.ava, title="Club open house", host_club_id=self.club.pk)
+        private = make(self.ava, title="Members screening", host_club_id=self.club.pk, visibility="members")
+        past = later(-2)
+        make(self.ava, title="Past screening", host_club_id=self.club.pk, start=past, end=past + timedelta(hours=1))
+        self.client.force_login(self.riley)
+        response = self.client.get(self.url())
+        self.assertContains(response, f'href="/events/{public.pk}"')
+        self.assertNotContains(response, "Members screening")
+        self.assertNotContains(response, "Past screening")
+        self.client.force_login(self.sam)
+        self.assertContains(self.client.get(self.url()), f'href="/events/{private.pk}"')
+
     def test_outsider_sees_leaders_but_not_members(self):
         self.client.force_login(self.riley)
         r = self.client.get(self.url())
@@ -90,6 +134,15 @@ class ClubPageTests(ClubBase):
         self.client.post(self.url("/cancel"))
         self.assertFalse(svc.has_requested(self.riley, self.club))
 
+    def test_join_and_leave_update_profile_clubs(self):
+        self.client.force_login(self.riley)
+        profile = "/profile?tab=clubs"
+        self.assertNotContains(self.client.get(profile), f'href="{self.url()}"')
+        self.client.post(self.url("/join"))
+        self.assertContains(self.client.get(profile), f'href="{self.url()}"')
+        self.client.post(self.url("/leave"))
+        self.assertNotContains(self.client.get(profile), f'href="{self.url()}"')
+
     def test_president_cannot_leave_through_the_page(self):
         self.client.force_login(self.ava)
         r = self.client.post(self.url("/leave"), HTTP_X_REQUESTED_WITH="fetch")
@@ -102,6 +155,21 @@ class ClubPageTests(ClubBase):
 
 
 class CreateEditPageTests(ClubBase):
+    def test_deleting_club_deletes_events_and_rsvps(self):
+        from events.models import Event, RSVP, WaitlistEntry
+        from events.tests import make
+
+        event = make(self.ava, host_club_id=self.club.pk)
+        other = make(self.ava, title="Personal event")
+        RSVP.objects.create(event=event, user=self.sam)
+        WaitlistEntry.objects.create(event=event, user=self.maya)
+        self.client.force_login(self.ava)
+        self.assertContains(self.client.get(f"/clubs/{self.club.pk}/edit"), "hosted events")
+        self.client.post(f"/clubs/{self.club.pk}/delete")
+        self.assertFalse(Event.objects.filter(pk=event.pk).exists())
+        self.assertFalse(RSVP.objects.filter(event_id=event.pk).exists())
+        self.assertFalse(WaitlistEntry.objects.filter(event_id=event.pk).exists())
+        self.assertTrue(Event.objects.filter(pk=other.pk).exists())
     def test_start_a_club(self):
         self.client.force_login(self.riley)
         self.assertContains(self.client.get("/clubs/new"), "Start club")

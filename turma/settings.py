@@ -136,4 +136,4 @@ DEMO_CLOCK = os.environ.get("DEMO_CLOCK", "on") != "off"
 
 # Dotted path to the clubs feature's events.hosting.ClubDirectory implementation.
 # None = clubs not built yet: nobody can post events under a club or group.
-EVENTS_CLUB_DIRECTORY = None
+EVENTS_CLUB_DIRECTORY = "clubs.event_directory.ClubDirectory"
