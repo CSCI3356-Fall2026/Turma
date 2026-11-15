@@ -140,14 +140,15 @@ class Command(BaseCommand):
         PostComment.objects.create(post=post, author=users["u_theo"], text="I’m in, see you at the gate.", created_at=mins_ago(12))
         Post.objects.create(id="p_amara", author_user=users["u_amara"], body="Looking for a study partner.",
             interest_tags=["Coding", "AI"], created_at=hours_ago(1))
-        # Events (backend only for now; no pages render them yet).
+        # Events. The tempo run is posted by Mateo as BC Running Club (he's its president).
         def event(eid, creator, title, start, hours, location, tags, **extra):
             return Event.objects.create(id=eid, created_by=users[creator], title=title, start=start,
                 end=start + timedelta(hours=hours), location=location, interest_tags=tags,
                 created_at=days_ago(3), **extra)
 
-        run = event("e_tempo_run", "u_maya", "Saturday tempo run", at(2025, 10, 18, 9), 1.5,
-            "Gasson Hall steps", ["Running", "Fitness"], description="Easy 5 miles around the reservoir.")
+        run = event("e_tempo_run", "u_mateo", "Saturday tempo run", at(2025, 10, 18, 9), 1.5,
+            "Gasson Hall steps", ["Running", "Fitness"], description="Easy 5 miles around the reservoir.",
+            host_club_id="c_run")
         hack = event("e_mini_hack", "u_priya_n", "Mini hackathon: AI for campus", at(2025, 10, 22, 18), 4,
             "O'Neill Library, 3rd floor", ["Coding", "AI"], capacity=3, price_note="Pizza provided",
             description="Teams of two, three-hour build, short demos at the end.")
