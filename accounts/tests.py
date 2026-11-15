@@ -41,6 +41,14 @@ class SeededTestCase(TestCase):
 # ---------------------------------------------------------------- profile
 
 class ProfileTests(SeededTestCase):
+    def test_clubs_tab_shows_own_memberships(self):
+        from clubs.services import create_club
+
+        club = create_club(self.jordan, name="Profile Chess Club", category="Games & fandom", description="Chess.")
+        html = self.text(self.client.get("/profile?tab=clubs"))
+        self.assertIn(f'href="/clubs/{club.pk}"', html)
+        self.assertIn("Profile Chess Club", html)
+
     def test_interests_sit_right_under_major_minor_and_year(self):
         html = self.text(self.client.get("/profile"))
         line = html.index("Computer Science major · Economics minor · Class of 2029")
@@ -60,7 +68,7 @@ class ProfileTests(SeededTestCase):
             self.assertEqual(order, sorted(order))
             self.assertIn(f'id="{p}-p-upcoming" role="tabpanel" class="stack" hidden', html)
         self.assertIn("Your listings will show up here once Marketplace launches.", html)
-        self.assertEqual(html.count("Coming soon"), 4)  # Clubs + Marketplace placeholders × mobile + desktop
+        self.assertEqual(html.count("Coming soon"), 2)  # Marketplace placeholder × mobile + desktop
         self.assertIn('id="d-p-upcoming" role="tabpanel"', html)  # Upcoming is live (event cards)
 
     def test_profile_tab_param_opens_that_tab(self):

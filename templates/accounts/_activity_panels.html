@@ -5,6 +5,12 @@
   {% include "accounts/_activity_panel.html" with id=p|add:"-p-listings" value="listings" glyph="bag" title="Marketplace" text=who|add:"’s listings will show up here once Marketplace launches." %}
 {% else %}
   {% include "events/_profile_upcoming.html" with who="" %}
-  {% include "accounts/_activity_panel.html" with id=p|add:"-p-clubs" value="clubs" glyph="users" title="Clubs" text="Clubs you join will show up here once Clubs launches." %}
+  <div id="{{ p }}-p-clubs" role="tabpanel" class="stack"{% if tab != 'clubs' %} hidden{% endif %}>
+    {% for membership in profile_clubs %}
+      <div class="card pad"><a href="/clubs/{{ membership.club.pk }}">{{ membership.club.name }}</a></div>
+    {% empty %}
+      <div class="card pad">You haven’t joined a club yet. <a href="/clubs">Find clubs</a></div>
+    {% endfor %}
+  </div>
   {% include "accounts/_activity_panel.html" with id=p|add:"-p-listings" value="listings" glyph="bag" title="Marketplace" text="Your listings will show up here once Marketplace launches." %}
 {% endif %}

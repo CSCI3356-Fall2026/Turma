@@ -226,6 +226,7 @@ def _profile_ctx(request: HttpRequest) -> dict:
         # Events this student RSVP'd to that haven't ended (the "Upcoming events" tab).
         "upcoming_events": upcoming_for_user(me, me),
         "upcoming_cards": card_views(me, upcoming_for_user(me, me)),
+        "profile_clubs": me.club_memberships.select_related("club").order_by("club__name"),
     }
 
 
