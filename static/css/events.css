@@ -1,0 +1,76 @@
+/* Event cards (/events) and the event page (/events/<id>).
+   Cards keep rounded corners on purpose: editorial.css squares only the classes it lists. */
+
+.ev-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:24px;align-items:start}
+
+.ev-card{
+  height:392px;display:flex;flex-direction:column;overflow:hidden;
+  background:var(--card);border:1px solid var(--line);border-radius:18px;
+  box-shadow:0 1px 2px rgba(60,20,25,.05),0 8px 24px rgba(60,20,25,.06);
+}
+.ev-banner{height:156px;flex:none;background:var(--line)}
+.ev-banner img{display:block;width:100%;height:100%;object-fit:cover}
+.ev-body{flex:1;min-height:0;padding:0 18px 16px;display:flex;flex-direction:column}
+
+/* Top row: date tile (half over the banner) on the left, RSVP + count on the right. */
+.ev-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.ev-date{
+  margin-top:-38px;width:66px;height:72px;flex:none;position:relative;
+  background:#fff;border:1px solid var(--line);border-radius:15px;box-shadow:0 6px 16px rgba(28,21,23,.16);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+}
+.ev-dow{font-size:11.5px;font-weight:700;letter-spacing:.06em;color:#B3261E;line-height:1}
+.ev-day{font-size:34px;font-weight:400;letter-spacing:-.02em;line-height:1.05;color:var(--text)}
+.ev-rsvp{flex:none;padding-top:14px;display:flex;flex-direction:column;align-items:center;gap:5px}
+.ev-rsvp form{margin:0}
+.ev-count{white-space:nowrap;text-align:center;font-size:12.5px;font-weight:500;color:#6E6669}
+
+.ev-btn{
+  height:36px;padding:0 18px;border-radius:999px;font:inherit;font-size:14px;font-weight:700;
+  display:inline-flex;align-items:center;gap:6px;white-space:nowrap;cursor:pointer;
+}
+.ev-btn .ic{width:14px;height:14px}
+.ev-btn .ic svg{stroke-width:3}
+.ev-btn-fill{border:0;background:var(--maroon);color:#fff}
+.ev-btn-fill:hover{background:var(--maroon-d)}
+.ev-btn-line{border:1.5px solid var(--maroon);background:#fff;color:var(--maroon);padding:0 14px}
+.ev-btn-line:hover{background:var(--hover)}
+.ev-btn-off{border:0;background:#E6E2DE;color:#7A7174;cursor:not-allowed}
+.ev-btn[aria-busy=true]{opacity:.6}
+.ev-btn:focus-visible,.ev-name:focus-visible,.ev-more:focus-visible,.ev-host:focus-visible{outline:2px solid var(--maroon);outline-offset:2px}
+
+/* Title (one line) and description (two lines, cut in Python after the first sentence). */
+.ev-name{
+  display:block;margin-top:6px;font-size:19px;font-weight:700;letter-spacing:-.01em;line-height:1.25;color:var(--text);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.ev-name:hover{text-decoration:underline;color:var(--maroon)}
+.ev-desc{margin:6px 0 0;height:41px;overflow:hidden;font-size:14px;line-height:1.45;color:#4A4144}
+.ev-more{color:var(--maroon);font-weight:600}
+.ev-more:hover{text-decoration:underline;color:var(--maroon-d)}
+
+/* Footer: full date + time (left), host organisation (right). */
+.ev-foot{margin-top:auto;padding-top:12px;border-top:1px solid #EFE9E2;display:flex;justify-content:space-between;align-items:center;gap:12px}
+.ev-when{display:flex;flex-direction:column;gap:3px;font-size:13px;font-weight:600;line-height:1.3;color:#4A4144;white-space:nowrap}
+.ev-when>span{display:flex;align-items:center;gap:6px}
+.ev-when .ic{width:14px;height:14px;color:var(--maroon)}
+.ev-host{display:flex;align-items:center;gap:8px;min-width:0;color:var(--text)}
+.ev-host-av{width:26px;height:26px;flex:none;border-radius:999px;background:#F0EDE9;color:var(--maroon);font-size:11px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.ev-host-name{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ev-host:hover .ev-host-name{text-decoration:underline}
+
+/* Event page: same pieces, no fixed height. */
+.ev-page{height:auto;max-width:720px;width:100%}
+.ev-page .ev-banner{height:260px}
+.ev-title{margin:10px 0 0;font-size:26px;font-weight:700;letter-spacing:-.015em;line-height:1.2;font-family:inherit}
+.ev-when-lg{margin-top:12px;font-size:14px}
+.ev-full-desc{margin:16px 0;font-size:15px;line-height:1.55;color:#2E2629}
+.ev-page .chips{margin-bottom:16px}
+.ev-page .ev-foot{margin-top:8px}
+
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+
+@media (max-width:767px){
+  .ev-grid{grid-template-columns:minmax(0,1fr);gap:16px}
+  .ev-page .ev-banner{height:190px}
+}

@@ -1,0 +1,20 @@
+{# RSVP control for one viewer, by events.services.rsvp_state. Needs `ev` and `card`. #}
+{% if card.state == "open" %}
+<form method="post" action="/events/{{ ev.pk }}/rsvp" data-ajax data-rsvp>{% csrf_token %}
+  <button type="submit" class="ev-btn ev-btn-fill" aria-label="RSVP to {{ ev.title }}">RSVP</button>
+</form>
+{% elif card.state == "going" %}
+<form method="post" action="/events/{{ ev.pk }}/rsvp/cancel" data-ajax data-rsvp>{% csrf_token %}
+  <button type="submit" class="ev-btn ev-btn-line" aria-label="You’re going to {{ ev.title }}. Cancel RSVP">{% icon "check" %}Going</button>
+</form>
+{% elif card.state == "waitlist" %}
+<form method="post" action="/events/{{ ev.pk }}/rsvp/cancel" data-ajax data-rsvp>{% csrf_token %}
+  <button type="submit" class="ev-btn ev-btn-line" aria-label="You’re number {{ card.waitlist_position }} on the waitlist. Leave the waitlist">Waitlist #{{ card.waitlist_position }}</button>
+</form>
+{% elif card.state == "full" %}
+<button type="button" class="ev-btn ev-btn-off" disabled aria-disabled="true" title="This event is full">RSVP</button>
+{% elif card.state == "host" %}
+<span class="ev-btn ev-btn-off">Hosting</span>
+{% else %}
+<button type="button" class="ev-btn ev-btn-off" disabled aria-disabled="true">Ended</button>
+{% endif %}

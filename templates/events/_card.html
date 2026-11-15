@@ -1,0 +1,24 @@
+{# One event card. `c` is an events.views.CardView. Every card is the same size, whatever was typed. #}
+{% with ev=c.event card=c.card %}
+<article class="ev-card" id="ev-{{ ev.pk }}" data-ev-card data-cap="{{ ev.capacity|default_if_none:'' }}" aria-labelledby="ev-{{ ev.pk }}-t">
+  <div class="ev-banner"><img src="{{ c.banner }}" alt="{{ c.banner_alt }}" loading="lazy"></div>
+  <div class="ev-body">
+    <div class="ev-top">
+      <div class="ev-date" aria-label="{{ c.full_date }}"><span class="ev-dow" aria-hidden="true">{{ c.dow }}</span><span class="ev-day" aria-hidden="true">{{ c.day }}</span></div>
+      <div class="ev-rsvp">
+        {% include "events/_rsvp.html" %}
+        <span class="ev-count" data-ev-count>{{ c.count }}</span>
+      </div>
+    </div>
+    <a class="ev-name" id="ev-{{ ev.pk }}-t" href="/events/{{ ev.pk }}" title="{{ ev.title }}">{{ ev.title }}</a>
+    <p class="ev-desc">{{ c.blurb }}{% if c.blurb %} {% endif %}<a class="ev-more" href="/events/{{ ev.pk }}">View more<span class="sr-only"> about {{ ev.title }}</span></a></p>
+    <div class="ev-foot">
+      <div class="ev-when">
+        <span>{% icon "cal" %}{{ c.full_date }}</span>
+        <span>{% icon "clock" %}{{ c.time }}</span>
+      </div>
+      <a class="ev-host" href="{{ c.host_url }}"><span class="ev-host-av" aria-hidden="true">{{ c.host_initials }}</span><span class="ev-host-name">{{ card.host_name }}</span></a>
+    </div>
+  </div>
+</article>
+{% endwith %}

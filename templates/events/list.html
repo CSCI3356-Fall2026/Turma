@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block title %}Events{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% asset 'css/events.css' %}">{% endblock %}
+
+{% block m_header %}
+<div class="mhdr"><span class="ttl sp">Events</span></div>
+{% endblock %}
+
+{% block mobile %}
+{% include "events/_grid.html" %}
+{% endblock %}
+
+{% block d_body_class %}one{% endblock %}
+{% block desktop %}
+<div class="col">
+  <h1 class="h1">Events</h1>
+  {% include "events/_grid.html" %}
+</div>
+{% endblock %}
+
+{% block scripts %}<script src="{% asset 'js/events.js' %}" defer></script>{% endblock %}

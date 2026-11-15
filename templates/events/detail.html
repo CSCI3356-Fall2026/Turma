@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block title %}{{ c.event.title }}{% endblock %}
+{% block head %}<link rel="stylesheet" href="{% asset 'css/events.css' %}">{% endblock %}
+{# A simple event page so the card's title and "View more" links have somewhere to go. #}
+
+{% block m_header %}
+<div class="mhdr"><a class="iconbtn plain" href="/events" aria-label="Back to events" data-back>{% icon "back" %}</a><span class="ttl sp">Event</span></div>
+{% endblock %}
+
+{% block mobile %}{% include "events/_detail.html" %}{% endblock %}
+{% block d_body_class %}one{% endblock %}
+{% block desktop %}<div class="col">{% include "events/_detail.html" %}</div>{% endblock %}
+{% block scripts %}<script src="{% asset 'js/events.js' %}" defer></script>{% endblock %}

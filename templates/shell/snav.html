@@ -4,7 +4,7 @@
   {% with s=shell.side %}
   <a class="side-link{% if s == 'home' %} on{% endif %}" href="/"{% if s == 'home' %} aria-current="page"{% endif %}>{% icon "home" %}<span>Home</span></a>
   <button type="button" class="side-link nav-placeholder" disabled aria-disabled="true" title="Not available yet">{% icon "cal" %}<span>Calendar</span></button>
-  <button type="button" class="side-link nav-placeholder" disabled aria-disabled="true" title="Not available yet">{% icon "ticket" %}<span>Events</span></button>
+  <a class="side-link{% if s == 'events' %} on{% endif %}" href="/events"{% if s == 'events' %} aria-current="page"{% endif %}>{% icon "ticket" %}<span>Events</span></a>
   <button type="button" class="side-link nav-placeholder" disabled aria-disabled="true" title="Not available yet">{% icon "bag" %}<span>Market</span></button>
   <button type="button" class="side-link nav-placeholder" disabled aria-disabled="true" title="Not available yet">{% icon "users" %}<span>Clubs</span></button>
   <a class="side-link{% if s == 'messages' %} on{% endif %}" href="/messages"{% if s == 'messages' %} aria-current="page"{% endif %}>{% icon "chat" %}<span>Messages</span></a>
