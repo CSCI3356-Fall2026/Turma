@@ -44,6 +44,31 @@ class ClubPageTests(ClubBase):
     def url(self, suffix=""):
         return f"/clubs/{self.club.pk}{suffix}"
 
+    def test_chat_members_can_post_without_connections(self):
+        self.client.force_login(self.sam)
+        self.assertContains(self.client.get(self.url()), self.url("/chat"))
+        response = self.client.post(self.url("/chat"), {"text": "Hello club"})
+        self.assertRedirects(response, self.url("/chat"))
+        self.client.force_login(self.maya)
+        self.assertContains(self.client.get(self.url("/chat")), "Hello club")
+
+    def test_chat_hides_blocked_messages_and_requires_membership(self):
+        self.client.force_login(self.sam)
+        self.client.post(self.url("/chat"), {"text": "Hidden message"})
+        self.maya.blocked.add(self.sam)
+        self.client.force_login(self.maya)
+        self.assertNotContains(self.client.get(self.url("/chat")), "Hidden message")
+        self.client.force_login(self.riley)
+        self.assertEqual(self.client.get(self.url("/chat")).status_code, 404)
+        self.assertEqual(self.client.post(self.url("/chat"), {"text": "No"}).status_code, 404)
+        self.client.force_login(self.sam)
+        self.client.post(self.url("/leave"))
+        self.assertEqual(self.client.get(self.url("/chat")).status_code, 404)
+
+    def test_chat_rejects_blank_message(self):
+        self.client.force_login(self.sam)
+        self.assertEqual(self.client.post(self.url("/chat"), {"text": "   "}).status_code, 400)
+
     def test_outsider_sees_leaders_but_not_members(self):
         self.client.force_login(self.riley)
         r = self.client.get(self.url())

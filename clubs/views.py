@@ -19,10 +19,10 @@ from django.urls import path
 from django.views.decorators.http import require_POST
 
 from accounts.models import User
-from accounts.services import ServiceError
+from accounts.services import ServiceError, blocked_ids
 from . import actions
 from . import services as svc
-from .models import Club, Membership
+from .models import Club, ClubMessage, Membership
 
 
 @dataclass
@@ -83,6 +83,24 @@ def detail(request: HttpRequest, club_id: str) -> HttpResponse:
         "people": people if mine else [],
         "announcements": list(club.announcements.select_related("author")[:20]),
     })
+
+
+def chat(request: HttpRequest, club_id: str) -> HttpResponse:
+    club = get_object_or_404(Club, pk=club_id)
+    if not svc.is_member(request.user, club):
+        raise Http404
+    error = ""
+    if request.method == "POST":
+        text = request.POST.get("text", "").strip()
+        if not text or len(text) > 2000:
+            error = "Enter a message of up to 2000 characters."
+        else:
+            ClubMessage.objects.create(club=club, sender=request.user, text=text)
+            return HttpResponseRedirect(f"/clubs/{club.pk}/chat")
+    elif request.method != "GET":
+        return HttpResponse(status=405)
+    chat_messages = club.chat_messages.exclude(sender_id__in=blocked_ids(request.user)).select_related("sender")
+    return render(request, "clubs/chat.html", {"club": club, "chat_messages": chat_messages, "error": error}, status=400 if error else 200)
 
 
 FIELDS = ("name", "category", "description", "meets", "privacy")
@@ -180,6 +198,7 @@ def photo(request: HttpRequest, club_id: str) -> JsonResponse:
 urlpatterns = [
     path("clubs", directory, name="clubs"),
     path("clubs/new", new, name="club_new"),
+    path("clubs/<str:club_id>/chat", chat, name="club_chat"),
     path("clubs/<str:club_id>/edit", edit, name="club_edit"),
     path("clubs/<str:club_id>/delete", actions.delete),
     path("clubs/<str:club_id>/photo", photo, name="club_photo"),

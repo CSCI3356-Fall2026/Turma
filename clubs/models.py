@@ -92,3 +92,13 @@ class Announcement(models.Model):
 
     class Meta:
         ordering = ["-created_at", "-pk"]
+
+
+class ClubMessage(models.Model):
+    club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="chat_messages")
+    sender = models.ForeignKey(User, on_delete=models.CASCADE)
+    text = models.TextField(max_length=2000)
+    created_at = models.DateTimeField(default=now)
+
+    class Meta:
+        ordering = ["created_at", "pk"]

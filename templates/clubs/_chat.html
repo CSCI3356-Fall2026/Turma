@@ -1,0 +1,16 @@
+<div class="card pad stack">
+  <a href="/clubs/{{ club.pk }}">← {{ club.name }}</a>
+  <h1 class="h2">Club chat</h1>
+  {% for message in chat_messages %}
+    <div><b>{{ message.sender.name }}</b> <span class="xs muted">{{ message.created_at|rel_ago }}</span><p>{{ message.text|linebreaksbr }}</p></div>
+  {% empty %}
+    <p>No messages yet.</p>
+  {% endfor %}
+  <form method="post" class="stack">
+    {% csrf_token %}
+    {% if error %}<div class="state err">{{ error }}</div>{% endif %}
+    <label for="{{ p }}-chat-text">Message</label>
+    <textarea id="{{ p }}-chat-text" name="text" maxlength="2000" required></textarea>
+    <button class="btn">Send</button>
+  </form>
+</div>
