@@ -1,13 +1,12 @@
 {% extends "base.html" %}
 {% block title %}{% if ev %}Edit event{% else %}New event{% endif %}{% endblock %}
-{# Create (/events/new) and edit (/events/<id>/edit). Posts to the backend actions; events.js shows errors. #}
+{# Full-page fallback for /events/new and /events/<id>/edit (opened directly or without JavaScript). #}
+{# Normally the same form opens as an overlay; see static/js/events.js.                              #}
 
 {% block m_header %}
-<div class="mhdr"><a class="iconbtn plain" href="{% if ev %}/events/{{ ev.pk }}{% else %}/events{% endif %}" aria-label="Back" data-back>{% icon "back" %}</a><span class="ttl sp">{% if ev %}Edit event{% else %}New event{% endif %}</span></div>
+<div class="mhdr"><a class="iconbtn plain" href="{% if ev %}/events/{{ ev.pk }}{% else %}/{% endif %}" aria-label="Back" data-back>{% icon "back" %}</a><span class="ttl sp">{% if ev %}Edit event{% else %}New event{% endif %}</span></div>
 {% endblock %}
-{% block mobile %}{% include "events/_form.html" with p="m" %}{% endblock %}
-{% block m_overlays %}{% if ev %}{% include "components/confirm.html" with id="m-ev-delete" kind="sheet" title="Delete this event?" text="Everyone who RSVP’d or is on the waitlist loses their spot. This can’t be undone." keep="Keep event" go="Delete event" danger=True %}{% endif %}{% endblock %}
+{% block mobile %}<div class="card pad">{% include "events/_form.html" with p="m" %}</div>{% endblock %}
 
 {% block d_body_class %}one{% endblock %}
-{% block desktop %}<div class="col" style="max-width:720px">{% include "events/_form.html" with p="d" %}</div>{% endblock %}
-{% block d_overlays %}{% if ev %}{% include "components/confirm.html" with id="d-ev-delete" kind="modal" title="Delete this event?" text="Everyone who RSVP’d or is on the waitlist loses their spot. This can’t be undone." keep="Keep event" go="Delete event" danger=True %}{% endif %}{% endblock %}
+{% block desktop %}<div class="col" style="max-width:720px"><div class="card pad">{% include "events/_form.html" with p="d" %}</div></div>{% endblock %}

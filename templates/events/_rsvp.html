@@ -25,7 +25,7 @@ static/js/events.js builds the same markup after an RSVP changes; keep the two i
   <button type="submit" class="ev-btn ev-btn-waiting" aria-label="You’re number {{ card.waitlist_position }} on the waitlist for {{ ev.title }}. Leave the waitlist">Waitlist #{{ card.waitlist_position }}</button>
 </form>
 {% elif card.state == "host" %}
-<a class="ev-btn ev-btn-line" href="/events/{{ ev.pk }}/edit" aria-label="Edit {{ ev.title }}">Edit</a>
+<a class="ev-btn ev-btn-line" href="/events/{{ ev.pk }}/edit" data-ev-overlay aria-label="Edit {{ ev.title }}">Edit</a>
 {% else %}
 <button type="button" class="ev-btn ev-btn-off" disabled aria-disabled="true">Ended</button>
 {% endif %}

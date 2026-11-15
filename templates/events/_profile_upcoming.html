@@ -7,7 +7,7 @@
       <span style="width:44px;height:44px;background:var(--line);display:grid;place-items:center;font-size:20px" aria-hidden="true">{% icon "ticket" %}</span>
       <div class="h3">Upcoming events</div>
       <div class="sm muted">{% if who %}{{ who }} hasn’t RSVP’d to any upcoming events you can see.{% else %}Events you RSVP to will show up here.{% endif %}</div>
-      {% if not who %}<a class="btn sm sec" href="/events">Browse events</a>{% endif %}
+      {% if not who %}<a class="btn sm sec" href="/">Browse events</a>{% endif %}
     </div>
   {% endif %}
   {% if p == "m" %}{% include "events/_confirms.html" with kind="sheet" %}{% else %}{% include "events/_confirms.html" with kind="modal" %}{% endif %}

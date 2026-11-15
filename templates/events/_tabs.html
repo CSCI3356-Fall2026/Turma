@@ -1,0 +1,4 @@
+{# Link tabs for an events list. base = page path; tabs = [(value, label)]; tab = current value. #}
+<nav class="ev-tabs" aria-label="Show">
+  {% for value, label in tabs %}<a href="{{ base }}{% if forloop.counter0 %}?tab={{ value }}{% endif %}" class="{% if tab == value %}on{% endif %}"{% if tab == value %} aria-current="page"{% endif %}>{{ label }}</a>{% endfor %}
+</nav>

@@ -88,6 +88,12 @@
 .ev-full-desc{margin:16px 0;font-size:15px;line-height:1.55;color:#2E2629}
 .ev-page .ev-foot{margin-top:8px}
 
+/* Feed / Your events tabs */
+.ev-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:4px 0 2px;overflow-x:auto}
+.ev-tabs a{padding:10px 14px;font-size:14px;font-weight:600;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.ev-tabs a:hover{color:var(--text)}
+.ev-tabs a.on{color:var(--maroon);border-bottom-color:var(--maroon)}
+
 /* Profile "Upcoming" tab */
 .ev-panel-empty{text-align:center;align-items:center}
 
@@ -99,13 +105,6 @@
 .ev-flabel,.ev-fs legend{font-size:12.5px;font-weight:700;padding:0}
 .ev-fs{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:10px;min-width:0}
 .ev-tag-count{margin-left:6px;font-weight:700;color:var(--maroon)}
-.ev-theme{display:flex;flex-direction:column;gap:6px}
-.ev-chip{position:relative;cursor:pointer}
-.ev-chip input{position:absolute;opacity:0;inset:0;width:100%;height:100%;min-height:0;margin:0;padding:0;cursor:pointer}
-.ev-chip span{display:inline-flex;align-items:center;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:13px;font-weight:600}
-.ev-chip input:checked+span{background:var(--maroon);border-color:var(--maroon);color:#fff}
-.ev-chip input:focus-visible+span{outline:2px solid var(--maroon);outline-offset:2px}
-.ev-chip input:disabled+span{opacity:.45;cursor:not-allowed}
 .ev-radio{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);cursor:pointer}
 .ev-radio input{width:18px;height:18px;min-height:0;flex:none;margin:2px 0 0;padding:0;border:0;accent-color:var(--maroon)}
 .ev-radio>span{display:flex;flex-direction:column;gap:2px}
@@ -117,6 +116,68 @@
 .ev-file input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer}
 .ev-form-actions{gap:10px}
 .ev-delete{margin-top:12px}
+
+/* ---------- overlay (create / edit) ---------- */
+.ev-ov{position:fixed;inset:0;z-index:60;display:flex;align-items:center;justify-content:center;padding:24px}
+.ev-ov[hidden]{display:none}
+.ev-ov-scrim{position:absolute;inset:0;background:rgba(27,10,14,.5)}
+.ev-ov-panel{position:relative;width:min(640px,100%);max-height:calc(100vh - 48px);overflow-y:auto;overscroll-behavior:contain;
+  background:var(--card);border-radius:18px;box-shadow:0 24px 60px rgba(27,10,14,.35);padding:22px 24px 24px}
+html.ev-ov-open{overflow:hidden}
+.ev-form-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+@media (max-width:767px){
+  .ev-ov{padding:0;align-items:flex-end}
+  .ev-ov-panel{width:100%;max-height:94vh;border-radius:18px 18px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom))}
+}
+
+/* ---------- when: scroll wheels ---------- */
+.ev-wheels{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}
+.ev-wheel-group{display:flex;flex-direction:column;gap:6px}
+.ev-wheel-group[hidden]{display:none}
+.ev-wheel-date{flex:1 1 180px}
+.ev-wheel-label{font-size:12px;font-weight:600;color:var(--muted)}
+.ev-wheelbox{position:relative;display:flex;height:180px;border:1.5px solid var(--line);border-radius:14px;background:#fff;overflow:hidden}
+.ev-wheelbox:before{content:"";position:absolute;left:6px;right:6px;top:72px;height:36px;border-radius:9px;background:#F3EEE8;pointer-events:none}
+.ev-wheelbox:after{content:"";position:absolute;inset:0;pointer-events:none;
+  background:linear-gradient(#fff 0,rgba(255,255,255,0) 34%,rgba(255,255,255,0) 66%,#fff 100%)}
+.ev-wheel{position:relative;flex:1;min-width:52px;height:180px;overflow-y:auto;scroll-snap-type:y mandatory;padding:72px 0;
+  scrollbar-width:none;outline:none;overscroll-behavior:contain}
+.ev-wheel::-webkit-scrollbar{display:none}
+.ev-wheel:focus-visible{box-shadow:inset 0 0 0 2px var(--maroon);border-radius:12px}
+.ev-wheel-opt{height:36px;display:flex;align-items:center;justify-content:center;scroll-snap-align:center;
+  font-size:15px;font-weight:500;color:#8F8689;cursor:pointer;white-space:nowrap;padding:0 10px;user-select:none}
+.ev-wheel-opt.on{color:var(--text);font-weight:700}
+.ev-time .ev-wheel{flex:none;width:58px}
+.ev-when-summary{font-size:13.5px;font-weight:600;color:var(--maroon)}
+
+.ev-switch{display:inline-flex;align-items:center;gap:10px;font-size:13.5px;font-weight:600;cursor:pointer;position:relative;align-self:flex-start}
+.ev-switch input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}
+.ev-switch-ui{width:40px;height:24px;border-radius:999px;background:#D9D2CB;position:relative;flex:none;transition:background .15s}
+.ev-switch-ui:after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2);transition:transform .15s}
+.ev-switch input:checked+.ev-switch-ui{background:var(--maroon)}
+.ev-switch input:checked+.ev-switch-ui:after{transform:translateX(16px)}
+.ev-switch input:focus-visible+.ev-switch-ui{outline:2px solid var(--maroon);outline-offset:2px}
+
+/* ---------- tags ---------- */
+.ev-tag-pool{display:none}
+.ev-tag-row{display:flex;flex-direction:column;gap:6px}
+.ev-tag-row[hidden]{display:none}
+.ev-chip{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);
+  background:#fff;font:inherit;font-size:13px;font-weight:600;color:var(--text);cursor:pointer;white-space:nowrap}
+.ev-chip:hover{background:var(--hover)}
+.ev-chip.on{background:var(--maroon);border-color:var(--maroon);color:#fff}
+.ev-chip:focus-visible{outline:2px solid var(--maroon);outline-offset:2px}
+.ev-chip[hidden]{display:none}
+.ev-chip-x{font-size:15px;line-height:1;opacity:.85}
+[data-tag-picker].is-full .ev-chip:not(.on){opacity:.45}
+.ev-tag-search{display:flex;align-items:center;gap:8px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;background:#fff}
+.ev-tag-search .ic{color:var(--muted)}
+.ev-tag-search input{border:0;min-height:40px;padding:0;background:transparent}
+.ev-tag-search input:focus{outline:none}
+.ev-tag-search:focus-within{border-color:var(--maroon)}
+
+.ev-delete-confirm{display:flex;flex-direction:column;gap:8px;margin-top:4px}
+.ev-delete-confirm[hidden]{display:none}
 
 .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 

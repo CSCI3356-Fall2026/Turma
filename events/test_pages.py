@@ -31,7 +31,7 @@ class CardStateTests(EventTestBase):
         super().setUp()
         self.client.force_login(self.me)
 
-    def page(self, url="/events"):
+    def page(self, url="/"):
         return self.client.get(url).content.decode()
 
     def test_card_basics(self):
@@ -112,10 +112,22 @@ class PageTests(EventTestBase):
         hidden = make(self.stranger, visibility="connections")
         self.assertEqual(self.client.get(f"/events/{hidden.pk}").status_code, 404)
 
-    def test_nav_and_create_menu_link_to_events(self):
+    def test_nav_and_new_event_buttons(self):
         html = self.client.get("/events").content.decode()
         self.assertIn('href="/events" aria-current="page"', html)
-        self.assertIn('href="/events/new"', html)
+        self.assertIn('<a class="btn" href="/events/new" data-ev-overlay', html)       # sidebar
+        self.assertIn('<a href="/events/new" class="plus" data-ev-overlay', html)       # mobile +
+
+    def test_your_events_tabs(self):
+        going, waiting, mine = make(self.host, title="Going one"), make(self.host, title="Waiting one", capacity=1), make(self.me, title="Hosting one")
+        RSVP.objects.create(event=going, user=self.me)
+        RSVP.objects.create(event=waiting, user=self.friend)
+        WaitlistEntry.objects.create(event=waiting, user=self.me)
+        for tab, title in (("going", "Going one"), ("waitlist", "Waiting one"), ("hosting", "Hosting one")):
+            html = self.client.get(f"/events?tab={tab}").content.decode()
+            self.assertIn(title, html)
+            for other in {"Going one", "Waiting one", "Hosting one"} - {title}:
+                self.assertNotIn(f'title="{other}"', html)
 
 
 class FormTests(EventTestBase):
@@ -128,6 +140,36 @@ class FormTests(EventTestBase):
         self.assertContains(r, 'action="/events/create"')
         self.assertContains(r, 'name="tags" value="Running"')
         self.assertContains(r, "Post event")
+        self.assertContains(r, 'data-wheel="date"')
+        self.assertContains(r, "Set an end time")
+
+    def test_overlay_returns_just_the_form(self):
+        html = self.client.get("/events/new?overlay=1").content.decode()
+        self.assertTrue(html.lstrip().startswith("<form"))
+        self.assertNotIn("<html", html)
+        self.assertIn('data-ev-close', html)
+
+    def test_default_length_is_one_hour(self):
+        html = self.client.get("/events/new?overlay=1").content.decode()
+        import re
+        start = re.search(r'name="start" value="([^"]+)"', html).group(1)
+        end = re.search(r'name="end" value="([^"]+)"', html).group(1)
+        from datetime import datetime
+        self.assertEqual(datetime.fromisoformat(end) - datetime.fromisoformat(start), timedelta(hours=1))
+
+    def test_tag_sections_popular_and_recent(self):
+        make(self.me, interest_tags=["Anime", "Comics"])
+        html = self.client.get("/events/new?overlay=1").content.decode()
+        recent = html.index("Recently used")
+        popular = html.index(">Popular<")
+        self.assertLess(recent, popular)
+        self.assertIn('data-tag-chip="Anime"', html[recent:popular])
+        self.assertIn("Search all tags", html)
+        self.assertEqual(html[popular:html.index("Search all tags")].count("data-tag-chip="), 10)
+
+    def test_edit_shows_end_switch_on_for_custom_length(self):
+        ev = make(self.me)  # 2 hours long
+        self.assertContains(self.client.get(f"/events/{ev.pk}/edit?overlay=1"), "data-end-toggle checked")
 
     def test_create_through_the_form_fields(self):
         start = later(3)
@@ -151,7 +193,7 @@ class FormTests(EventTestBase):
         r = self.client.get(f"/events/{ev.pk}/edit")
         self.assertContains(r, 'value="Old title"')
         self.assertContains(r, 'value="10"')
-        self.assertContains(r, "Delete event")
+        self.assertContains(r, "data-ev-delete-ask")
         r = self.client.post(f"/events/{ev.pk}/edit", {"title": "New title"}, **FETCH).json()
         self.assertTrue(r["ok"])
         ev.refresh_from_db()

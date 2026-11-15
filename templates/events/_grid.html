@@ -4,8 +4,8 @@
 </div>
 {% else %}
 <div class="card pad stack">
-  <div class="h2">{% if filters.active %}No events match those filters{% else %}No upcoming events yet{% endif %}</div>
-  <p class="sm muted" style="margin:0">{% if filters.active %}Try clearing a filter.{% else %}Events from students and clubs at BC will show up here.{% endif %}</p>
-  {% if filters.active %}<a class="btn sm sec" href="/events">Clear filters</a>{% else %}<a class="btn sm sec" href="/events/new">Create an event</a>{% endif %}
+  <div class="h2">{{ empty.0 }}</div>
+  <p class="sm muted" style="margin:0">{{ empty.1 }}</p>
+  <a class="btn sm sec" href="/events/new" data-ev-overlay style="align-self:flex-start">Create an event</a>
 </div>
 {% endif %}
