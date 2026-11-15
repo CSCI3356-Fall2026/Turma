@@ -14,6 +14,7 @@
 {% block mobile %}
 <div class="h2">{{ greeting_line }}</div>
 {% include "events/_tabs.html" with base="/" %}
+{% include "events/_filters.html" %}
 {% include "events/_grid.html" with p="m" %}
 {% endblock %}
 {% block m_overlays %}{% include "events/_confirms.html" with p="m" kind="sheet" %}{% endblock %}
@@ -26,6 +27,7 @@
     <a class="btn sm" href="/events/new" data-ev-overlay>{% icon "plus" %}New event</a>
   </div>
   {% include "events/_tabs.html" with base="/" %}
+  {% include "events/_filters.html" %}
   {% include "events/_grid.html" with p="d" %}
 </div>
 {% endblock %}

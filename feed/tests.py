@@ -19,6 +19,18 @@ class FeedTestBase(TestCase):
 
 
 class HomeTests(FeedTestBase):
+    def test_search_and_price_filter_event_board(self):
+        from decimal import Decimal
+
+        event = Event.objects.first()
+        event.title = "Unique test concert"
+        event.price = Decimal("5.00")
+        event.save()
+        response = self.client.get("/", {"q": "Unique test", "price": "paid"})
+        self.assertContains(response, "Unique test concert")
+        self.assertContains(response, 'name="q"')
+        self.assertNotContains(self.client.get("/", {"q": "Unique test", "price": "free"}), "Unique test concert")
+
     def test_home_shows_event_cards_not_posts(self):
         html = self.client.get("/").content.decode()
         self.assertIn("Good evening, Jordan", html)
