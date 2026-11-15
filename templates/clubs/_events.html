@@ -1,0 +1,8 @@
+<section class="card pad stack" aria-labelledby="{{ p }}-club-events">
+  <div class="h3" id="{{ p }}-club-events">Upcoming events</div>
+  {% for event in club_events %}
+    <a href="/events/{{ event.pk }}">{{ event.title }}</a>
+  {% empty %}
+    <p class="sm muted">No upcoming events to show.</p>
+  {% endfor %}
+</section>

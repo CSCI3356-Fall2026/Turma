@@ -39,6 +39,7 @@ class User(AbstractUser):
 
     privacy_bio_interests = models.CharField(max_length=12, choices=VISIBILITY_CHOICES, default="everyone")
     privacy_major_minor = models.CharField(max_length=12, choices=VISIBILITY_CHOICES, default="everyone")
+    privacy_clubs = models.CharField(max_length=12, choices=[("connections", "Connections only"), ("private", "Only me")], default="connections")
 
     # Notification delivery per type (spec §8): In-app, Email or Both. System notices are always in-app.
     # The list of types lives in accounts.services.NOTIFICATION_TYPES.

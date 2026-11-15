@@ -1,0 +1,4 @@
+{% extends "base.html" %}
+{% block title %}{{ club.name }} chat{% endblock %}
+{% block mobile %}{% include "clubs/_chat.html" with p="m" %}{% endblock %}
+{% block desktop %}{% include "clubs/_chat.html" with p="d" %}{% endblock %}

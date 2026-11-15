@@ -136,4 +136,4 @@ DEMO_CLOCK = os.environ.get("DEMO_CLOCK", "on") != "off"
 
 # Dotted path to the clubs feature's events.hosting.ClubDirectory implementation: club officers and
 # presidents can post events as their club. None = nobody can post events under a club.
-EVENTS_CLUB_DIRECTORY = "clubs.events_hook.ClubEventDirectory"
+EVENTS_CLUB_DIRECTORY = "clubs.event_directory.ClubDirectory"

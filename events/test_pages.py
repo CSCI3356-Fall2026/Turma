@@ -5,10 +5,44 @@ from datetime import timedelta
 
 from accounts.models import Connection
 from events.models import RSVP, Event, WaitlistEntry
-from events.tests import EventTestBase, later, make
+from events.tests import EventTestBase, form, later, make
 from events.views import blurb
 
 FETCH = {"HTTP_X_REQUESTED_WITH": "fetch"}
+
+
+class ClubEventIntegrationTests(EventTestBase):
+    def test_club_officer_hosts_members_event(self):
+        from clubs import services as clubs
+
+        club = clubs.create_club(self.host, name="Chess Club", category="Games & fandom", description="Chess.")
+        clubs.join(self.me, club)
+        self.client.force_login(self.host)
+        self.assertContains(self.client.get("/events/new"), "Chess Club")
+        response = self.client.post("/events/create", form(host=club.pk, visibility="members"), **FETCH)
+        self.assertEqual(response.status_code, 200)
+        event_id = response.json()["event_id"]
+        self.client.force_login(self.me)
+        self.assertContains(self.client.get(f"/events/{event_id}"), "Chess Club")
+        self.client.force_login(self.stranger)
+        self.assertEqual(self.client.get(f"/events/{event_id}").status_code, 404)
+        response = self.client.post("/events/create", form(host=club.pk), **FETCH)
+        self.assertEqual(response.status_code, 400)
+
+    def test_membership_and_officer_changes_update_event_access(self):
+        from clubs import services as clubs
+
+        club = clubs.create_club(self.host, name="Film Club", category="Arts & creativity", description="Films.")
+        clubs.join(self.me, club)
+        event = make(self.host, title="Club screening", host_club_id=club.pk, visibility="members")
+        self.client.force_login(self.me)
+        self.assertEqual(self.client.get(f"/events/{event.pk}").status_code, 200)
+        self.assertEqual(self.client.get(f"/events/{event.pk}/edit").status_code, 404)
+        clubs.set_role(self.host, club, self.me, "officer")
+        self.assertEqual(self.client.get(f"/events/{event.pk}/edit").status_code, 200)
+        clubs.set_role(self.host, club, self.me, "member")
+        clubs.leave(self.me, club)
+        self.assertEqual(self.client.get(f"/events/{event.pk}").status_code, 404)
 
 
 class BlurbTests(EventTestBase):
@@ -111,6 +145,15 @@ class PageTests(EventTestBase):
         self.assertContains(r, "Hillside")
         hidden = make(self.stranger, visibility="connections")
         self.assertEqual(self.client.get(f"/events/{hidden.pk}").status_code, 404)
+
+    def test_rsvp_and_cancel_update_profile_and_event_page(self):
+        event = make(self.host, title="Trivia night")
+        url = f"/events/{event.pk}"
+        self.assertContains(self.client.get(url), f'action="{url}/rsvp"')
+        self.assertTrue(self.client.post(f"{url}/rsvp", **FETCH).json()["ok"])
+        self.assertContains(self.client.get("/profile?tab=upcoming"), "Trivia night")
+        self.assertTrue(self.client.post(f"{url}/rsvp/cancel", **FETCH).json()["ok"])
+        self.assertNotContains(self.client.get("/profile?tab=upcoming"), "Trivia night")
 
     def test_nav_and_new_event_buttons(self):
         html = self.client.get("/events").content.decode()
@@ -254,7 +297,7 @@ class ProfileUpcomingTests(EventTestBase):
 
 
 class ClubHostingTests(EventTestBase):
-    """Posting as a club through the real clubs feature (clubs/events_hook.py)."""
+    """Posting as a club through the real clubs feature (clubs/event_directory.py)."""
 
     def setUp(self):
         super().setUp()
