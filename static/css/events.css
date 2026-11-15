@@ -109,6 +109,10 @@
 .ev-radio input{width:18px;height:18px;min-height:0;flex:none;margin:2px 0 0;padding:0;border:0;accent-color:var(--maroon)}
 .ev-radio>span{display:flex;flex-direction:column;gap:2px}
 .ev-radio:has(input:checked){border-color:var(--maroon);background:#FBF7F7}
+.ev-radio[hidden]{display:none}
+.ev-host-opt{align-items:center}
+.ev-host-opt input{margin-top:0}
+.ev-host-opt .av,.ev-host-opt .ev-host-av{flex:none}
 .ev-flyer{display:flex;flex-direction:column;gap:8px}
 .ev-flyer-row{display:flex;align-items:center;gap:14px}
 .ev-flyer-preview{width:180px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}

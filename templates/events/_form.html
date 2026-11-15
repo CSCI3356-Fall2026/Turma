@@ -111,19 +111,21 @@
   </label>
 
   {% if hosts %}
-  <label class="f">Post as
-    <select name="host">
-      <option value="">Yourself</option>
-      {% for h in hosts %}<option value="{{ h.id }}"{% if v.host == h.id %} selected{% endif %}>{{ h.name }}</option>{% endfor %}
-    </select>
+  {# Shown to club officers and presidents: post as yourself or as one of your clubs. #}
+  <fieldset class="ev-fs" data-post-as>
+    <legend>Post as</legend>
+    <label class="ev-radio ev-host-opt"><input type="radio" name="host" value=""{% if not v.host %} checked{% endif %}>{% avatar me "s" %}<span><b>Yourself</b><span class="xs muted">{{ me.name }}</span></span></label>
+    {% for h in hosts %}
+    <label class="ev-radio ev-host-opt"><input type="radio" name="host" value="{{ h.id }}"{% if v.host == h.id %} checked{% endif %}><span class="ev-host-av" aria-hidden="true">{{ h.initials }}</span><span><b>{{ h.name }}</b><span class="xs muted">Shows the club as the host</span></span></label>
+    {% endfor %}
     <span class="err" data-err="host_club_id" hidden></span>
-  </label>
+  </fieldset>
   {% endif %}
 
   <fieldset class="ev-fs">
     <legend>Who can see it</legend>
     {% for value, label, help in visibility_options %}
-    <label class="ev-radio"><input type="radio" name="visibility" value="{{ value }}"{% if v.visibility == value %} checked{% endif %}><span><b>{{ label }}</b><span class="xs muted">{{ help }}</span></span></label>
+    <label class="ev-radio"{% if value == "members" %} data-members-only{% if not v.host %} hidden{% endif %}{% endif %}><input type="radio" name="visibility" value="{{ value }}"{% if v.visibility == value %} checked{% endif %}><span><b>{{ label }}</b><span class="xs muted">{{ help }}</span></span></label>
     {% endfor %}
     <span class="err" data-err="visibility" hidden></span>
   </fieldset>

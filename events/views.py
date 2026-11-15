@@ -7,6 +7,7 @@ overlay: static/js/events.js fetches them with ?overlay=1 and shows the bare for
 """
 
 from collections import Counter
+from dataclasses import dataclass
 from datetime import timedelta
 
 from django.http import Http404, HttpRequest, HttpResponse
@@ -19,7 +20,7 @@ from core.interests import INTERESTS
 
 from . import actions
 from . import services as svc
-from .cards import blurb, card_view, card_views  # noqa: F401  (blurb re-exported for tests)
+from .cards import blurb, card_view, card_views, host_initials  # noqa: F401  (blurb re-exported for tests)
 from .hosting import directory
 from .models import CONNECTIONS, MEMBERS, PUBLIC, Event
 
@@ -85,8 +86,29 @@ def _visibility_options(can_host: bool) -> list[tuple[str, str, str]]:
     opts = [(PUBLIC, "Everyone at BC", "Any verified BC student can see it."),
             (CONNECTIONS, "My connections", "Only students you’re connected with.")]
     if can_host:
-        opts.append((MEMBERS, "Club members", "Only members of the club you post it under."))
+        opts.append((MEMBERS, "Club members", "Only members of the club you post it as."))
     return opts
+
+
+@dataclass(frozen=True)
+class HostChoice:
+    """A club in the form's "Post as" choice."""
+
+    id: str
+    name: str
+
+    @property
+    def initials(self) -> str:
+        return host_initials(self.name)
+
+
+def _host_choices(me, ev: Event | None) -> list[HostChoice]:
+    """Clubs `me` can post as (officers and presidents). When editing, the event's current club
+    stays listed even if `me` can't pick it any more, so saving never changes the host by accident."""
+    hosts = [HostChoice(h.id, h.name) for h in directory().postable_hosts(me)]
+    if ev is not None and ev.host_club_id and ev.host_club_id not in {h.id for h in hosts}:
+        hosts.append(HostChoice(ev.host_club_id, directory().club_name(ev.host_club_id) or "Current club"))
+    return hosts
 
 
 def _default_start():
@@ -98,7 +120,7 @@ def _default_start():
 
 
 def _form_ctx(me, ev: Event | None, p: str) -> dict:
-    hosts = directory().postable_hosts(me)
+    hosts = _host_choices(me, ev)
     start = et(ev.start) if ev else _default_start()
     end = et(ev.end) if ev else start + DEFAULT_LENGTH
     today = et(now()).date()
@@ -124,7 +146,7 @@ def _form_ctx(me, ev: Event | None, p: str) -> dict:
         "recent_tags": recent,
         "popular_tags": popular_tags(exclude=recent),
         "all_tags": INTERESTS,
-        "visibility_options": _visibility_options(bool(hosts) or (ev is not None and bool(ev.host_club_id))),
+        "visibility_options": _visibility_options(bool(hosts)),
         "flyer_url": ev.flyer_url if ev else "",
         "action": f"/events/{ev.pk}/edit" if ev else "/events/create",
     }

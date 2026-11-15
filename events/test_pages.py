@@ -251,3 +251,63 @@ class ProfileUpcomingTests(EventTestBase):
         RSVP.objects.create(event=ev, user=self.host)
         html = self.client.get(f"/u/{self.host.pk}?tab=upcoming").content.decode()
         self.assertIn("Board games", html)
+
+
+class ClubHostingTests(EventTestBase):
+    """Posting as a club through the real clubs feature (clubs/events_hook.py)."""
+
+    def setUp(self):
+        super().setUp()
+        from clubs.models import Club, Membership
+        self.club = Club.objects.create(id="c_test", name="Test Running Club", initials="TR", category="Sports & fitness",
+                                        description="Runs.")
+        Membership.objects.create(club=self.club, user=self.me, role=Membership.OFFICER)
+        Membership.objects.create(club=self.club, user=self.friend, role=Membership.MEMBER)
+        self.client.force_login(self.me)
+
+    def post(self, user, **extra):
+        self.client.force_login(user)
+        start = later(3)
+        data = {"title": "Club run", "location": "Plex", "tags": ["Running"], "visibility": "public",
+                "start": start.strftime("%Y-%m-%dT%H:%M"),
+                "end": (start + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M"), **extra}
+        return self.client.post("/events/create", data, **FETCH)
+
+    def test_officer_sees_post_as_choice(self):
+        html = self.client.get("/events/new?overlay=1").content.decode()
+        self.assertIn("Post as", html)
+        self.assertIn('name="host" value="c_test"', html)
+        self.assertIn("Test Running Club", html)
+
+    def test_member_does_not(self):
+        self.client.force_login(self.friend)
+        html = self.client.get("/events/new?overlay=1").content.decode()
+        self.assertNotIn('name="host"', html)
+
+    def test_officer_posts_as_club_and_card_shows_club(self):
+        r = self.post(self.me, host="c_test")
+        self.assertTrue(r.json()["ok"])
+        ev = Event.objects.get(pk=r.json()["event_id"])
+        self.assertEqual(ev.host_club_id, "c_test")
+        html = self.client.get("/").content.decode()
+        self.assertIn('href="/clubs/c_test"', html)
+        self.assertIn(">Test Running Club<", html)
+
+    def test_member_cannot_post_as_club(self):
+        r = self.post(self.friend, host="c_test")
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("host_club_id", r.json()["errors"])
+
+    def test_members_only_events(self):
+        ev = Event.objects.get(pk=self.post(self.me, host="c_test", visibility="members").json()["event_id"])
+        self.client.force_login(self.friend)       # a member sees it
+        self.assertEqual(self.client.get(f"/events/{ev.pk}").status_code, 200)
+        self.client.force_login(self.stranger)     # a non-member doesn't
+        self.assertEqual(self.client.get(f"/events/{ev.pk}").status_code, 404)
+
+    def test_other_officers_can_edit_club_events(self):
+        from clubs.models import Membership
+        ev = Event.objects.get(pk=self.post(self.me, host="c_test").json()["event_id"])
+        Membership.objects.filter(club=self.club, user=self.friend).update(role=Membership.OFFICER)
+        self.client.force_login(self.friend)
+        self.assertEqual(self.client.get(f"/events/{ev.pk}/edit").status_code, 200)
