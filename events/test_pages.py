@@ -29,6 +29,21 @@ class ClubEventIntegrationTests(EventTestBase):
         response = self.client.post("/events/create", form(host=club.pk), **FETCH)
         self.assertEqual(response.status_code, 400)
 
+    def test_membership_and_officer_changes_update_event_access(self):
+        from clubs import services as clubs
+
+        club = clubs.create_club(self.host, name="Film Club", category="Arts & creativity", description="Films.")
+        clubs.join(self.me, club)
+        event = make(self.host, title="Club screening", host_club_id=club.pk, visibility="members")
+        self.client.force_login(self.me)
+        self.assertEqual(self.client.get(f"/events/{event.pk}").status_code, 200)
+        self.assertEqual(self.client.get(f"/events/{event.pk}/edit").status_code, 404)
+        clubs.set_role(self.host, club, self.me, "officer")
+        self.assertEqual(self.client.get(f"/events/{event.pk}/edit").status_code, 200)
+        clubs.set_role(self.host, club, self.me, "member")
+        clubs.leave(self.me, club)
+        self.assertEqual(self.client.get(f"/events/{event.pk}").status_code, 404)
+
 
 class BlurbTests(EventTestBase):
     def test_cuts_after_the_first_sentence(self):
