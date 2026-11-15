@@ -261,3 +261,54 @@ class AnnouncementAndNotificationTests(ClubBase):
     def test_settings_lists_clubs(self):
         self.client.force_login(self.sam)
         self.assertContains(self.client.get("/settings"), 'name="notify_clubs"')
+
+
+class PhotoTests(ClubBase):
+    """Club profile photos: officers upload or remove one; files are checked before saving."""
+
+    def setUp(self):
+        import tempfile
+
+        from django.test import override_settings
+        self.media = tempfile.TemporaryDirectory()
+        self.override = override_settings(MEDIA_ROOT=self.media.name)
+        self.override.enable()
+
+    def tearDown(self):
+        self.override.disable()
+        self.media.cleanup()
+
+    def upload(self, name="logo.png", data=b"\x89PNG\r\n\x1a\nfake", **post):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        return self.client.post(f"/clubs/{self.club.pk}/photo",
+                                {"action": "upload", "photo": SimpleUploadedFile(name, data), **post})
+
+    def test_officer_uploads_and_removes(self):
+        self.client.force_login(self.maya)
+        r = self.upload()
+        self.assertEqual(r.status_code, 200)
+        self.club.refresh_from_db()
+        self.assertTrue(self.club.photo.name.startswith(f"club_photos/{self.club.pk}-"))
+        self.assertEqual(r.json()["photo_url"], self.club.photo_url)
+        r = self.client.post(f"/clubs/{self.club.pk}/photo", {"action": "remove"})
+        self.assertEqual(r.json()["photo_url"], "")
+        self.club.refresh_from_db()
+        self.assertFalse(self.club.photo)
+
+    def test_members_and_outsiders_cannot(self):
+        for who in (self.sam, self.riley):
+            self.client.force_login(who)
+            self.assertEqual(self.upload().status_code, 403)
+        self.club.refresh_from_db()
+        self.assertFalse(self.club.photo)
+
+    def test_only_images_under_5_mb(self):
+        self.client.force_login(self.maya)
+        self.assertEqual(self.upload(name="page.html", data=b"<script>").status_code, 400)
+        self.assertEqual(self.upload(data=b"x" * (5 * 1024 * 1024 + 1)).status_code, 400)
+        r = self.client.post(f"/clubs/{self.club.pk}/photo", {"action": "upload"})
+        self.assertEqual(r.status_code, 400)
+
+    def test_get_is_not_allowed(self):
+        self.client.force_login(self.maya)
+        self.assertEqual(self.client.get(f"/clubs/{self.club.pk}/photo").status_code, 405)

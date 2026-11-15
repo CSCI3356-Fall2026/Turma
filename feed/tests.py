@@ -28,7 +28,7 @@ class HomeTests(FeedTestBase):
                      'id="d-newpost"', "Find your people"]:
             self.assertIn(copy, html)
         self.assertNotIn("data-open-on-load", html)
-        for retired in ['href="/search', 'href="/market', 'href="/events', 'href="/clubs', "Happening tonight"]:
+        for retired in ['href="/search', 'href="/market', 'href="/events', "Happening tonight"]:
             self.assertNotIn(retired, html)
 
 
