@@ -140,8 +140,11 @@ class FormTests(EventTestBase):
         self.assertContains(r, 'action="/events/create"')
         self.assertContains(r, 'name="tags" value="Running"')
         self.assertContains(r, "Post event")
-        self.assertContains(r, 'data-wheel="date"')
+        self.assertContains(r, "data-cal-days")                  # date: month calendar
+        self.assertContains(r, 'data-time-btn="start"')           # time: click-open wheel
+        self.assertContains(r, 'data-wheel="sh"')
         self.assertContains(r, "Set an end time")
+        self.assertContains(r, "ev-end-slot\" data-end-wheels data-off")  # no end time: empty slot
 
     def test_overlay_returns_just_the_form(self):
         html = self.client.get("/events/new?overlay=1").content.decode()

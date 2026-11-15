@@ -16,33 +16,49 @@
   </label>
 
   {# ---------------------------------------------------------------- when #}
+  {# A month calendar for the date; start (and optional end) time open a scroll wheel when clicked. #}
   <fieldset class="ev-fs ev-when-fs" data-when data-first-day="{{ wheel_first_day }}" data-days="{{ wheel_days }}" data-today="{{ today }}" data-start="{{ start_value }}" data-end="{{ end_value }}">
     <legend>When</legend>
     <input type="hidden" name="start" value="{{ start_value }}" data-when-start>
     <input type="hidden" name="end" value="{{ end_value }}" data-when-end>
-    <div class="ev-wheels">
-      <div class="ev-wheel-group ev-wheel-date">
-        <span class="ev-wheel-label">Date</span>
-        <div class="ev-wheelbox"><div class="ev-wheel" data-wheel="date" role="listbox" tabindex="0" aria-label="Date"></div></div>
-      </div>
-      <div class="ev-wheel-group">
-        <span class="ev-wheel-label">Starts</span>
-        <div class="ev-wheelbox ev-time">
-          <div class="ev-wheel" data-wheel="sh" role="listbox" tabindex="0" aria-label="Start hour"></div>
-          <div class="ev-wheel" data-wheel="sm" role="listbox" tabindex="0" aria-label="Start minute"></div>
-          <div class="ev-wheel" data-wheel="sa" role="listbox" tabindex="0" aria-label="Start AM or PM"></div>
+    <div class="ev-when-grid">
+      <div class="ev-cal" data-cal>
+        <div class="ev-cal-head">
+          <button type="button" class="iconbtn plain ev-cal-nav" data-cal-prev aria-label="Previous month">{% icon "back" %}</button>
+          <b class="ev-cal-month" data-cal-title aria-live="polite"></b>
+          <button type="button" class="iconbtn plain ev-cal-nav ev-cal-next" data-cal-next aria-label="Next month">{% icon "back" %}</button>
         </div>
+        <div class="ev-cal-dow" aria-hidden="true"><span>S</span><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span></div>
+        <div class="ev-cal-days" role="grid" aria-label="Date" data-cal-days></div>
       </div>
-      <div class="ev-wheel-group" data-end-wheels{% if not has_end %} hidden{% endif %}>
-        <span class="ev-wheel-label">Ends</span>
-        <div class="ev-wheelbox ev-time">
-          <div class="ev-wheel" data-wheel="eh" role="listbox" tabindex="0" aria-label="End hour"></div>
-          <div class="ev-wheel" data-wheel="em" role="listbox" tabindex="0" aria-label="End minute"></div>
-          <div class="ev-wheel" data-wheel="ea" role="listbox" tabindex="0" aria-label="End AM or PM"></div>
+      <div class="ev-times">
+        <div class="ev-time-field">
+          <span class="ev-wheel-label">Starts</span>
+          <button type="button" class="ev-time-btn" data-time-btn="start" aria-haspopup="dialog" aria-expanded="false">{% icon "clock" %}<span data-time-text="start"></span></button>
+          <div class="ev-pop" data-time-pop="start" role="dialog" aria-label="Start time" hidden>
+            <div class="ev-wheelbox ev-time">
+              <div class="ev-wheel" data-wheel="sh" role="listbox" tabindex="0" aria-label="Start hour"></div>
+              <div class="ev-wheel" data-wheel="sm" role="listbox" tabindex="0" aria-label="Start minute"></div>
+              <div class="ev-wheel" data-wheel="sa" role="listbox" tabindex="0" aria-label="Start AM or PM"></div>
+            </div>
+            <button type="button" class="btn sm block" data-time-done>Done</button>
+          </div>
+        </div>
+        <label class="ev-switch"><input type="checkbox" data-end-toggle{% if has_end %} checked{% endif %}><span class="ev-switch-ui" aria-hidden="true"></span><span>Set an end time</span></label>
+        <div class="ev-time-field ev-end-slot" data-end-wheels{% if not has_end %} data-off{% endif %}>
+          <span class="ev-wheel-label">Ends</span>
+          <button type="button" class="ev-time-btn" data-time-btn="end" aria-haspopup="dialog" aria-expanded="false">{% icon "clock" %}<span data-time-text="end"></span></button>
+          <div class="ev-pop" data-time-pop="end" role="dialog" aria-label="End time" hidden>
+            <div class="ev-wheelbox ev-time">
+              <div class="ev-wheel" data-wheel="eh" role="listbox" tabindex="0" aria-label="End hour"></div>
+              <div class="ev-wheel" data-wheel="em" role="listbox" tabindex="0" aria-label="End minute"></div>
+              <div class="ev-wheel" data-wheel="ea" role="listbox" tabindex="0" aria-label="End AM or PM"></div>
+            </div>
+            <button type="button" class="btn sm block" data-time-done>Done</button>
+          </div>
         </div>
       </div>
     </div>
-    <label class="ev-switch"><input type="checkbox" data-end-toggle{% if has_end %} checked{% endif %}><span class="ev-switch-ui" aria-hidden="true"></span><span>Set an end time <span class="muted">(otherwise it’s 1 hour)</span></span></label>
     <div class="ev-when-summary" data-when-summary aria-live="polite"></div>
     <span class="err" data-err="start" hidden></span>
     <span class="err" data-err="end" hidden></span>

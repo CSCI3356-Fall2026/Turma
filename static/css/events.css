@@ -130,25 +130,54 @@ html.ev-ov-open{overflow:hidden}
   .ev-ov-panel{width:100%;max-height:94vh;border-radius:18px 18px 0 0;padding:18px 16px calc(24px + env(safe-area-inset-bottom))}
 }
 
-/* ---------- when: scroll wheels ---------- */
-.ev-wheels{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}
-.ev-wheel-group{display:flex;flex-direction:column;gap:6px}
-.ev-wheel-group[hidden]{display:none}
-.ev-wheel-date{flex:1 1 180px}
+/* ---------- when: month calendar + click-open time wheels ---------- */
+.ev-when-grid{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+.ev-cal{width:280px;flex:none;border:1.5px solid var(--line);border-radius:14px;padding:10px 10px 8px;background:#fff}
+.ev-cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.ev-cal-month{font-size:14px}
+.ev-cal-nav{width:32px;height:32px}
+.ev-cal-nav[disabled]{opacity:.3;cursor:default}
+.ev-cal-next .ic{transform:scaleX(-1)}
+.ev-cal-dow,.ev-cal-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px;text-align:center}
+.ev-cal-dow span{font-size:11px;font-weight:700;color:var(--muted);padding:2px 0 4px}
+.ev-cal-day{height:34px;border:0;border-radius:999px;background:none;font:inherit;font-size:13.5px;font-weight:500;color:var(--text);cursor:pointer}
+.ev-cal-day:hover:not([disabled]){background:var(--hover)}
+.ev-cal-day.today{color:var(--maroon);font-weight:800}
+.ev-cal-day.on{background:var(--maroon);color:#fff;font-weight:700}
+.ev-cal-day[disabled]{color:#C9C1BD;cursor:default}
+.ev-cal-day:focus-visible{outline:2px solid var(--maroon);outline-offset:1px}
+
+.ev-times{display:flex;flex-direction:column;gap:12px;flex:1 1 180px;min-width:180px}
+.ev-time-field{position:relative;display:flex;flex-direction:column;gap:6px}
+.ev-end-slot[data-off]{visibility:hidden}  /* keeps its space empty until an end time is set */
 .ev-wheel-label{font-size:12px;font-weight:600;color:var(--muted)}
-.ev-wheelbox{position:relative;display:flex;height:180px;border:1.5px solid var(--line);border-radius:14px;background:#fff;overflow:hidden}
+.ev-time-btn{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;min-height:42px;padding:0 14px;
+  border:1.5px solid var(--line);border-radius:12px;background:#fff;font:inherit;font-size:15px;font-weight:700;color:var(--text);cursor:pointer}
+.ev-time-btn .ic{width:16px;height:16px;color:var(--maroon)}
+.ev-time-btn:hover{border-color:#CFC5BC}
+.ev-time-btn[aria-expanded=true]{border-color:var(--maroon)}
+.ev-time-btn:focus-visible{outline:2px solid var(--maroon);outline-offset:2px}
+.ev-pop{position:absolute;top:calc(100% + 6px);left:0;z-index:5;width:210px;padding:10px;display:flex;flex-direction:column;gap:10px;
+  background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 34px rgba(27,10,14,.18)}
+.ev-pop[hidden]{display:none}
+
+.ev-wheelbox{position:relative;display:flex;height:180px;border:1.5px solid var(--line);border-radius:12px;background:#fff;overflow:hidden}
 .ev-wheelbox:before{content:"";position:absolute;left:6px;right:6px;top:72px;height:36px;border-radius:9px;background:#F3EEE8;pointer-events:none}
 .ev-wheelbox:after{content:"";position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(#fff 0,rgba(255,255,255,0) 34%,rgba(255,255,255,0) 66%,#fff 100%)}
-.ev-wheel{position:relative;flex:1;min-width:52px;height:180px;overflow-y:auto;scroll-snap-type:y mandatory;padding:72px 0;
+.ev-wheel{position:relative;flex:1;min-width:0;height:180px;overflow-y:auto;scroll-snap-type:y mandatory;padding:72px 0;
   scrollbar-width:none;outline:none;overscroll-behavior:contain}
 .ev-wheel::-webkit-scrollbar{display:none}
-.ev-wheel:focus-visible{box-shadow:inset 0 0 0 2px var(--maroon);border-radius:12px}
+.ev-wheel:focus-visible .ev-wheel-opt.on{color:var(--maroon);text-decoration:underline;text-underline-offset:4px}
 .ev-wheel-opt{height:36px;display:flex;align-items:center;justify-content:center;scroll-snap-align:center;
-  font-size:15px;font-weight:500;color:#8F8689;cursor:pointer;white-space:nowrap;padding:0 10px;user-select:none}
+  font-size:15px;font-weight:500;color:#8F8689;cursor:pointer;white-space:nowrap;user-select:none}
 .ev-wheel-opt.on{color:var(--text);font-weight:700}
-.ev-time .ev-wheel{flex:none;width:58px}
 .ev-when-summary{font-size:13.5px;font-weight:600;color:var(--maroon)}
+@media (max-width:767px){
+  .ev-cal{width:100%}
+  .ev-times{flex-direction:row;flex-wrap:wrap;align-items:flex-end}
+  .ev-times .ev-switch{order:3;flex-basis:100%}
+}
 
 .ev-switch{display:inline-flex;align-items:center;gap:10px;font-size:13.5px;font-weight:600;cursor:pointer;position:relative;align-self:flex-start}
 .ev-switch input{position:absolute;opacity:0;width:1px;height:1px;min-height:0}

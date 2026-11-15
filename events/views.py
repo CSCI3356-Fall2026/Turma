@@ -1,4 +1,4 @@
-"""Event pages: your events (/events), an event's page (/events/<id>), and the create and edit
+"""Event pages: My Events (/events), an event's page (/events/<id>), and the create and edit
 forms (/events/new, /events/<id>/edit). The Home feed of events lives in feed/views.py.
 
 Every rule lives in events/services.py. The forms post to the actions in events/actions.py
@@ -35,7 +35,7 @@ MY_TABS = [("going", "Going"), ("waitlist", "Waitlist"), ("hosting", "Hosting")]
 
 
 def my_events(request: HttpRequest) -> HttpResponse:
-    """Events you're going to, waiting on, or hosting."""
+    """My Events: what you’re going to, waiting on, or hosting."""
     me = request.user
     tab = request.GET.get("tab") if request.GET.get("tab") in dict(MY_TABS) else "going"
     events = svc.filter_events(me, svc.EventFilters(mine=tab))

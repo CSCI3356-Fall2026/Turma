@@ -1,7 +1,7 @@
 /* Events frontend. Loaded on every page.
  *  1. RSVP      redraw a card's button and count from the RSVP reply {state, going, waitlist_position}.
  *  2. Overlay   links marked data-ev-overlay open the create/edit form in an overlay (?overlay=1).
- *  3. Wheels    date + start time (+ optional end time) scroll wheels → hidden start/end fields.
+ *  3. When      month calendar + start time (+ optional end time) wheels in click-open pickers.
  *  4. Tags      selected / recently used / popular chips + search; max 3.
  *  5. Form      field errors, banner preview, delete confirm, where to go after saving. */
 (function () {
@@ -132,7 +132,7 @@
     else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
   }
 
-  // ================================================================== 3. wheels
+  // ================================================================== 3. when: calendar + time wheels
   var ROW = 36;
   var MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   var DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -225,30 +225,28 @@
   function parts(d) { var h = d.getUTCHours(); return { h: h % 12 || 12, m: d.getUTCMinutes(), a: h < 12 ? "AM" : "PM" }; }
   function to24(h, a) { return (h % 12) + (a === "PM" ? 12 : 0); }
 
+  var MONTHS_LONG = ["January", "February", "March", "April", "May", "June", "July", "August", "September",
+    "October", "November", "December"];
+  var DAYS_LONG = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
   function initWhen(fs) {
     if (fs._ready) return;
     fs._ready = true;
     var today = parse(fs.dataset.today);
-    var first = parse(fs.dataset.firstDay);
+    var minDay = parse(fs.dataset.firstDay);
+    var maxDay = new Date(minDay.getTime() + ((+fs.dataset.days || 366) - 1) * 86400000);
     var start = parse(fs.dataset.start);
     var end = parse(fs.dataset.end);
-    var days = +fs.dataset.days || 366;
-    var dates = [];
-    for (var i = 0; i < days; i++) {
-      var d = new Date(first.getTime() + i * 86400000);
-      dates.push({ value: ymd(d), label: dayLabel(d, today) });
-    }
     var state = { date: ymd(start), sh: parts(start).h, sm: parts(start).m, sa: parts(start).a,
                   eh: parts(end).h, em: parts(end).m, ea: parts(end).a };
     var toggle = $("[data-end-toggle]", fs);
-    var endBox = $("[data-end-wheels]", fs);
+    var endSlot = $("[data-end-wheels]", fs);
     var startIn = $("[data-when-start]", fs), endIn = $("[data-when-end]", fs);
     var summary = $("[data-when-summary]", fs);
     var w = function (k) { return $('[data-wheel="' + k + '"]', fs); };
 
     function compute() {
-      var s = parse(state.date);
-      s = addMin(s, to24(state.sh, state.sa) * 60 + state.sm);
+      var s = addMin(parse(state.date), to24(state.sh, state.sa) * 60 + state.sm);
       var e;
       if (toggle.checked) {
         e = addMin(parse(state.date), to24(state.eh, state.ea) * 60 + state.em);
@@ -258,19 +256,69 @@
       }
       startIn.value = stamp(s);
       endIn.value = stamp(e);
-      var nextDay = ymd(e) !== ymd(s);
-      summary.textContent = dayLabel(s, today) + " · " + clock(s) + " – " + clock(e) + (nextDay ? " (next day)" : "") +
+      $('[data-time-text="start"]', fs).textContent = clock(s);
+      $('[data-time-text="end"]', fs).textContent = clock(e) + (ymd(e) !== ymd(s) ? " (next day)" : "");
+      summary.textContent = dayLabel(s, today) + " · " + clock(s) + " – " + clock(e) + (ymd(e) !== ymd(s) ? " (next day)" : "") +
         (toggle.checked ? "" : " · 1 hour");
-      return { s: s, e: e };
     }
-    function set(k) { return function (v) { state[k] = v; if (!toggle.checked) syncEnd(); compute(); }; }
     function syncEnd() { // end = start + 1 hour
       var e = parts(addMin(parse(state.date), to24(state.sh, state.sa) * 60 + state.sm + 60));
       state.eh = e.h; state.em = e.m; state.ea = e.a;
       ["eh", "em", "ea"].forEach(function (k) { if (w(k)._opts) setWheel(w(k), state[k]); });
     }
+    function set(k) { return function (v) { state[k] = v; if (!toggle.checked) syncEnd(); compute(); }; }
 
-    buildWheel(w("date"), dates, state.date, set("date"));
+    // ---------------------------------------------------------------- calendar
+    var cal = $("[data-cal]", fs);
+    var grid = $("[data-cal-days]", cal);
+    var view = parse(state.date.slice(0, 7) + "-01");
+
+    function monthStart(d) { return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), 1)); }
+    function shiftMonth(d, n) { return new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + n, 1)); }
+    function inRange(d) { return d >= minDay && d <= maxDay; }
+
+    function renderCal(focusDay) {
+      $("[data-cal-title]", cal).textContent = MONTHS_LONG[view.getUTCMonth()] + " " + view.getUTCFullYear();
+      $("[data-cal-prev]", cal).disabled = monthStart(minDay) >= view;
+      $("[data-cal-next]", cal).disabled = shiftMonth(view, 1) > maxDay;
+      var html = "", lead = view.getUTCDay();
+      for (var i = 0; i < lead; i++) html += '<span class="ev-cal-blank"></span>';
+      var n = new Date(Date.UTC(view.getUTCFullYear(), view.getUTCMonth() + 1, 0)).getUTCDate();
+      var sel = state.date, todayS = ymd(today);
+      var tabDay = sel.slice(0, 7) === ymd(view).slice(0, 7) ? sel : null;
+      for (var d = 1; d <= n; d++) {
+        var day = new Date(Date.UTC(view.getUTCFullYear(), view.getUTCMonth(), d));
+        var v = ymd(day), ok = inRange(day);
+        if (!tabDay && ok) tabDay = v;
+        html += '<button type="button" class="ev-cal-day' + (v === sel ? " on" : "") + (v === todayS ? " today" : "") + '"' +
+          ' data-day="' + v + '" aria-pressed="' + (v === sel) + '" aria-label="' + DAYS_LONG[day.getUTCDay()] + ", " +
+          MONTHS_LONG[day.getUTCMonth()] + " " + d + (v === todayS ? " (today)" : "") + '"' +
+          (ok ? "" : " disabled") + ' tabindex="-1">' + d + "</button>";
+      }
+      grid.innerHTML = html;
+      var t = $('[data-day="' + (focusDay || tabDay) + '"]', grid) || $(".ev-cal-day:not([disabled])", grid);
+      if (t) { t.tabIndex = 0; if (focusDay) t.focus(); }
+    }
+
+    cal.addEventListener("click", function (e) {
+      if (e.target.closest("[data-cal-prev]")) { view = shiftMonth(view, -1); renderCal(); return; }
+      if (e.target.closest("[data-cal-next]")) { view = shiftMonth(view, 1); renderCal(); return; }
+      var b = e.target.closest("[data-day]");
+      if (b && !b.disabled) { state.date = b.dataset.day; renderCal(state.date); compute(); }
+    });
+    grid.addEventListener("keydown", function (e) {
+      var b = e.target.closest("[data-day]");
+      var step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -7, ArrowDown: 7 }[e.key];
+      if (!b || step === undefined) return;
+      e.preventDefault();
+      var next = new Date(parse(b.dataset.day).getTime() + step * 86400000);
+      if (!inRange(next)) return;
+      if (monthStart(next).getTime() !== view.getTime()) view = monthStart(next);
+      renderCal(ymd(next));
+    });
+    renderCal();
+
+    // ---------------------------------------------------------------- time pickers
     buildWheel(w("sh"), HOURS, state.sh, set("sh"));
     buildWheel(w("sm"), minutes([state.sm, state.em]), state.sm, set("sm"));
     buildWheel(w("sa"), AMPM, state.sa, set("sa"));
@@ -278,13 +326,66 @@
     buildWheel(w("em"), minutes([state.sm, state.em]), state.em, function (v) { state.em = v; compute(); });
     buildWheel(w("ea"), AMPM, state.ea, function (v) { state.ea = v; compute(); });
 
+    function setOff(off) {
+      if (off) { endSlot.setAttribute("data-off", ""); closePops(fs); }
+      else endSlot.removeAttribute("data-off");
+      $("button", endSlot).tabIndex = off ? -1 : 0;
+      endSlot.setAttribute("aria-hidden", off ? "true" : "false");
+    }
     toggle.addEventListener("change", function () {
-      endBox.hidden = !toggle.checked;
+      setOff(!toggle.checked);
       if (toggle.checked) syncEnd();
       compute();
     });
+    setOff(!toggle.checked);
     compute();
   }
+
+  // Time popovers: open on click; close with Done, Escape or a click elsewhere.
+  function closePops(root, except) {
+    $$("[data-time-pop]", root).forEach(function (pop) {
+      if (pop === except || pop.hidden) return;
+      pop.hidden = true;
+      var btn = $('[data-time-btn="' + pop.dataset.timePop + '"]', pop.closest("[data-when]"));
+      if (btn) btn.setAttribute("aria-expanded", "false");
+    });
+  }
+  function openPop(btn) {
+    var fs = btn.closest("[data-when]");
+    var pop = $('[data-time-pop="' + btn.dataset.timeBtn + '"]', fs);
+    closePops(document, pop);
+    var open = pop.hidden;
+    pop.hidden = !open;
+    btn.setAttribute("aria-expanded", open ? "true" : "false");
+    if (open) {
+      $$(".ev-wheel", pop).forEach(function (wh) { wh.scrollTop = wh._index * ROW; });
+      var first = $(".ev-wheel", pop);
+      if (first) first.focus({ preventScroll: true });
+    }
+  }
+  document.addEventListener("click", function (e) {
+    var btn = e.target.closest("[data-time-btn]");
+    if (btn) { openPop(btn); return; }
+    var done = e.target.closest("[data-time-done]");
+    if (done) {
+      var pop = done.closest("[data-time-pop]");
+      closePops(document);
+      var b = $('[data-time-btn="' + pop.dataset.timePop + '"]', pop.closest("[data-when]"));
+      if (b) b.focus();
+      return;
+    }
+    if (!e.target.closest("[data-time-pop]")) closePops(document);
+  });
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "Escape") return;
+    var pop = $$("[data-time-pop]").filter(function (p) { return !p.hidden; })[0];
+    if (!pop) return;
+    e.preventDefault();
+    e.stopImmediatePropagation(); // close the time picker, not the whole form
+    closePops(document);
+    var b = $('[data-time-btn="' + pop.dataset.timePop + '"]', pop.closest("[data-when]"));
+    if (b) b.focus();
+  }, true);
 
   // ================================================================== 4. tags
   var MAX_TAGS = 3;
