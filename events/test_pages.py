@@ -5,10 +5,29 @@ from datetime import timedelta
 
 from accounts.models import Connection
 from events.models import RSVP, Event, WaitlistEntry
-from events.tests import EventTestBase, later, make
+from events.tests import EventTestBase, form, later, make
 from events.views import blurb
 
 FETCH = {"HTTP_X_REQUESTED_WITH": "fetch"}
+
+
+class ClubEventIntegrationTests(EventTestBase):
+    def test_club_officer_hosts_members_event(self):
+        from clubs import services as clubs
+
+        club = clubs.create_club(self.host, name="Chess Club", category="Games & fandom", description="Chess.")
+        clubs.join(self.me, club)
+        self.client.force_login(self.host)
+        self.assertContains(self.client.get("/events/new"), "Chess Club")
+        response = self.client.post("/events/create", form(host=club.pk, visibility="members"), **FETCH)
+        self.assertEqual(response.status_code, 200)
+        event_id = response.json()["event_id"]
+        self.client.force_login(self.me)
+        self.assertContains(self.client.get(f"/events/{event_id}"), "Chess Club")
+        self.client.force_login(self.stranger)
+        self.assertEqual(self.client.get(f"/events/{event_id}").status_code, 404)
+        response = self.client.post("/events/create", form(host=club.pk), **FETCH)
+        self.assertEqual(response.status_code, 400)
 
 
 class BlurbTests(EventTestBase):

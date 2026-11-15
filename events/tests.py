@@ -129,6 +129,7 @@ class PermissionTests(EventTestBase):
         with self.assertRaises(accounts.ServiceError):
             svc.update_event(self.me, ev, svc.EventInput())
 
+    @override_settings(EVENTS_CLUB_DIRECTORY=None)
     def test_null_directory_rejects_club_hosting(self):
         self.assertIsInstance(directory(), NullClubDirectory)
         data = svc.EventInput(title="x", location="y", interest_tags=["Art"], start=later(),
