@@ -146,6 +146,15 @@ class PageTests(EventTestBase):
         hidden = make(self.stranger, visibility="connections")
         self.assertEqual(self.client.get(f"/events/{hidden.pk}").status_code, 404)
 
+    def test_rsvp_and_cancel_update_profile_and_event_page(self):
+        event = make(self.host, title="Trivia night")
+        url = f"/events/{event.pk}"
+        self.assertContains(self.client.get(url), f'action="{url}/rsvp"')
+        self.assertTrue(self.client.post(f"{url}/rsvp", **FETCH).json()["ok"])
+        self.assertContains(self.client.get("/profile?tab=upcoming"), "Trivia night")
+        self.assertTrue(self.client.post(f"{url}/rsvp/cancel", **FETCH).json()["ok"])
+        self.assertNotContains(self.client.get("/profile?tab=upcoming"), "Trivia night")
+
     def test_nav_and_new_event_buttons(self):
         html = self.client.get("/events").content.decode()
         self.assertIn('href="/events" aria-current="page"', html)

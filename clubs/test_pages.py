@@ -90,6 +90,15 @@ class ClubPageTests(ClubBase):
         self.client.post(self.url("/cancel"))
         self.assertFalse(svc.has_requested(self.riley, self.club))
 
+    def test_join_and_leave_update_profile_clubs(self):
+        self.client.force_login(self.riley)
+        profile = "/profile?tab=clubs"
+        self.assertNotContains(self.client.get(profile), f'href="{self.url()}"')
+        self.client.post(self.url("/join"))
+        self.assertContains(self.client.get(profile), f'href="{self.url()}"')
+        self.client.post(self.url("/leave"))
+        self.assertNotContains(self.client.get(profile), f'href="{self.url()}"')
+
     def test_president_cannot_leave_through_the_page(self):
         self.client.force_login(self.ava)
         r = self.client.post(self.url("/leave"), HTTP_X_REQUESTED_WITH="fetch")
