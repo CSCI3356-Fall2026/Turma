@@ -109,7 +109,9 @@ class Command(BaseCommand):
             email = extra.pop("email", f"{name.split()[0].lower()}{name.split()[1][0].lower()}{year[-2:]}@bc.edu")
             user = User(id=uid, username=email, email=email, name=name, initials=initials,
                 color=color, class_year=year, major=major, onboarding_complete=True,
-                created_at=days_ago(40), **extra)
+                # Demo students count as having signed in, so Connections people search (which only
+                # lists students who have signed in) can find them.
+                created_at=days_ago(40), last_login=days_ago(1), **extra)
             user.set_unusable_password()
             user.save()
             users[uid] = user
