@@ -49,6 +49,20 @@ class ProfileTests(SeededTestCase):
         self.assertIn(f'href="/clubs/{club.pk}"', html)
         self.assertIn("Profile Chess Club", html)
 
+    def test_connected_profile_clubs_follow_privacy_setting(self):
+        from clubs.services import create_club
+
+        other = User.objects.get(pk="u_sarah")
+        club = create_club(other, name="Sarah Chess Club", category="Games & fandom", description="Chess.")
+        url = f"/u/{other.pk}?tab=clubs"
+        self.assertContains(self.client.get(url), f'href="/clubs/{club.pk}"')
+        self.client.force_login(other)
+        self.client.post("/settings/privacy", {"privacy_clubs": "private"})
+        other.refresh_from_db()
+        self.assertEqual(other.privacy_clubs, "private")
+        self.client.force_login(self.jordan)
+        self.assertNotContains(self.client.get(url), f'href="/clubs/{club.pk}"')
+
     def test_interests_sit_right_under_major_minor_and_year(self):
         html = self.text(self.client.get("/profile"))
         line = html.index("Computer Science major · Economics minor · Class of 2029")

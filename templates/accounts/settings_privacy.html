@@ -14,6 +14,11 @@
     {% for key, label in privacy_options %}<label class="radio-row"><input type="radio" name="privacy_major_minor" value="{{ key }}"{% if me.privacy_major_minor == key %} checked{% endif %}>{{ label }}</label>{% endfor %}
   </div>
   <div class="h3">Who can message me</div>
+  <div class="h3" id="m-pv-clubs">Clubs visible to</div>
+  <div class="card list" role="radiogroup" aria-labelledby="m-pv-clubs">
+    <label class="radio-row"><input type="radio" name="privacy_clubs" value="connections"{% if me.privacy_clubs == 'connections' %} checked{% endif %}>Connections only</label>
+    <label class="radio-row"><input type="radio" name="privacy_clubs" value="private"{% if me.privacy_clubs == 'private' %} checked{% endif %}>Only me</label>
+  </div>
   <div class="card list">
     <label class="radio-row"><input type="radio" checked disabled>Accepted connections only</label>
     <div class="xs muted">Messaging is always limited to your connections.</div>
@@ -33,12 +38,13 @@
       <div class="item">{% avatar icon="book" color="c3" %}<div class="grow"><b>Major &amp; minor</b><span class="xs muted">Who can see your major and minor</span></div>
         <select name="privacy_major_minor" aria-label="Major &amp; minor visible to" style="width:220px">{% for key, label in privacy_options %}<option value="{{ key }}"{% if me.privacy_major_minor == key %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
       <div class="item">{% avatar icon="chat" color="c5" %}<div class="grow"><b>Direct messages</b><span class="xs muted">Messaging is always limited to your connections.</span></div><span class="badge">Accepted connections only</span></div>
+      <div class="item"><div class="grow"><b>Clubs</b><span class="xs muted">Who can see your club memberships</span></div><select name="privacy_clubs" aria-label="Clubs visible to"><option value="connections"{% if me.privacy_clubs == 'connections' %} selected{% endif %}>Connections only</option><option value="private"{% if me.privacy_clubs == 'private' %} selected{% endif %}>Only me</option></select></div>
     </div>
     <div class="pad row" style="border-top:1px solid var(--line)">
       <button class="btn">Save</button>
       <div class="state err" id="d-privacy-err" hidden>{% icon "x" %}<div>Couldn’t save. <button type="button" class="link" data-retry="d-privacy-form">Retry</button></div></div>
     </div>
-    <div class="pad xs muted" style="padding-top:0">Your name, class year, photo and verified check are always visible to BC students. Clubs and RSVPs are visible to connections only.</div>
+    <div class="pad xs muted" style="padding-top:0">Your name, class year, photo and verified check are always visible to BC students. RSVPs are visible to connections only.</div>
   </form>
 </div>
 {% endblock %}

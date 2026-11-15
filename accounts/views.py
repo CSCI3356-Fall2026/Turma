@@ -296,6 +296,8 @@ def user_profile(request: HttpRequest, user_id: str) -> HttpResponse:
         "since": conn.accepted_at if conn else None,
         "interest_chips": list(other.interests) if see_bio else [],
         "tab": _profile_tab(request, USER_TABS),
+        "profile_clubs": other.club_memberships.select_related("club").order_by("club__name") if connected and other.privacy_clubs == "connections" else [],
+        "clubs_private": other.privacy_clubs == "private",
         # Their RSVPs, limited to events this viewer is allowed to see.
         "upcoming_events": upcoming_for_user(me, other),
         "upcoming_cards": card_views(me, upcoming_for_user(me, other)),
