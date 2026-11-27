@@ -34,7 +34,7 @@ INSTALLED_APPS = [
     "clubs",  # Clubs, memberships, join requests and announcements.
     "events",  # Events, RSVPs and waitlists (see docs/events-backend-handoff.txt).
     "feed",
-    "market",  # Historical migrations only.
+    "market",  # Marketplace listings and their photos.
     "messaging",
 ]
 

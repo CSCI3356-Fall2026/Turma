@@ -63,6 +63,18 @@ CATEGORY_INTERESTS = {
     "Social": ["Social Events", "Parties"],
 }
 
+# Campus safe meetup spots (spec §9 rule 10). Every marketplace listing must name one; the first is the default.
+SAFE_SPOTS = [
+    "O’Neill Library lobby",
+    "Walsh lobby",
+    "Lower lobby (Corcoran Commons)",
+    "Mods gate",
+    "Fulton Hall lobby",
+    "Stokes lobby",
+    "Newton Campus Trinity Chapel lot",
+    "The Rat",
+]
+
 REPORT_REASONS = ["Scam or fraud", "Harassment", "Inappropriate content", "Spam", "Something else"]
 
 SAFETY_TIPS = [
