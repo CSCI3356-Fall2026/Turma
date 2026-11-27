@@ -1,0 +1,202 @@
+"""Marketplace pages and actions through the test client. Until the frontend adds its templates,
+every page answers with JSON (and ?format=json always does)."""
+
+from django.template import engines
+from django.test import override_settings
+
+from . import services as svc
+from .models import Listing
+from .tests import MarketBase, fields, photo
+
+AJAX = {"HTTP_X_REQUESTED_WITH": "fetch"}
+
+
+class PageBase(MarketBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.jordan)
+
+    def get(self, url, **query):
+        r = self.client.get(url, query)
+        self.assertEqual(r.status_code, 200, r.content[:300])
+        return r.json()
+
+
+class BrowsePageTests(PageBase):
+    def test_lists_with_filters_and_options(self):
+        self.make(title="Road bike", category="Bikes", price="120")
+        data = self.get("/market")
+        self.assertEqual(data["template"], "market/browse.html")
+        self.assertEqual([x["title"] for x in data["listings"]], ["Road bike", "Mini-fridge"])
+        bike = data["listings"][0]
+        self.assertEqual((bike["price"], bike["price_label"], bike["category"]), ("120.00", "$120", "Bikes"))
+        self.assertEqual(bike["seller"]["name"], "Sarah K.")
+        self.assertTrue(bike["cover_url"].startswith("/media/listings/"))
+        self.assertEqual((data["has_more"], data["next_page"]), (False, None))
+        self.assertEqual(data["categories"][0], "Textbooks")
+        self.assertIn("price_low", data["sorts"])
+        data = self.get("/market", q="bike", category="Bikes", max="200", sort="price_high")
+        self.assertEqual([x["title"] for x in data["listings"]], ["Road bike"])
+        self.assertEqual(data["filters"]["categories"], ["Bikes"])
+        self.assertTrue(data["filters"]["active"])
+
+    def test_sold_listings_leave_browse(self):
+        svc.mark_sold(self.sarah, self.fridge)
+        self.assertEqual(self.get("/market")["listings"], [])
+
+    def test_signed_out_goes_to_welcome(self):
+        self.client.logout()
+        r = self.client.get("/market")
+        self.assertRedirects(r, "/welcome?next=/market", fetch_redirect_response=False)
+
+
+class DetailPageTests(PageBase):
+    def test_buyer_view(self):
+        data = self.get(f"/market/{self.fridge.pk}")
+        self.assertEqual(data["template"], "market/detail.html")
+        self.assertEqual(data["listing"]["title"], "Mini-fridge")
+        self.assertEqual(data["listing"]["meetup_spot"], "O’Neill Library lobby")
+        self.assertEqual(len(data["listing"]["photos"]), 1)
+        self.assertFalse(data["is_seller"])
+        self.assertEqual(data["relation"], "none")
+        self.assertIsNone(data["sold_to"])
+
+    def test_seller_view_shows_the_buyer(self):
+        svc.mark_sold(self.sarah, self.fridge, self.riley)
+        self.client.force_login(self.sarah)
+        data = self.get(f"/market/{self.fridge.pk}")
+        self.assertTrue(data["is_seller"])
+        self.assertEqual(data["relation"], "self")
+        self.assertEqual(data["sold_to"]["name"], "Riley T.")
+        self.assertTrue(data["listing"]["is_sold"])
+        self.client.force_login(self.jordan)  # others still see it's sold, not who bought it
+        data = self.get(f"/market/{self.fridge.pk}")
+        self.assertEqual((data["listing"]["status"], data["sold_to"]), ("sold", None))
+
+    def test_unknown_or_blocked_is_404(self):
+        self.assertEqual(self.client.get("/market/l_nope").status_code, 404)
+        self.sarah.blocked.add(self.jordan)
+        self.assertEqual(self.client.get(f"/market/{self.fridge.pk}").status_code, 404)
+
+    def test_template_is_used_once_the_frontend_adds_it(self):
+        loader = {"BACKEND": "django.template.backends.django.DjangoTemplates", "DIRS": [], "OPTIONS": {
+            "loaders": [("django.template.loaders.locmem.Loader", {"market/detail.html": "Detail: {{ listing.title }}"})],
+        }}
+        with override_settings(TEMPLATES=[loader]):
+            engines._engines = {}
+            try:
+                r = self.client.get(f"/market/{self.fridge.pk}")
+                self.assertEqual(r.content.decode(), "Detail: Mini-fridge")
+                self.assertEqual(self.client.get(f"/market/{self.fridge.pk}?format=json")["Content-Type"], "application/json")
+            finally:
+                engines._engines = {}
+
+
+class PostAndEditTests(PageBase):
+    def post_new(self, files=None, **over):
+        data = {**fields(**over), "photos": files if files is not None else [photo(), photo("b.jpg", content_type="image/jpeg")]}
+        return self.client.post("/market/new", data, **AJAX)
+
+    def test_form_options(self):
+        data = self.get("/market/new")
+        self.assertEqual(data["template"], "market/form.html")
+        self.assertEqual(data["v"]["meetup_spot"], "O’Neill Library lobby")
+        self.assertEqual(len(data["meetup_spots"]), 8)
+        self.assertEqual(data["limits"]["photos"], 6)
+
+    def test_post_a_listing(self):
+        r = self.post_new(title="Calc textbook", category="Textbooks", price="25")
+        self.assertEqual(r.status_code, 200)
+        item = Listing.objects.get(title="Calc textbook")
+        self.assertEqual(r.json()["redirect"], f"/market/{item.pk}")
+        self.assertEqual((item.seller, item.photos.count()), (self.jordan, 2))
+
+    def test_plain_form_redirects(self):
+        r = self.client.post("/market/new", {**fields(title="Lamp"), "photos": [photo()]})
+        self.assertRedirects(r, f"/market/{Listing.objects.get(title='Lamp').pk}", fetch_redirect_response=False)
+
+    def test_errors_name_the_field(self):
+        r = self.post_new(price="-3")
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual((r.json()["ok"], r.json()["field"]), (False, "price"))
+        r = self.post_new(files=[])
+        self.assertEqual(r.json()["field"], "photos")
+        r = self.client.post("/market/new", fields(meetup_spot="My room"))  # plain form keeps what was typed
+        self.assertEqual(r.status_code, 400)
+        self.assertEqual((r.json()["error_field"], r.json()["v"]["title"]), ("meetup_spot", "Mini-fridge"))
+
+    def test_only_the_seller_can_open_or_save_edit(self):
+        self.assertEqual(self.client.get(f"/market/{self.fridge.pk}/edit").status_code, 404)
+        self.assertEqual(self.client.post(f"/market/{self.fridge.pk}/edit", fields(title="Mine")).status_code, 404)
+        self.client.force_login(self.sarah)
+        data = self.get(f"/market/{self.fridge.pk}/edit")
+        self.assertEqual((data["v"]["title"], data["v"]["price"]), ("Mini-fridge", "40.00"))
+        r = self.client.post(f"/market/{self.fridge.pk}/edit", fields(title="Mini-fridge (cold!)"), **AJAX)
+        self.assertEqual(r.json()["toast"], "Listing saved")
+        self.assertEqual(Listing.objects.get(pk=self.fridge.pk).title, "Mini-fridge (cold!)")
+
+
+class SellerActionTests(PageBase):
+    def act(self, path, data=None, who=None):
+        if who:
+            self.client.force_login(who)
+        return self.client.post(f"/market/{self.fridge.pk}/{path}", data or {}, **AJAX)
+
+    def test_actions_need_post(self):
+        for path in ("delete", "sold", "relist", "photos", "photos/1/delete"):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(f"/market/{self.fridge.pk}/{path}").status_code, 405)
+
+    def test_non_sellers_are_refused(self):
+        for path in ("delete", "sold", "relist"):
+            with self.subTest(path=path):
+                r = self.act(path)
+                self.assertEqual(r.status_code, 400)
+                self.assertIn("Only the seller", r.json()["error"])
+        self.assertTrue(Listing.objects.filter(pk=self.fridge.pk, status="available").exists())
+
+    def test_mark_sold_then_relist(self):
+        r = self.act("sold", {"buyer": self.jordan.pk}, who=self.sarah)
+        self.assertEqual((r.json()["toast"], r.json()["status_value"]), ("Marked as sold", "sold"))
+        self.assertEqual(Listing.objects.get(pk=self.fridge.pk).sold_to, self.jordan)
+        r = self.act("relist")
+        self.assertEqual(r.json()["status_value"], "available")
+        r = self.act("sold", {"buyer": ""})
+        self.assertIsNone(Listing.objects.get(pk=self.fridge.pk).sold_to)
+        self.act("relist")
+        r = self.act("sold", {"buyer": "u_nobody"})
+        self.assertIn("isn’t on Turma", r.json()["error"])
+
+    def test_photos(self):
+        r = self.act("photos", {"photo": photo()}, who=self.sarah)
+        self.assertEqual(r.json()["photo"]["order"], 1)
+        r = self.act("photos")
+        self.assertEqual((r.status_code, r.json()["field"]), (400, "photos"))
+        cover = self.fridge.photos.get(order=0)
+        r = self.act(f"photos/{cover.pk}/delete")
+        self.assertEqual(r.json()["toast"], "Photo removed")
+        last = self.fridge.photos.get()
+        r = self.act(f"photos/{last.pk}/delete")
+        self.assertIn("at least one photo", r.json()["error"])
+        self.client.force_login(self.jordan)
+        self.assertIn("Only the seller", self.act("photos", {"photo": photo()}).json()["error"])
+
+    def test_delete(self):
+        r = self.act("delete", who=self.sarah)
+        self.assertEqual(r.json()["redirect"], "/market/mine")
+        self.assertFalse(Listing.objects.filter(pk=self.fridge.pk).exists())
+        self.assertEqual(self.act("delete").status_code, 404)
+
+
+class MinePageTests(PageBase):
+    def test_my_listings_with_counts(self):
+        self.client.force_login(self.sarah)
+        lamp = self.make(title="Desk lamp")
+        svc.mark_sold(self.sarah, lamp)
+        data = self.get("/market/mine")
+        self.assertEqual(data["template"], "market/mine.html")
+        self.assertEqual([(x["title"], x["status"]) for x in data["listings"]],
+                         [("Mini-fridge", "available"), ("Desk lamp", "sold")])
+        self.assertEqual((data["active_count"], data["sold_count"]), (1, 1))
+        self.client.force_login(self.jordan)
+        self.assertEqual(self.get("/market/mine")["listings"], [])

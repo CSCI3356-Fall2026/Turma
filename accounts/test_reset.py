@@ -25,7 +25,7 @@ class ResetTests(TestCase):
         self.client.force_login(self.me)
 
     def test_retired_routes_do_not_resolve(self):
-        for path in ('/post/new', '/market', '/market/new',
+        for path in ('/post/new',
                      '/calendar', '/search', '/onboarding/clubs'):
             with self.subTest(path=path), self.assertRaises(Resolver404):
                 resolve(path)
