@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 
 from django.db import transaction
-from django.db.models import Prefetch, QuerySet
+from django.db.models import Prefetch, Q, QuerySet
 
 from accounts.models import User
 from accounts.services import ServiceError, blocked_ids
@@ -256,3 +256,79 @@ def relist(me: User, listing: Listing) -> Listing:
     listing.status, listing.sold_to, listing.sold_at, listing.updated_at = AVAILABLE, None, None, now()
     listing.save(update_fields=["status", "sold_to", "sold_at", "updated_at"])
     return listing
+
+
+# ---------------------------------------------------------------- browse
+
+PRICE_FILTER_MAX = 500  # the slider's top; "$500" there means "and up"
+PER_PAGE = 24
+SORTS = {"newest": ("-created_at", "-pk"), "price_low": ("price", "-created_at", "-pk"),
+         "price_high": ("-price", "-created_at", "-pk")}
+
+
+@dataclass
+class Filters:
+    q: str = ""
+    categories: tuple[str, ...] = ()
+    price_min: int = 0
+    price_max: int = PRICE_FILTER_MAX
+    free: bool = False
+    sort: str = "newest"
+    page: int = 1
+
+    @property
+    def active(self) -> bool:
+        """A search or filter is narrowing the results (sort and page don't count)."""
+        return bool(self.q or self.categories or self.free or self.price_min > 0
+                    or self.price_max < PRICE_FILTER_MAX)
+
+    @classmethod
+    def from_query(cls, q) -> "Filters":
+        """From a GET query (?q=&category=Bikes&category=Tickets&min=&max=&free=1&sort=&page=).
+        Anything unknown or out of range falls back to the default instead of failing."""
+        def number(name: str, default: int, low: int, high: int) -> int:
+            try:
+                return max(low, min(high, int(q.get(name, default))))
+            except (TypeError, ValueError):
+                return default
+
+        lo = number("min", 0, 0, PRICE_FILTER_MAX)
+        hi = number("max", PRICE_FILTER_MAX, 0, PRICE_FILTER_MAX)
+        sort = q.get("sort", "newest")
+        return cls(
+            q=" ".join(q.get("q", "").split())[:60],
+            categories=tuple(dict.fromkeys(c for c in q.getlist("category") if c in CATEGORIES)),
+            price_min=min(lo, hi), price_max=max(lo, hi),
+            free=q.get("free") == "1",
+            sort=sort if sort in SORTS else "newest",
+            page=number("page", 1, 1, 10_000),
+        )
+
+
+def browse(me: User, f: Filters | None = None) -> tuple[list[Listing], bool]:
+    """Available listings that aren't mine and aren't from someone with a block, filtered and sorted
+    in the database. Returns one page and whether there are more."""
+    f = f or Filters()
+    qs = Listing.objects.filter(status=AVAILABLE).exclude(seller=me).exclude(seller_id__in=blocked_ids(me))
+    if f.q:
+        qs = qs.filter(_search(f.q))
+    if f.categories:
+        qs = qs.filter(category__in=f.categories)
+    if f.free:
+        qs = qs.filter(price=0)
+    else:
+        if f.price_min:
+            qs = qs.filter(price__gte=f.price_min)
+        if f.price_max < PRICE_FILTER_MAX:
+            qs = qs.filter(price__lte=f.price_max)
+    start = (f.page - 1) * PER_PAGE
+    rows = list(with_photos(qs.order_by(*SORTS[f.sort]))[start:start + PER_PAGE + 1])
+    return rows[:PER_PAGE], len(rows) > PER_PAGE
+
+
+def _search(text: str) -> Q:
+    """Every word must appear in the title or the description ("mini fridge" finds "Mini-fridge")."""
+    cond = Q()
+    for word in text.split():
+        cond &= Q(title__icontains=word) | Q(description__icontains=word)
+    return cond

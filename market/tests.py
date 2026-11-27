@@ -223,3 +223,58 @@ class SoldTests(MarketBase):
         self.assertEqual(svc.mine(self.sarah)[0].title, "Mini-fridge")  # available first
         self.jordan.blocked.add(self.sarah)
         self.assertEqual(svc.listings_by(self.sarah, viewer=self.jordan), [])
+
+
+class BrowseTests(MarketBase):
+    def setUp(self):
+        super().setUp()
+        self.bike = self.make(title="Road bike", category="Bikes", price="120", description="Fits 5'8 to 6'.")
+        self.book = self.make(title="Data Science textbook", category="Textbooks", price="35",
+                              description="Barely highlighted.")
+        self.boxes = self.make(title="Moving boxes", category="Other", price="0", description="Free, about 12.")
+        self.mine = self.make(seller=self.jordan, title="Desk lamp", category="Furniture", price="10")
+
+    def titles(self, **query) -> list[str]:
+        from django.http import QueryDict
+        q = QueryDict(mutable=True)
+        for k, v in query.items():
+            q.setlist(k, v if isinstance(v, list) else [v])
+        rows, _ = svc.browse(self.jordan, svc.Filters.from_query(q))
+        return [r.title for r in rows]
+
+    def test_default_is_everything_available_but_mine_newest_first(self):
+        self.assertEqual(self.titles(), ["Moving boxes", "Data Science textbook", "Road bike", "Mini-fridge"])
+
+    def test_sold_and_blocked_are_hidden(self):
+        svc.mark_sold(self.sarah, self.bike)
+        self.assertNotIn("Road bike", self.titles())
+        self.sarah.blocked.add(self.jordan)  # a block either way hides everything
+        self.assertEqual(self.titles(), [])
+
+    def test_search(self):
+        self.assertEqual(self.titles(q="TEXTBOOK"), ["Data Science textbook"])
+        self.assertEqual(self.titles(q="mini fridge"), ["Mini-fridge"])
+        self.assertEqual(self.titles(q="highlighted"), ["Data Science textbook"])
+        self.assertEqual(self.titles(q="zzz"), [])
+
+    def test_filters(self):
+        self.assertEqual(self.titles(category=["Bikes", "Textbooks", "Nope"]), ["Data Science textbook", "Road bike"])
+        self.assertEqual(self.titles(free="1"), ["Moving boxes"])
+        self.assertEqual(self.titles(min="30", max="50"), ["Data Science textbook", "Mini-fridge"])
+        self.assertEqual(self.titles(min="100"), ["Road bike"])  # $500 on the slider means "and up"
+        self.assertEqual(self.titles(min="50", max="30"), ["Data Science textbook", "Mini-fridge"])  # swapped
+        self.assertEqual(len(self.titles(min="x", max="-4", sort="cheapest", page="0")), 1)  # max clamps to 0
+
+    def test_sorting(self):
+        self.assertEqual(self.titles(sort="price_low"), ["Moving boxes", "Data Science textbook", "Mini-fridge", "Road bike"])
+        self.assertEqual(self.titles(sort="price_high"), ["Road bike", "Mini-fridge", "Data Science textbook", "Moving boxes"])
+
+    def test_pages_and_query_count(self):
+        for i in range(svc.PER_PAGE):
+            self.make(title=f"Poster {i}", photos=2)
+        with self.assertNumQueries(4):  # blocks (2), listings with sellers (1), all their photos (1)
+            first, more = svc.browse(self.jordan)
+            [item.cover_url for item in first]
+        self.assertEqual((len(first), more), (svc.PER_PAGE, True))
+        second, more = svc.browse(self.jordan, svc.Filters(page=2))
+        self.assertEqual((len(second), more), (4, False))
