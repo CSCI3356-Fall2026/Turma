@@ -89,6 +89,13 @@ Clubs came back in Delivery 4 as a fresh app (see `clubs-feature.md`). Migration
 no retired club data returns. Every role check lives in `clubs/services.py`; Events
 can use `is_officer(user, club)` to decide who posts for a club.
 
+## Marketplace
+
+`market` is a backend (see `marketplace-feature.md`): `Listing` and `ListingPhoto`, created by
+`market/0003_listings_return` after `0002` dropped the old tables, so no retired listing data
+returns. Every rule (validation, seller ownership, sold status, Browse filters) lives in
+`market/services.py`. Pages return JSON until the frontend adds `templates/market/*.html`.
+
 ## Retired areas and schema history
 
 Marketplace, events, the original clubs app, their actions/components/styles/demo photos and
@@ -97,8 +104,8 @@ Connections retains its people search. The landing page's original marketing
 copy describes the wider intended product, rather than current feature status.
 
 Events came back as a backend in `events/0003_event_framework` (new schema; the old tables stay
-dropped), and `clubs` is active again. The `market` app registration/package remains for
-**migration history only**. Old migrations are unchanged, including the settings
+dropped), `clubs` is active again, and `market` came back as a backend in
+`market/0003_listings_return`. Old migrations are unchanged, including the settings
 and profile contributors' migrations. New forward migrations first materialize
 club chat memberships, convert old thread kinds, detach notifications and student
 posts, and only then drop retired tables. Generic ID functions referenced by old

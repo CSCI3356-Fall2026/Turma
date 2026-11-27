@@ -1,0 +1,141 @@
+# Marketplace (Delivery 5, Backend Marketplace)
+
+The backend for listings: posting, editing, photos, Browse with search and filters, and sold
+status. It is **backend only**: there are no templates, CSS, JavaScript or menu changes. The Market
+buttons in `tabbar.html` and `snav.html` are still greyed out on purpose.
+
+Every page returns its data as **JSON** until the frontend adds its template. Once
+`templates/market/browse.html` (and so on) exists, the same URL renders it with the same data.
+Add `?format=json` to any page to always get JSON.
+
+## Who can do what
+
+| Action | Any signed-in student | The seller |
+|---|:-:|:-:|
+| Browse, search, filter, sort | ✅ | ✅ (their own listings are left out of Browse) |
+| Open a listing (sold ones too) | ✅ (404 if there's a block with the seller) | ✅ |
+| Post a listing | ✅ | ✅ |
+| See their own listings (`/market/mine`) | ✅ | ✅ |
+| Open or save the edit form | ❌ (404) | ✅ |
+| Delete, mark sold, relist | ❌ ("Only the seller can do that.") | ✅ |
+| Add or remove photos | ❌ | ✅ |
+| See who bought it (`sold_to`) | ❌ | ✅ |
+
+All of these checks are in `market/services.py`. Templates and JavaScript never decide them.
+
+## Rules
+
+- **Title:** required, up to 60 characters. **Description:** required, up to 1,000.
+- **Price:** required. `0` means **Free**. Never negative, up to $10,000, at most 2 decimals. `$`
+  and commas are accepted (`"$1,200"`). An optional **price note** (`price_suffix`, e.g. "for 2")
+  can be up to 20 characters.
+- **Category:** Textbooks, Furniture, Bikes, Tickets, Electronics, Other.
+- **Meetup spot:** required, one of `core.constants.SAFE_SPOTS`. "O’Neill Library lobby" is first,
+  and is the form's default.
+- **Photos:** 1 to 6 per listing. Each is a JPG, PNG, GIF or WebP image of 5 MB or less (SVG is
+  refused). The first photo (`order` 0) is the cover. A listing can't lose its last photo.
+- **Sold:** the seller marks it sold with an optional buyer (a student), or with none for "Someone
+  not on Turma". Sold listings leave Browse but stay viewable and stay on profiles. **Relist**
+  undoes it.
+- **Blocks:** listings from someone you blocked, or who blocked you, never show up anywhere for you.
+
+The database also refuses negative prices, unknown categories or statuses, sold fields that
+don't match the status, and a seller as their own buyer.
+
+## Pages (GET)
+
+| URL | Template | Data |
+|---|---|---|
+| `/market` | `market/browse.html` | `listings` (one page), `has_more`, `next_page`, `filters`, `categories`, `sorts`, `price_filter_max` |
+| `/market/mine` | `market/mine.html` | `listings` (available first, then sold), `active_count`, `sold_count` |
+| `/market/new` | `market/form.html` | `listing: null`, `v` (defaults), `error`, `error_field`, `categories`, `meetup_spots`, `limits` |
+| `/market/<id>` | `market/detail.html` | `listing`, `is_seller`, `relation`, `sold_to` (seller only) |
+| `/market/<id>/edit` | `market/form.html` | same as `new`, with `listing` and its current values in `v`. **404 for anyone but the seller.** |
+
+**Browse query:** `?q=` (words in the title or description), `&category=Bikes&category=Tickets`
+(repeat for several), `&min=` and `&max=` ($0–$500; `max=500` means "and up"), `&free=1`,
+`&sort=newest|price_low|price_high`, `&page=` (24 per page). Bad values fall back to the
+defaults instead of failing.
+
+**A listing in JSON:**
+```json
+{
+  "id": "l_fridge", "url": "/market/l_fridge", "title": "Mini-fridge",
+  "description": "Works great…", "price": "40.00", "price_label": "$40", "price_suffix": "",
+  "is_free": false, "category": "Furniture", "meetup_spot": "O’Neill Library lobby",
+  "status": "available", "is_sold": false, "cover_url": "/media/listings/l_fridge-0.png",
+  "photos": [{"id": 1, "url": "/media/listings/l_fridge-0.png", "order": 0}],
+  "seller": {"id": "u_sarah", "url": "/u/u_sarah", "name": "Sarah K.", "name_year": "Sarah K. ’26",
+             "initials": "SK", "photo_url": ""},
+  "sold_at": null, "created_at": "2025-10-17T16:30:00-04:00", "updated_at": "…"
+}
+```
+In templates, `listing` is the model object itself, so `{{ listing.title }}`,
+`{{ listing.price|price_text }}`, `{{ listing.cover_url }}`, `{% for p in listing.photos.all %}`
+and `{{ listing.seller.name }}` all work.
+
+**Detail extras:**
+- `is_seller` is true when you own the listing. Show Edit, Mark as sold and Delete only then.
+- `relation` is you → the seller: `self`, `connected`, `sent`, `received` or `none`. That's
+  what **#4** needs to choose between "Message seller" (connected), "Request sent" (sent),
+  and "Connect to message" (none).
+- `sold_to` is the buyer, only for the seller (`null` for everyone else, and for "Someone not on
+  Turma").
+
+## Actions (POST)
+
+All of these need the CSRF token and `@require_POST` (a GET returns 405). Send the header
+`X-Requested-With: fetch` to get JSON back; plain form posts get a redirect plus a toast.
+
+| URL | Who | Form fields | JSON on success |
+|---|---|---|---|
+| `/market/new` | anyone | `title`, `description`, `price`, `price_suffix`, `category`, `meetup_spot`, `photos` (1–6 files) | `toast: "Listing posted"`, `redirect`, `listing` (the new id) |
+| `/market/<id>/edit` | seller | the same fields, without photos | `toast: "Listing saved"`, `redirect` |
+| `/market/<id>/delete` | seller | – | `toast: "Listing deleted"`, `redirect: "/market/mine"` |
+| `/market/<id>/sold` | seller | `buyer` (a student id, or empty for "Someone not on Turma") | `toast: "Marked as sold"`, `status_value: "sold"` |
+| `/market/<id>/relist` | seller | – | `toast`, `status_value: "available"` |
+| `/market/<id>/photos` | seller | `photo` (one file) | `toast: "Photo added"`, `photo: {id, url, order}` |
+| `/market/<id>/photos/<photo_id>/delete` | seller | – | `toast: "Photo removed"` |
+
+**Errors** come back with status 400 as `{"ok": false, "error": "Add a title.", "field": "title"}`.
+`field` is `title`, `description`, `price`, `price_suffix`, `category`, `meetup_spot` or `photos`,
+so the form can show the message under the right input. A plain form post to `new` or `edit`
+re-renders the form with `error`, `error_field`, and what the student typed in `v`.
+
+## Functions teammates can call (`market/services.py`)
+
+| Function | For | Returns |
+|---|---|---|
+| `listings_by(user, include_sold=True, viewer=None)` | **#2** profile listings tab | the student's listings, newest first, each with `status`; empty if `viewer` has a block with them |
+| `mine(me)` | "Your listings" | my listings, available first |
+| `is_seller(me, listing)` | showing seller-only buttons | `True` / `False` |
+| `visible(me, listing)` | **#4** before linking a chat to a listing | `False` if there's a block with the seller |
+| `browse(me, Filters(...))` | anything listing-like | `(listings, has_more)` |
+
+Each listing's seller and photos are loaded in advance, so looping over `listing.photos.all()` or
+`listing.seller` in a template doesn't run extra queries.
+
+## Demo data
+
+`python manage.py seed` loads the ten listings from the spec (§9.6) across every category:
+- Jordan sells a Data Science textbook and Econ notes, and has **sold** a mini speaker to someone
+  not on Turma, so the seller view can be demoed.
+- Sarah has a mini-fridge (3 photos), a bike, and a lamp she **sold to Jordan**.
+
+The demo photos are plain color squares made in code (`market/demo.py`), so there are no
+downloaded images. Real uploads look like real photos.
+
+## Not built here (open for the team)
+
+- "Message seller" / "Connect to message" and marketplace chats (**#4**). Chats are `dm` or
+  `group` only now; `relation` on the detail page is ready for this.
+- Saved / pursued listings (**#4**).
+- Ratings, move-out mode, reporting a listing: not in our split yet.
+
+## Tests
+
+```bash
+.venv/bin/python manage.py test market
+```
+`market/tests.py` covers the rules, and `market/test_pages.py` covers every URL. Tests write
+uploaded files to a temporary folder (`core/test_runner.py`), never to `media/`.
