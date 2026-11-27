@@ -278,3 +278,30 @@ class BrowseTests(MarketBase):
         self.assertEqual((len(first), more), (svc.PER_PAGE, True))
         second, more = svc.browse(self.jordan, svc.Filters(page=2))
         self.assertEqual((len(second), more), (4, False))
+
+
+class DemoDataTests(TestCase):
+    def test_demo_photos_are_valid_pngs(self):
+        from .demo import demo_png
+        data = demo_png("Bikes", size=8)
+        self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"))
+        self.assertEqual(data[12:16], b"IHDR")
+        self.assertNotEqual(demo_png("Bikes", size=8, shade=1), data)
+
+    def test_seed_has_listings_for_every_role(self):
+        from django.conf import settings
+        from django.core.management import call_command
+        from io import StringIO
+        call_command("seed", stdout=StringIO())
+        self.assertEqual(Listing.objects.count(), 10)
+        self.assertEqual(set(Listing.objects.values_list("category", flat=True)),
+                         {"Textbooks", "Furniture", "Bikes", "Tickets", "Electronics", "Other"})
+        speaker = Listing.objects.get(pk="l_speaker_sold")
+        self.assertEqual((speaker.seller_id, speaker.status, speaker.sold_to), ("u_jordan", "sold", None))
+        self.assertEqual(Listing.objects.get(pk="l_lamp_sold").sold_to_id, "u_jordan")
+        self.assertEqual(Listing.objects.get(pk="l_fridge").photos.count(), 3)
+        self.assertIn("turma-test-media-", str(settings.MEDIA_ROOT))  # never the real media/ folder
+        jordan = User.objects.get(pk="u_jordan")
+        self.assertEqual([i.pk for i in svc.mine(jordan)], ["l_textbook", "l_notes", "l_speaker_sold"])
+        rows, _ = svc.browse(jordan)
+        self.assertEqual(len(rows), 6)  # 10 minus Jordan's 3 minus Sarah's sold lamp

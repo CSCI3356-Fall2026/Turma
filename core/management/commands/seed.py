@@ -4,6 +4,7 @@ This command resets demo data. Never run it against a database you want to keep.
 """
 from datetime import datetime, timedelta
 from django.core.management.base import BaseCommand, CommandError
+from django.core.files.base import ContentFile
 from django.db import transaction
 from accounts.models import User, Connection, ConnectionRequestLog, EmailLog, Notification, Report
 from clubs.models import Announcement, Club, JoinRequest, Membership
@@ -11,6 +12,8 @@ from clubs.services import color_for, initials_for
 from core.clock import DEMO_START, ET
 from events.models import RSVP, Event, WaitlistEntry
 from feed.models import Post, PostComment
+from market.demo import demo_png
+from market.models import Listing, ListingPhoto
 from messaging.models import Thread, ThreadState, Message
 
 T0 = DEMO_START
@@ -62,6 +65,31 @@ USERS = [
 ]
 
 # id, name, category, privacy, meets, description, president, officers [(id, title)], members, waiting, announcements
+# Spec §9.6. (id, title, price, suffix, seller, category, meetup spot, posted, photos, description, sold_to)
+# sold_to: None = available, "" = sold to someone not on Turma, else the buyer's id.
+LISTINGS = [
+    ("l_textbook", "Data Science textbook", "35", "", "u_jordan", "Textbooks", "Walsh lobby", mins_ago(2), 2,
+     "Intro to Data Science, 3rd edition. A few highlights in chapters 1–4, otherwise clean.", None),
+    ("l_fridge", "Mini-fridge", "40", "", "u_sarah", "Furniture", "O’Neill Library lobby", hours_ago(1), 3,
+     "Works great, cold in 20 minutes. Selling because I’m graduating. Must go by Friday.", None),
+    ("l_tickets", "Game tickets", "25", "for 2", "u_mike", "Tickets", "Lower lobby (Corcoran Commons)", hours_ago(3), 1,
+     "Two seats together for Saturday’s home game. Can’t make it anymore.", None),
+    ("l_boxes", "Moving boxes", "0", "", "u_theo", "Other", "Mods gate", hours_ago(5), 1,
+     "About a dozen boxes, flattened. Free, just come grab them.", None),
+    ("l_guitar", "Acoustic guitar", "60", "", "u_priya_s", "Other", "Stokes lobby", hours_ago(6), 2,
+     "Beginner acoustic, new strings, comes with a soft case and a tuner.", None),
+    ("l_notes", "Econ 1131 notes", "20", "", "u_jordan", "Textbooks", "O’Neill Library lobby", hours_ago(8), 1,
+     "Typed and organized notes for the whole semester, printed and bound.", None),
+    ("l_bike", "Commuter bike + lock", "90", "", "u_sarah", "Bikes", "Newton Campus Trinity Chapel lot", days_ago(1), 2,
+     "Hybrid bike, fits about 5'4\" to 5'10\". U-lock and key included.", None),
+    ("l_lamp", "Desk lamp", "15", "", "u_mateo", "Furniture", "Walsh lobby", days_ago(1), 1,
+     "LED desk lamp with three brightness levels and a USB port.", None),
+    ("l_lamp_sold", "Desk lamp", "10", "", "u_sarah", "Furniture", "Lower lobby (Corcoran Commons)", days_ago(14), 1,
+     "Small clip-on lamp, warm light.", "u_jordan"),
+    ("l_speaker_sold", "Mini speaker", "10", "", "u_jordan", "Electronics", "Fulton Hall lobby", days_ago(21), 1,
+     "Bluetooth speaker, about 8 hours of battery.", ""),
+]
+
 CLUBS = [
     ("c_film", "Heights Film Society", "Arts & creativity", "open", "Thursdays 7pm, Devlin 008",
      "We watch one film a week and make a short film every semester. No experience needed, just opinions.",
@@ -99,7 +127,9 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         if options.get("as_email") and not options["as_email"].strip().lower().endswith("@bc.edu"):
             raise CommandError("--as must be an @bc.edu address (only BC accounts can sign in).")
-        for model in (WaitlistEntry, RSVP, Event, Message, ThreadState, Thread, PostComment, Post, Notification, EmailLog,
+        for p in ListingPhoto.objects.all():  # old demo/uploaded photo files go with their rows
+            p.image.delete(save=False)
+        for model in (Listing, WaitlistEntry, RSVP, Event, Message, ThreadState, Thread, PostComment, Post, Notification, EmailLog,
                       Report, ConnectionRequestLog, Connection, Club):
             model.objects.all().delete()
         User.objects.filter(is_superuser=False).delete()
@@ -163,6 +193,7 @@ class Command(BaseCommand):
         Message.objects.create(thread=thread, sender=users["u_mateo"], text="Running tomorrow before class?", created_at=mins_ago(25))
         ThreadState.objects.create(thread=thread, user=users["u_jordan"], last_read_at=mins_ago(60))
         self.seed_clubs(users)
+        self.seed_listings(users)
         jordan = users["u_jordan"]
         Notification.objects.create(user=jordan, kind="connection_request", text="Dana L. sent you a connection request",
             meta="Connections", href="/connections", actor=users["u_dana"], created_at=mins_ago(5))
@@ -193,3 +224,18 @@ class Command(BaseCommand):
                 JoinRequest.objects.create(club=club, user=users[uid], created_at=hours_ago(3 + i))
             for author, text, when in news:
                 Announcement.objects.create(club=club, author=users[author], text=text, created_at=when)
+
+    def seed_listings(self, users):
+        """Jordan sells a textbook and notes and has sold a speaker (so the seller view can be demoed),
+        and bought Sarah's lamp. Photos are generated color squares (market.demo), not real photos."""
+        for lid, title, price, suffix, seller, category, spot, posted, photos, description, sold_to in LISTINGS:
+            sold = sold_to is not None
+            item = Listing.objects.create(
+                id=lid, seller=users[seller], title=title, price=price, price_suffix=suffix, category=category,
+                meetup_spot=spot, description=description, created_at=posted, updated_at=posted,
+                status="sold" if sold else "available", sold_to=users[sold_to] if sold_to else None,
+                sold_at=posted + timedelta(days=3) if sold else None,
+            )
+            for i in range(photos):
+                ListingPhoto.objects.create(
+                    listing=item, order=i, image=ContentFile(demo_png(category, shade=i), name=f"{lid}-{i}.png"))
