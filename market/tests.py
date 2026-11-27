@@ -1,0 +1,166 @@
+"""Marketplace rules (market.services): validation, seller ownership, photos, sold status, Browse."""
+
+import shutil
+import tempfile
+from decimal import Decimal
+
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import IntegrityError, transaction
+from django.test import TestCase, override_settings
+
+from accounts.models import User
+from accounts.services import ServiceError
+
+from . import services as svc
+from .models import Listing, ListingPhoto
+
+PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
+
+
+def student(key: str, name: str) -> User:
+    return User.objects.create_user(
+        username=f"{key}@bc.edu", email=f"{key}@bc.edu", name=name, initials=name[0],
+        class_year="2028", major="Economics", onboarding_complete=True,
+    )
+
+
+def photo(name: str = "photo.png", data: bytes = PNG, content_type: str = "image/png") -> SimpleUploadedFile:
+    return SimpleUploadedFile(name, data, content_type=content_type)
+
+
+def fields(**over) -> dict:
+    base = {"title": "Mini-fridge", "description": "Works great, cold in 20 minutes.", "price": "40",
+            "category": "Furniture", "meetup_spot": "O’Neill Library lobby"}
+    return {**base, **over}
+
+
+class MarketBase(TestCase):
+    """Sarah sells, Jordan buys, Riley is someone else. Photos go to a throwaway folder."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls._media = tempfile.mkdtemp()
+        cls._media_override = override_settings(MEDIA_ROOT=cls._media)
+        cls._media_override.enable()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls._media_override.disable()
+        shutil.rmtree(cls._media, ignore_errors=True)
+        super().tearDownClass()
+
+    def setUp(self):
+        self.sarah = student("sarah", "Sarah K.")
+        self.jordan = student("jordan", "Jordan D.")
+        self.riley = student("riley", "Riley T.")
+        self.fridge = svc.create_listing(self.sarah, fields(), [photo()])
+
+    def make(self, seller=None, photos=1, **over) -> Listing:
+        return svc.create_listing(seller or self.sarah, fields(**over), [photo() for _ in range(photos)])
+
+    def refuses(self, fn, *args, contains: str = "", field: str = ""):
+        with self.assertRaises(ServiceError) as e:
+            fn(*args)
+        if contains:
+            self.assertIn(contains, str(e.exception))
+        if field:
+            self.assertEqual(e.exception.field, field)
+        return e.exception
+
+
+class CreateTests(MarketBase):
+    def test_create_saves_listing_and_photos_together(self):
+        item = self.make(photos=3, price="$35", price_suffix=" for  2 ")
+        self.assertEqual(item.seller, self.sarah)
+        self.assertEqual(item.price, Decimal("35.00"))
+        self.assertEqual(item.price_suffix, "for 2")
+        self.assertEqual(item.status, "available")
+        self.assertEqual(list(item.photos.values_list("order", flat=True)), [0, 1, 2])
+        self.assertTrue(item.photos.first().image.name.startswith(f"listings/{item.pk}-"))
+        self.assertTrue(item.cover_url.startswith("/media/listings/"))
+
+    def test_free_listing(self):
+        item = self.make(price="0")
+        self.assertTrue(item.is_free)
+
+    def test_required_fields(self):
+        for over, field in [({"title": "  "}, "title"), ({"description": ""}, "description"),
+                            ({"price": ""}, "price"), ({"category": "Cars"}, "category"),
+                            ({"meetup_spot": "My dorm"}, "meetup_spot")]:
+            with self.subTest(field=field):
+                self.refuses(svc.create_listing, self.sarah, fields(**over), [photo()], field=field)
+        self.assertEqual(Listing.objects.count(), 1)
+
+    def test_lengths(self):
+        self.refuses(svc.create_listing, self.sarah, fields(title="x" * 61), [photo()], field="title")
+        self.refuses(svc.create_listing, self.sarah, fields(description="x" * 1001), [photo()], field="description")
+        self.refuses(svc.create_listing, self.sarah, fields(price_suffix="x" * 21), [photo()], field="price_suffix")
+
+    def test_price_rules(self):
+        self.assertEqual(svc.parse_price("4.50"), Decimal("4.50"))
+        self.assertEqual(svc.parse_price("$1,200"), Decimal("1200.00"))
+        for bad in ["-5", "abc", "NaN", "Infinity", "10000.01", "4.555"]:
+            with self.subTest(price=bad):
+                self.refuses(svc.parse_price, bad, field="price")
+
+    def test_photos_are_required_and_limited(self):
+        self.refuses(svc.create_listing, self.sarah, fields(), [], contains="at least one photo")
+        self.refuses(svc.create_listing, self.sarah, fields(), [photo() for _ in range(7)], contains="up to 6")
+        self.make(photos=6)
+
+    def test_photo_type_and_size(self):
+        bad = [photo("notes.pdf", content_type="application/pdf"), photo("x.svg", b"<svg/>", "image/svg+xml"),
+               photo("page.html", b"<script>", "text/html"), photo("fake.png", content_type="text/plain"),
+               photo("empty.png", b""), photo("big.jpg", b"x" * (5 * 1024 * 1024 + 1), "image/jpeg")]
+        for f in bad:
+            with self.subTest(file=f.name):
+                self.refuses(svc.create_listing, self.sarah, fields(), [f], field="photos")
+        self.assertEqual(Listing.objects.count(), 1)
+        ok = svc.create_listing(self.sarah, fields(), [photo("a.WEBP", content_type="image/webp")])
+        self.assertTrue(ok.photos.get().image.name.endswith(".webp"))
+
+
+class OwnershipTests(MarketBase):
+    def test_only_the_seller_edits(self):
+        self.refuses(svc.update_listing, self.jordan, self.fridge, fields(title="Mine now"), contains="Only the seller")
+        svc.update_listing(self.sarah, self.fridge, fields(title="Mini-fridge, barely used", price="35"))
+        self.fridge.refresh_from_db()
+        self.assertEqual(self.fridge.title, "Mini-fridge, barely used")
+        self.assertEqual(self.fridge.price, Decimal("35.00"))
+
+    def test_edit_is_validated(self):
+        self.refuses(svc.update_listing, self.sarah, self.fridge, fields(price="-1"), field="price")
+
+    def test_only_the_seller_deletes_and_files_go_too(self):
+        self.refuses(svc.delete_listing, self.jordan, self.fridge)
+        storage = self.fridge.photos.first().image.storage
+        name = self.fridge.photos.first().image.name
+        with self.captureOnCommitCallbacks(execute=True):
+            svc.delete_listing(self.sarah, self.fridge)
+        self.assertFalse(Listing.objects.filter(pk=self.fridge.pk).exists())
+        self.assertFalse(ListingPhoto.objects.exists())
+        self.assertFalse(storage.exists(name))
+
+    def test_helpers(self):
+        self.assertTrue(svc.is_seller(self.sarah, self.fridge))
+        self.assertFalse(svc.is_seller(self.jordan, self.fridge))
+        self.assertEqual(svc.mine(self.sarah), [self.fridge])
+        self.assertEqual(svc.mine(self.jordan), [])
+
+
+class DatabaseRuleTests(MarketBase):
+    """The database refuses bad rows even if code skipped the services."""
+
+    def bad(self, **values):
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Listing.objects.filter(pk=self.fridge.pk).update(**values)
+
+    def test_constraints(self):
+        self.bad(price=Decimal("-1"))
+        self.bad(category="Cars")
+        self.bad(status="gone")
+        self.bad(status="sold")  # sold without a sale time
+        self.bad(sold_to=self.jordan)  # a buyer on an available listing
+        from core.clock import now
+        self.bad(status="sold", sold_at=now(), sold_to=self.sarah)  # sold to yourself
