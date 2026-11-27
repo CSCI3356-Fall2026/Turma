@@ -191,3 +191,68 @@ def delete_listing(me: User, listing: Listing) -> None:
         listing.delete()
         # Only remove files once the rows are really gone.
         transaction.on_commit(lambda: [f.delete(save=False) for f in files])
+
+
+# ---------------------------------------------------------------- photos
+
+def add_photo(me: User, listing: Listing, f) -> ListingPhoto:
+    """The seller adds one more photo (up to 6). It goes at the end; the first photo stays the cover."""
+    _require_seller(me, listing)
+    with transaction.atomic():
+        listing = Listing.objects.select_for_update().get(pk=listing.pk)  # one add at a time per listing
+        existing = listing.photos.count()
+        [ext] = _check_photos([f], existing=existing)
+        last = listing.photos.order_by("-order").values_list("order", flat=True).first()
+        p = _save_photo(listing, f, ext, (last if last is not None else -1) + 1)
+        Listing.objects.filter(pk=listing.pk).update(updated_at=now())
+    return p
+
+
+def remove_photo(me: User, listing: Listing, photo_id: int) -> None:
+    """The seller removes a photo. The last one can't go, since every listing needs a photo.
+    Removing the cover makes the next photo the cover."""
+    _require_seller(me, listing)
+    with transaction.atomic():
+        listing = Listing.objects.select_for_update().get(pk=listing.pk)
+        p = listing.photos.filter(pk=photo_id).first()
+        if p is None:
+            raise ServiceError("That photo isn’t there anymore.")
+        if listing.photos.count() <= PHOTOS_MIN:
+            raise ListingError("photos", "Every listing needs at least one photo. Add another before removing this one.")
+        image = p.image
+        p.delete()
+        for i, rest in enumerate(listing.photos.order_by("order", "pk")):  # close the gap: 0, 1, 2…
+            if rest.order != i:
+                rest.order = i
+                rest.save(update_fields=["order"])
+        Listing.objects.filter(pk=listing.pk).update(updated_at=now())
+        transaction.on_commit(lambda: image.delete(save=False))
+
+
+# ---------------------------------------------------------------- sold and relist
+
+def mark_sold(me: User, listing: Listing, buyer: User | None = None) -> Listing:
+    """The seller marks the listing sold. "Who bought it?" is a Turma student or None
+    ("Someone not on Turma"). Sold listings leave Browse but stay on the seller's profile."""
+    _require_seller(me, listing)
+    if listing.is_sold:
+        raise ServiceError("This listing is already marked as sold.")
+    if buyer is not None:
+        if buyer.pk == me.pk:
+            raise ServiceError("You can’t be the buyer of your own listing.")
+        if buyer.pk in blocked_ids(me):
+            raise ServiceError("Pick someone else, or “Someone not on Turma”.")
+    stamp = now()
+    listing.status, listing.sold_to, listing.sold_at, listing.updated_at = SOLD, buyer, stamp, stamp
+    listing.save(update_fields=["status", "sold_to", "sold_at", "updated_at"])
+    return listing
+
+
+def relist(me: User, listing: Listing) -> Listing:
+    """The seller puts a sold listing back up (the sale fell through). It returns to Browse."""
+    _require_seller(me, listing)
+    if not listing.is_sold:
+        raise ServiceError("This listing is already available.")
+    listing.status, listing.sold_to, listing.sold_at, listing.updated_at = AVAILABLE, None, None, now()
+    listing.save(update_fields=["status", "sold_to", "sold_at", "updated_at"])
+    return listing

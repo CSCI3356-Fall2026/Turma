@@ -164,3 +164,62 @@ class DatabaseRuleTests(MarketBase):
         self.bad(sold_to=self.jordan)  # a buyer on an available listing
         from core.clock import now
         self.bad(status="sold", sold_at=now(), sold_to=self.sarah)  # sold to yourself
+
+
+class PhotoTests(MarketBase):
+    def test_seller_adds_up_to_six(self):
+        self.refuses(svc.add_photo, self.jordan, self.fridge, photo(), contains="Only the seller")
+        for _ in range(5):
+            svc.add_photo(self.sarah, self.fridge, photo())
+        self.assertEqual(list(self.fridge.photos.values_list("order", flat=True)), [0, 1, 2, 3, 4, 5])
+        self.refuses(svc.add_photo, self.sarah, self.fridge, photo(), contains="up to 6")
+        self.refuses(svc.add_photo, self.sarah, self.make(), photo("a.gif", content_type="image/svg+xml"), field="photos")
+
+    def test_remove_keeps_order_and_at_least_one(self):
+        cover = self.fridge.photos.get()
+        self.refuses(svc.remove_photo, self.sarah, self.fridge, cover.pk, contains="at least one photo")
+        second = svc.add_photo(self.sarah, self.fridge, photo())
+        third = svc.add_photo(self.sarah, self.fridge, photo())
+        self.refuses(svc.remove_photo, self.jordan, self.fridge, cover.pk, contains="Only the seller")
+        with self.captureOnCommitCallbacks(execute=True):
+            svc.remove_photo(self.sarah, self.fridge, cover.pk)
+        self.assertEqual(list(self.fridge.photos.values_list("pk", "order")), [(second.pk, 0), (third.pk, 1)])
+        self.assertFalse(cover.image.storage.exists(cover.image.name))
+        self.refuses(svc.remove_photo, self.sarah, self.fridge, cover.pk, contains="isn’t there")
+        self.refuses(svc.remove_photo, self.sarah, self.fridge, self.make().photos.get().pk, contains="isn’t there")
+
+
+class SoldTests(MarketBase):
+    def test_mark_sold_with_and_without_a_buyer(self):
+        self.refuses(svc.mark_sold, self.jordan, self.fridge, self.jordan, contains="Only the seller")
+        svc.mark_sold(self.sarah, self.fridge, self.jordan)
+        self.fridge.refresh_from_db()
+        self.assertEqual((self.fridge.status, self.fridge.sold_to), ("sold", self.jordan))
+        self.assertIsNotNone(self.fridge.sold_at)
+        self.refuses(svc.mark_sold, self.sarah, self.fridge, contains="already")
+        other = self.make()
+        svc.mark_sold(self.sarah, other)  # "Someone not on Turma"
+        self.assertIsNone(Listing.objects.get(pk=other.pk).sold_to)
+
+    def test_buyer_rules(self):
+        self.refuses(svc.mark_sold, self.sarah, self.fridge, self.sarah, contains="your own listing")
+        self.sarah.blocked.add(self.riley)
+        self.refuses(svc.mark_sold, self.sarah, self.fridge, self.riley, contains="Someone not on Turma")
+
+    def test_relist(self):
+        self.refuses(svc.relist, self.sarah, self.fridge, contains="already available")
+        svc.mark_sold(self.sarah, self.fridge, self.jordan)
+        self.refuses(svc.relist, self.jordan, self.fridge, contains="Only the seller")
+        svc.relist(self.sarah, self.fridge)
+        self.fridge.refresh_from_db()
+        self.assertEqual((self.fridge.status, self.fridge.sold_to, self.fridge.sold_at), ("available", None, None))
+
+    def test_profiles_keep_sold_listings(self):
+        lamp = self.make(title="Desk lamp")
+        svc.mark_sold(self.sarah, lamp)
+        self.assertEqual([(i.title, i.status) for i in svc.listings_by(self.sarah)],
+                         [("Desk lamp", "sold"), ("Mini-fridge", "available")])
+        self.assertEqual([i.title for i in svc.listings_by(self.sarah, include_sold=False)], ["Mini-fridge"])
+        self.assertEqual(svc.mine(self.sarah)[0].title, "Mini-fridge")  # available first
+        self.jordan.blocked.add(self.sarah)
+        self.assertEqual(svc.listings_by(self.sarah, viewer=self.jordan), [])
