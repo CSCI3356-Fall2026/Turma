@@ -260,7 +260,7 @@ class OtherProfileTests(SeededTestCase):
         for p in ("m", "d"):
             for value in ("upcoming", "clubs", "listings"):
                 self.assertIn(f'data-tab="{p}-p-{value}"', html)
-        self.assertIn("Sarah hasn’t RSVP’d to any upcoming events you can see.", html)
+        self.assertIn("Sarah isn’t going to or hosting any upcoming events you can see.", html)
         self.assertNotIn('data-tab-value="following"', html)  # your own connections list only
         self.assertIn('id="d-p-clubs" role="tabpanel" class="stack" hidden', html)
         html = self.text(self.client.get("/u/u_sarah?tab=clubs"))
@@ -269,7 +269,7 @@ class OtherProfileTests(SeededTestCase):
     def test_activity_tabs_need_a_connection(self):
         html = self.text(self.client.get("/u/u_kai"))
         self.assertNotIn('data-tab="d-p-upcoming"', html)
-        self.assertNotIn("RSVP’d to any upcoming events", html)
+        self.assertNotIn("any upcoming events you can see", html)
 
     def test_not_connected_privacy(self):
         dana = User.objects.get(pk="u_dana")

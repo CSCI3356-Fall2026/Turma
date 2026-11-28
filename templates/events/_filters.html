@@ -1,5 +1,6 @@
 <form method="get" action="/" class="card pad row wrap">
   <input type="hidden" name="tab" value="{{ tab }}">
+  {% if filters.past %}<input type="hidden" name="past" value="1">{% endif %}
   <label>Search <input type="search" name="q" value="{{ filters.q }}" placeholder="Search events"></label>
   <label>When <select name="when">
     <option value="">Any time</option>
@@ -15,5 +16,5 @@
   </select></label>
   <label><input type="checkbox" name="spots" value="1"{% if filters.has_spots %} checked{% endif %}> Spots available</label>
   <button class="btn sm">Filter</button>
-  <a href="/?tab={{ tab }}">Clear</a>
+  <a href="/?tab={{ tab }}{% if filters.past %}&amp;past=1{% endif %}">Clear</a>
 </form>

@@ -19,7 +19,7 @@ from core.http import done
 from core.templatetags.turma import avatar
 
 from events.cards import card_views
-from events.services import upcoming_for_user
+from events.services import past_for_user, upcoming_for_user
 
 from . import services as svc
 from .forms import clean_interests, clean_profile, clean_year_major, interests_error
@@ -201,9 +201,14 @@ def onboarding_done(request: HttpRequest) -> HttpResponse:
 # ---------------------------------------------------------------- your profile
 
 
-# Profile tabs (?tab=). Upcoming / Clubs / Marketplace are placeholders until those features return.
+# Profile tabs (?tab=). Marketplace is a placeholder until that feature returns.
 PROFILE_TABS = ("following", "upcoming", "clubs", "listings")
 USER_TABS = PROFILE_TABS[1:]
+
+
+def _events_view(request: HttpRequest) -> str:
+    """The Events tab's Upcoming / Past switch (?events=past)."""
+    return "past" if request.GET.get("events") == "past" else "upcoming"
 
 
 def _profile_tab(request: HttpRequest, allowed: tuple[str, ...]) -> str:
@@ -223,9 +228,10 @@ def _profile_ctx(request: HttpRequest) -> dict:
         "privacy_short": {k: svc.PRIVACY_SHORT.get(getattr(me, k), "Everyone") for k in ("privacy_bio_interests", "privacy_major_minor")},
         "privacy_long": {k: svc.PRIVACY_LONG.get(getattr(me, k), "Everyone") for k in ("privacy_bio_interests", "privacy_major_minor")},
         "privacy_labels": svc.PRIVACY_SHORT, "photo_action": "/profile/photo",
-        # Events this student RSVP'd to that haven't ended (the "Upcoming events" tab).
+        # The Events tab: RSVPs that haven't ended, and (Past) RSVPs that ended in the last 30 days.
         "upcoming_events": upcoming_for_user(me, me),
         "upcoming_cards": card_views(me, upcoming_for_user(me, me)),
+        "past_cards": card_views(me, past_for_user(me, me)), "events_view": _events_view(request),
         "profile_clubs": me.club_memberships.select_related("club").order_by("club__name"),
     }
 
@@ -301,6 +307,7 @@ def user_profile(request: HttpRequest, user_id: str) -> HttpResponse:
         # Their RSVPs, limited to events this viewer is allowed to see.
         "upcoming_events": upcoming_for_user(me, other),
         "upcoming_cards": card_views(me, upcoming_for_user(me, other)),
+        "past_cards": card_views(me, past_for_user(me, other)), "events_view": _events_view(request),
     })
 
 

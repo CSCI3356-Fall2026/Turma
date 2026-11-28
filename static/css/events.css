@@ -94,7 +94,20 @@
 .ev-tabs a:hover{color:var(--text)}
 .ev-tabs a.on{color:var(--maroon);border-bottom-color:var(--maroon)}
 
-/* Profile "Upcoming" tab */
+/* Upcoming / Past switch (Home, profile Events tab). Links on Home, tab buttons on the profile. */
+.ev-tabs-row{gap:12px;align-items:flex-end}
+.ev-tabs-row .ev-tabs{flex:1;min-width:0}
+.ev-when{display:inline-flex;align-self:flex-start;flex:none}
+.ev-when a{display:grid;place-items:center;min-height:34px;padding:0 14px;border-radius:9px;font-weight:700;font-size:13px;color:var(--muted);white-space:nowrap}
+.ev-when a:hover{color:var(--text)}
+.ev-when a.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.ev-when button{padding:0 14px;min-height:34px;white-space:nowrap}
+
+/* An event that has ended: muted banner and date, "Ended" in place of RSVP */
+.ev-card.is-past .ev-banner img{filter:grayscale(.7);opacity:.75}
+.ev-card.is-past .ev-date{opacity:.7}
+
+/* Profile "Events" tab */
 .ev-panel-empty{text-align:center;align-items:center}
 
 /* Form */

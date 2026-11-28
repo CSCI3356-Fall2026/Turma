@@ -78,9 +78,9 @@ Visibility & permissions
 
 Page queries
   filter_events(me, EventFilters) -> list[Event]      upcoming, soonest first (past=1: see below)
-  upcoming_for_user(viewer, user) -> list[Event]      profile tab
+  upcoming_for_user(viewer, user) -> list[Event]      profile tab: RSVPs + events they posted
   past_events(me) -> QuerySet[Event]                  ended in the last 30 days, newest first
-  past_for_user(viewer, user) -> list[Event]          profile "Past": their RSVPs only, newest first
+  past_for_user(viewer, user) -> list[Event]          profile "Past": RSVPs + events they posted, newest first
   hosted_events(me, upcoming_only=True) -> list[Event]
   events_for_club(me, club_id, upcoming_only=True) -> list[Event]   for the club page
   attendees(me, ev) -> list[User]        going list minus blocked users
@@ -195,6 +195,9 @@ their flyer file, RSVPs and waitlist entries:
   events.middleware.PurgePastEventsMiddleware   calls purge_if_due() on requests, so no cron is
                                          needed; a failed purge is logged, never shown
   manage.py purge_past_events            for a scheduled job, if you want one
+Where students see them: Home's "Upcoming / Past 30 days" switch (?past=1, keeps the tab and
+filters), the My Events "Past" tab (?tab=past: went to or hosted) and the profile "Events" tab's
+Upcoming / Past switch (?events=past: that student's RSVPs and the events they posted). Past cards show "Ended".
 
 
 7. CLUB / GROUP RELATIONSHIP: FOR THE CLUBS TEAMMATE

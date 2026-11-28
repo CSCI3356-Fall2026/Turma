@@ -31,11 +31,12 @@ POPULAR_COUNT = 10
 RECENT_COUNT = 6
 DEFAULT_LENGTH = timedelta(hours=1)
 
-MY_TABS = [("going", "Going"), ("waitlist", "Waitlist"), ("hosting", "Hosting")]
+MY_TABS = [("going", "Going"), ("waitlist", "Waitlist"), ("hosting", "Hosting"), ("past", "Past")]
 
 
 def my_events(request: HttpRequest) -> HttpResponse:
-    """My Events: what you’re going to, waiting on, or hosting."""
+    """My Events: what you’re going to, waiting on, or hosting, and (Past) what you went to or
+    hosted in the last 30 days."""
     me = request.user
     tab = request.GET.get("tab") if request.GET.get("tab") in dict(MY_TABS) else "going"
     events = svc.filter_events(me, svc.EventFilters(mine=tab))
@@ -43,9 +44,10 @@ def my_events(request: HttpRequest) -> HttpResponse:
         "going": ("Nothing on your calendar yet", "Events you RSVP to show up here."),
         "waitlist": ("You’re not on any waitlists", "When a full event opens a seat, you move up automatically."),
         "hosting": ("You’re not hosting anything", "Post an event and it shows up here."),
+        "past": ("No past events", "Events you went to or hosted show up here for 30 days after they end."),
     }[tab]
     return render(request, "events/list.html", {
-        "cards": card_views(me, events), "tab": tab, "tabs": MY_TABS, "empty": empty,
+        "cards": card_views(me, events), "tab": tab, "tabs": MY_TABS, "empty": empty, "past_view": tab == "past",
     })
 
 

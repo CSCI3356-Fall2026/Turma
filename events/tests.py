@@ -375,13 +375,15 @@ class PastEventTests(EventTestBase):
         self.assertEqual(titles(self.me, mine="past"), ["Older"])  # went to it
         self.assertEqual(titles(self.host, mine="past"), ["Recent", "Older"])  # hosted them
 
-    def test_past_for_user_lists_only_their_rsvps_the_viewer_can_see(self):
+    def test_past_for_user_lists_rsvps_and_hosted_events_the_viewer_can_see(self):
         private = make(self.host, title="Private", visibility="connections", start=ago(3))
         for ev in (self.recent, private, self.expired, self.upcoming):
             RSVP.objects.create(event=ev, user=self.friend)
         self.assertEqual(svc.past_for_user(self.friend, self.friend), [self.recent, private])
         self.assertEqual(svc.past_for_user(self.me, self.friend), [self.recent])
-        self.assertEqual(svc.past_for_user(self.host, self.host), [])  # hosting isn't an RSVP
+        # Hosts get what they posted, newest first; other viewers only what they're allowed to see.
+        self.assertEqual(svc.past_for_user(self.host, self.host), [self.recent, private, self.older])
+        self.assertEqual(svc.past_for_user(self.me, self.host), [self.recent, self.older])
 
     @override_settings(MEDIA_ROOT=__import__("tempfile").mkdtemp())
     def test_purge_deletes_old_events_with_rsvps_waitlist_and_flyer(self):

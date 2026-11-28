@@ -104,16 +104,17 @@ def past_events(me: User) -> QuerySet[Event]:
 
 
 def upcoming_for_user(viewer: User, user: User) -> list[Event]:
-    """Profile "Upcoming events": what `user` RSVP'd to, not yet over, limited to what `viewer` can see."""
+    """Profile "Upcoming events": what `user` RSVP'd to or is hosting (events they posted, including
+    ones posted under a club), not yet over, soonest first, limited to what `viewer` can see."""
     going = RSVP.objects.filter(user=user).values("event_id")
-    return list(visible_events(viewer).filter(pk__in=going))
+    return list(visible_events(viewer).filter(Q(pk__in=going) | Q(created_by=user)))
 
 
 def past_for_user(viewer: User, user: User) -> list[Event]:
-    """Profile "Past events": what `user` RSVP'd to that ended in the last 30 days, newest first,
-    limited to what `viewer` can see. Only RSVPs count, not events they hosted."""
+    """Profile "Past events": what `user` RSVP'd to or hosted (posted, including under a club) that
+    ended in the last 30 days, newest first, limited to what `viewer` can see."""
     going = RSVP.objects.filter(user=user).values("event_id")
-    return list(past_events(viewer).filter(pk__in=going))
+    return list(past_events(viewer).filter(Q(pk__in=going) | Q(created_by=user)))
 
 
 def hosted_events(me: User, *, upcoming_only: bool = True) -> list[Event]:
