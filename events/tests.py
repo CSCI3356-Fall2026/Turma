@@ -478,3 +478,132 @@ class ActionTests(EventTestBase):
     def test_plain_form_post_redirects(self):
         r = self.client.post("/events/create", form(next="/profile"))
         self.assertRedirects(r, "/profile", fetch_redirect_response=False)
+
+
+class CalendarTests(EventTestBase):
+    """events.calendar on the demo clock: Friday Oct 17, 2025, 5:30pm ET."""
+
+    def at(self, month, day, hour):
+        return datetime(2025, month, day, hour, tzinfo=ET)
+
+    def test_grid_is_whole_sunday_weeks(self):
+        from datetime import date
+
+        from events.calendar import month_grid
+
+        oct_ = month_grid(self.me, date(2025, 10, 9), selected=date(2025, 10, 20))
+        self.assertEqual(oct_.title, "October 2025")
+        self.assertEqual(len(oct_.weeks), 5)
+        self.assertTrue(all(len(w) == 7 for w in oct_.weeks))
+        self.assertEqual(oct_.weeks[0][0].date, date(2025, 9, 28))  # a Sunday
+        self.assertEqual(oct_.weeks[-1][-1].date, date(2025, 11, 1))  # a Saturday
+        self.assertFalse(oct_.weeks[0][0].in_month)
+        days = [d for w in oct_.weeks for d in w]
+        self.assertEqual([d.date.day for d in days if d.is_today], [17])
+        self.assertEqual([d.date.day for d in days if d.is_selected], [20])
+        self.assertEqual((oct_.prev_first, oct_.next_first), (date(2025, 9, 1), date(2025, 11, 1)))
+        self.assertEqual(len(month_grid(self.me, date(2026, 2, 1)).weeks), 4)  # Feb 2026 starts on a Sunday
+        self.assertEqual(len(month_grid(self.me, date(2026, 8, 1)).weeks), 6)  # Aug 2026 starts on a Saturday
+        self.assertEqual(month_grid(self.me, date(2025, 12, 1)).next_first, date(2026, 1, 1))
+
+    @override_settings(EVENTS_CLUB_DIRECTORY=FAKE_DIRECTORY)
+    def test_counts_split_mine_and_others_with_visibility(self):
+        from datetime import date
+
+        from events.calendar import month_grid
+
+        officer = student("officer")
+        make(self.me, title="Mine", start=self.at(10, 20, 18))
+        going = make(self.host, title="Going", start=self.at(10, 20, 12))
+        RSVP.objects.create(event=going, user=self.me)
+        full = make(self.host, title="Waiting", start=self.at(10, 21, 18), capacity=1)
+        RSVP.objects.create(event=full, user=self.friend)
+        WaitlistEntry.objects.create(event=full, user=self.me)
+        make(self.host, title="Open", start=self.at(10, 20, 9))
+        make(self.stranger, title="Hidden", start=self.at(10, 20, 10), visibility="connections")
+        make(self.host, title="Recent", start=self.at(10, 10, 19))  # in the past, within 30 days
+        make(self.host, title="Too old", start=self.at(9, 15, 19))  # past the 30-day window
+        make(self.host, title="Club run", start=self.at(10, 22, 7), host_club_id="c_run")
+        grid = {d.date: d for w in month_grid(self.me, date(2025, 10, 1)).weeks for d in w}
+        self.assertEqual((grid[date(2025, 10, 20)].mine_count, grid[date(2025, 10, 20)].other_count), (2, 1))
+        self.assertEqual(grid[date(2025, 10, 21)].mine_count, 1)  # waitlisted counts as yours
+        self.assertEqual(grid[date(2025, 10, 10)].other_count, 1)
+        self.assertEqual(grid[date(2025, 10, 22)].other_count, 1)
+        sept = {d.date: d for w in month_grid(self.me, date(2025, 9, 1)).weeks for d in w}
+        self.assertEqual(sept[date(2025, 9, 15)].other_count, 0)
+        officer_grid = {d.date: d for w in month_grid(officer, date(2025, 10, 1)).weeks for d in w}
+        self.assertEqual(officer_grid[date(2025, 10, 22)].mine_count, 1)  # managed through the club
+        accounts.block(self.me, self.host)
+        grid = {d.date: d for w in month_grid(self.me, date(2025, 10, 1)).weeks for d in w}
+        self.assertEqual((grid[date(2025, 10, 20)].mine_count, grid[date(2025, 10, 20)].other_count), (1, 0))
+
+    def test_day_agenda_lists_mine_first_then_also_happening(self):
+        from datetime import date
+
+        from events.calendar import day_agenda
+
+        late = make(self.host, title="Late show", start=self.at(10, 20, 21))
+        early = make(self.host, title="Breakfast", start=self.at(10, 20, 8))
+        mine = make(self.me, title="My talk", start=self.at(10, 20, 15))
+        going = make(self.host, title="Lunch", start=self.at(10, 20, 12))
+        RSVP.objects.create(event=going, user=self.me)
+        make(self.host, title="Next day", start=self.at(10, 21, 9))
+        make(self.stranger, title="Hidden", start=self.at(10, 20, 10), visibility="connections")
+        yours, others = day_agenda(self.me, date(2025, 10, 20))
+        self.assertEqual(yours, [going, mine])
+        self.assertEqual(others, [early, late])
+        self.assertEqual(day_agenda(self.me, date(2025, 10, 19)), ([], []))
+
+    def test_today_includes_events_already_over(self):
+        from events.calendar import day_agenda
+
+        earlier = make(self.host, title="This morning", start=self.at(10, 17, 9))  # ended at 11am
+        self.assertEqual(day_agenda(self.me, clock.now().astimezone(ET).date()), ([], [earlier]))
+
+    def test_parse_day(self):
+        from datetime import date
+
+        from events.calendar import parse_day
+
+        self.assertEqual(parse_day("2025-12-25"), date(2025, 12, 25))
+        for bad in (None, "", "2025-13-01", "tomorrow", "9999-01-01"):
+            self.assertEqual(parse_day(bad), date(2025, 10, 17), bad)
+
+
+class CalendarLookbackTests(EventTestBase):
+    """The calendar only reaches back the 30 days events are kept (today is Oct 17, 2025)."""
+
+    def test_earliest_day_and_clamping(self):
+        from datetime import date
+
+        from events.calendar import earliest_day, parse_day
+
+        self.assertEqual(earliest_day(), date(2025, 9, 17))
+        self.assertEqual(parse_day("2025-09-01"), date(2025, 9, 17))
+        self.assertEqual(parse_day("2025-09-17"), date(2025, 9, 17))
+        self.assertEqual(parse_day("2024-01-01"), date(2025, 9, 17))
+
+    def test_grid_marks_days_out_of_range_and_stops_going_back(self):
+        from datetime import date
+
+        from events.calendar import month_grid
+
+        sept = month_grid(self.me, date(2025, 9, 17))
+        days = {d.date: d for w in sept.weeks for d in w}
+        self.assertTrue(days[date(2025, 9, 16)].out_of_range)
+        self.assertFalse(days[date(2025, 9, 17)].out_of_range)
+        self.assertFalse(sept.has_prev)  # all of August is past the window
+        oct_ = month_grid(self.me, date(2025, 10, 1))
+        self.assertTrue(oct_.has_prev)
+        self.assertEqual(oct_.prev_day, date(2025, 9, 17))  # not Sept 1, which can't be shown
+
+    def test_agenda_before_the_window_is_empty_even_before_the_purge(self):
+        from datetime import date
+
+        from events.calendar import day_agenda, month_grid
+
+        old = make(self.host, title="Too old", start=datetime(2025, 9, 10, 19, tzinfo=ET))
+        self.assertEqual(day_agenda(self.me, date(2025, 9, 10)), ([], []))
+        days = {d.date: d for w in month_grid(self.me, date(2025, 9, 1)).weeks for d in w}
+        self.assertEqual(days[date(2025, 9, 10)].other_count, 0)
+        self.assertTrue(Event.objects.filter(pk=old.pk).exists())  # not deleted, just never shown

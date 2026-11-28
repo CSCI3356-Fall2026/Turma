@@ -1,7 +1,9 @@
 """Events frontend: cards and their RSVP states, the /events list, the event page, the create and
 edit forms, the profile "Events" tab, and the Past views (Home, My Events, profile)."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
+
+from core.clock import ET
 
 from accounts.models import Connection
 from events.models import RSVP, Event, WaitlistEntry
@@ -456,3 +458,68 @@ class PastViewTests(EventTestBase):
         html = self.client.get(f"/u/{self.friend.pk}?tab=upcoming&events=past").content.decode()
         self.assertIn('title="Recent concert"', html)
         self.assertNotIn("Hosts friends only", html)  # me isn't connected to the host
+
+
+class CalendarPageTests(EventTestBase):
+    """/calendar for a fresh account (demo clock: Friday Oct 17, 2025)."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.me)
+
+    def page(self, query=""):
+        r = self.client.get("/calendar" + query)
+        self.assertEqual(r.status_code, 200)
+        return r.content.decode()
+
+    def test_empty_calendar_opens_on_today(self):
+        html = self.page()
+        self.assertIn("October 2025", html)
+        self.assertIn('Friday, October 17 <span class="badge gold">Today</span>', html)
+        self.assertIn('href="/calendar?date=2025-10-17" aria-current="date"', html)
+        self.assertIn("Nothing on your calendar this day.", html)
+        self.assertIn("Nothing else is happening this day.", html)
+        self.assertIn("Past events are kept for 30 days.", html)
+        self.assertIn('<a class="side-link on" href="/calendar" aria-current="page">', html)
+
+    def test_day_shows_your_events_before_also_happening(self):
+        start = datetime(2025, 10, 20, 12, tzinfo=ET)
+        going = make(self.host, title="Lunch talk", start=start)
+        RSVP.objects.create(event=going, user=self.me)
+        make(self.me, title="My workshop", start=start + timedelta(hours=6))
+        make(self.host, title="Open mic", start=start + timedelta(hours=8))
+        make(self.stranger, title="Private party", start=start, visibility="connections")
+        html = self.page("?date=2025-10-20")
+        self.assertIn("Monday, October 20", html)
+        self.assertIn("Your events · 2", html)
+        self.assertIn("Also happening · 1", html)
+        yours, others = html.index("Your events · 2"), html.index("Also happening · 1")
+        for title in ("Lunch talk", "My workshop"):
+            self.assertTrue(yours < html.index(f'title="{title}"') < others, title)
+        self.assertGreater(html.index('title="Open mic"'), others)
+        self.assertNotIn("Private party", html)
+        self.assertIn('href="/calendar">Today</a>', html)
+        self.assertIn(", 2 events of yours, 1 other", html)  # the day's label in the grid
+
+    def test_past_day_within_30_days_shows_ended_events(self):
+        make(self.host, title="Last week's show", start=datetime(2025, 10, 10, 19, tzinfo=ET))
+        html = self.page("?date=2025-10-10")
+        self.assertIn('class="ev-card is-past"', html)
+        self.assertIn("You didn’t have anything on this day.", html)
+
+    def test_lookback_stops_at_30_days(self):
+        html = self.page("?date=2025-08-01")  # moved up to the earliest day kept
+        self.assertIn("Wednesday, September 17", html)
+        self.assertIn("September 2025", html)
+        self.assertNotIn('aria-label="Previous month"', html)
+        self.assertIn('<span class="cal-day off" title="Events are kept for 30 days"><span class="cal-n">16</span>', html)
+        self.assertNotIn('href="/calendar?date=2025-09-16"', html)
+        html = self.page("?date=2025-10-05")
+        self.assertIn('href="/calendar?date=2025-09-17" aria-label="Previous month"', html)
+        self.assertIn('href="/calendar?date=2025-11-01" aria-label="Next month"', html)
+
+    def test_bad_date_falls_back_to_today(self):
+        self.assertIn("Friday, October 17", self.page("?date=nope"))
+
+    def test_my_events_links_to_the_calendar_on_mobile(self):
+        self.assertIn('<a class="iconbtn" href="/calendar" aria-label="Calendar">', self.client.get("/events").content.decode())

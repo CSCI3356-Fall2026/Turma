@@ -199,6 +199,25 @@ filters), the My Events "Past" tab (?tab=past: went to or hosted) and the profil
 Upcoming / Past switch (?events=past: that student's RSVPs and the events they posted). Past cards show "Ended".
 
 
+6c. CALENDAR DATA (events/calendar.py)
+--------------------------------------
+  The page: /calendar?date=YYYY-MM-DD (views.calendar_page, templates/events/calendar.html), linked
+  from the sidebar and the My Events header on phones.
+  earliest_day() -> date                       today minus 30 days: the calendar never looks further
+                                               back, since older events are deleted
+  parse_day(request.GET.get("date")) -> date   ?date=YYYY-MM-DD, or today when missing/bad; a day
+                                               before earliest_day() becomes earliest_day()
+  month_grid(me, month, selected=None) -> Month
+      .title ("October 2025"), .first, .prev_first, .next_first, .weeks: whole Sunday-to-Saturday
+      weeks of CalendarDay(date, iso, in_month, is_today, is_selected, is_past,
+                           mine_count, other_count, out_of_range)   counts by start day;
+      .has_prev is False once the previous month is entirely before earliest_day(), and
+      .prev_day is where "previous month" lands (its 1st, or earliest_day() if later)
+  day_agenda(me, day) -> (yours, also_happening)   each soonest first; empty before earliest_day()
+  "Yours" = going, waitlisted, hosting, or managed through a club (calendar.mine_q). Same
+  visibility rules as everywhere else; past days show events until the 30-day window ends.
+
+
 7. CLUB / GROUP RELATIONSHIP: FOR THE CLUBS TEAMMATE
 ---------------------------------------------------
 Events don't import the clubs app. They store `Event.host_club_id` (a string, max 40, indexed;

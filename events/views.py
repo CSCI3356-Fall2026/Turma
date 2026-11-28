@@ -1,5 +1,6 @@
-"""Event pages: My Events (/events), an event's page (/events/<id>), and the create and edit
-forms (/events/new, /events/<id>/edit). The Home feed of events lives in feed/views.py.
+"""Event pages: My Events (/events), the Calendar (/calendar), an event's page (/events/<id>), and
+the create and edit forms (/events/new, /events/<id>/edit). The Home feed of events lives in
+feed/views.py.
 
 Every rule lives in events/services.py. The forms post to the actions in events/actions.py
 (/events/create and /events/<id>/edit), which answer with JSON. The forms normally open as an
@@ -15,10 +16,11 @@ from django.shortcuts import render
 from django.urls import path
 
 from core.clock import now
-from core.fmt import et
+from core.fmt import MONTHS_LONG, et, today
 from core.interests import INTERESTS
 
 from . import actions
+from . import calendar as cal
 from . import services as svc
 from .cards import blurb, card_view, card_views, host_initials  # noqa: F401  (blurb re-exported for tests)
 from .hosting import directory
@@ -48,6 +50,21 @@ def my_events(request: HttpRequest) -> HttpResponse:
     }[tab]
     return render(request, "events/list.html", {
         "cards": card_views(me, events), "tab": tab, "tabs": MY_TABS, "empty": empty, "past_view": tab == "past",
+    })
+
+
+def calendar_page(request: HttpRequest) -> HttpResponse:
+    """Calendar: a month grid (?date=YYYY-MM-DD picks the day and its month; today by default) and
+    that day's events, yours first, then everything else you can see. Looks back 30 days at most,
+    the time events are kept (events/calendar.py)."""
+    me = request.user
+    day = cal.parse_day(request.GET.get("date"))
+    yours, others = cal.day_agenda(me, day)
+    return render(request, "events/calendar.html", {
+        "month": cal.month_grid(me, day, selected=day), "weekdays": cal.WEEKDAY_LABELS,
+        "day": day, "day_label": f"{day:%A}, {MONTHS_LONG[day.month - 1]} {day.day}",
+        "is_today": day == today(), "is_past_day": day < today(), "today_iso": today().isoformat(),
+        "your_cards": card_views(me, yours), "other_cards": card_views(me, others),
     })
 
 
@@ -177,6 +194,7 @@ def edit_event(request: HttpRequest, event_id: str) -> HttpResponse:
 
 urlpatterns = [
     path("events", my_events, name="events"),
+    path("calendar", calendar_page, name="calendar"),
     path("events/new", new_event, name="event_new"),
     path("events/<str:event_id>", event_detail, name="event"),
 ]

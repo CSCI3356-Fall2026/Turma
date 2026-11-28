@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Calendar{% endblock %}
+{# /calendar?date=YYYY-MM-DD: month grid and that day's events (views.calendar_page). Looks back 30 days at most. #}
+
+{% block m_header %}
+<div class="mhdr"><a class="iconbtn plain" href="/events" aria-label="Back to My Events">{% icon "back" %}</a><span class="ttl sp">Calendar</span><a class="iconbtn" href="/events/new" data-ev-overlay aria-label="Create an event">{% icon "plus" %}</a></div>
+{% endblock %}
+
+{% block mobile %}
+{% include "events/_cal_month.html" with p="m" %}
+{% include "events/_cal_agenda.html" with p="m" %}
+{% endblock %}
+{% block m_overlays %}{% include "events/_confirms.html" with p="m" kind="sheet" %}{% endblock %}
+
+{% block d_body_class %}one{% endblock %}
+{% block desktop %}
+<div class="col">
+  <div class="row between" style="align-items:flex-end"><h1 class="h1" style="margin:0">Calendar</h1><a class="btn sm" href="/events/new" data-ev-overlay>{% icon "plus" %}New event</a></div>
+  <div class="cal-layout">
+    {% include "events/_cal_month.html" with p="d" %}
+    {% include "events/_cal_agenda.html" with p="d" %}
+  </div>
+</div>
+{% endblock %}
+{% block d_overlays %}{% include "events/_confirms.html" with p="d" kind="modal" %}{% endblock %}

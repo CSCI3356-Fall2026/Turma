@@ -25,8 +25,7 @@ class ResetTests(TestCase):
         self.client.force_login(self.me)
 
     def test_retired_routes_do_not_resolve(self):
-        for path in ('/post/new',
-                     '/calendar', '/search', '/onboarding/clubs'):
+        for path in ('/post/new', '/search', '/onboarding/clubs'):  # /calendar came back in the Calendar page
             with self.subTest(path=path), self.assertRaises(Resolver404):
                 resolve(path)
 
@@ -38,9 +37,13 @@ class ResetTests(TestCase):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)
                 html = response.content.decode()
-                for prefix in ('/market', '/calendar', '/search'):
+                for prefix in ('/market', '/search'):
                     self.assertNotIn(f'href="{prefix}', html)
                     self.assertNotIn(f'action="{prefix}', html)
+
+    def test_calendar_is_back_in_the_sidebar(self):
+        self.assertEqual(resolve('/calendar').url_name, 'calendar')
+        self.assertIn('href="/calendar"', self.client.get('/').content.decode())
 
     def test_home_is_the_event_feed(self):
         response = self.client.get('/')
