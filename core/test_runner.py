@@ -15,7 +15,8 @@ class TempMediaRunner(DiscoverRunner):
     def setup_test_environment(self, **kwargs):
         super().setup_test_environment(**kwargs)
         self._media = tempfile.mkdtemp(prefix="turma-test-media-")
-        self._media_override = override_settings(MEDIA_ROOT=self._media)
+        # Tests are written against the demo clock (Fri Oct 17, 2025, 5:30pm ET), whatever .env says.
+        self._media_override = override_settings(MEDIA_ROOT=self._media, DEMO_CLOCK=True)
         self._media_override.enable()
 
     def teardown_test_environment(self, **kwargs):

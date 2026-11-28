@@ -131,9 +131,9 @@ LOGGING = {
     "loggers": {"turma.notifications": {"handlers": ["console"], "level": "INFO", "propagate": False}},
 }
 
-# Demo clock: unless DEMO_CLOCK=off, "now" is Fri Oct 17, 2025, 5:30pm ET,
-# advancing in real time from server start (spec §3.1).
-DEMO_CLOCK = os.environ.get("DEMO_CLOCK", "on") != "off"
+# Real clock by default. With DEMO_CLOCK=on, "now" is Fri Oct 17, 2025, 5:30pm ET, advancing in
+# real time from server start (spec §3.1). Tests always use the demo clock (core/test_runner.py).
+DEMO_CLOCK = os.environ.get("DEMO_CLOCK", "off").strip().lower() in ("on", "1", "true")
 
 # Dotted path to the clubs feature's events.hosting.ClubDirectory implementation: club officers and
 # presidents can post events as their club. None = nobody can post events under a club.

@@ -2,21 +2,30 @@
 
 This command resets demo data. Never run it against a database you want to keep.
 """
-from datetime import datetime, timedelta
+from datetime import datetime, time, timedelta
+from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.core.files.base import ContentFile
 from django.db import transaction
 from accounts.models import User, Connection, ConnectionRequestLog, EmailLog, Notification, Report
 from clubs.models import Announcement, Club, JoinRequest, Membership
 from clubs.services import color_for, initials_for
-from core.clock import DEMO_START, ET
+from core.clock import DEMO_START, ET, now
 from events.models import RSVP, Event, WaitlistEntry
 from feed.models import Post, PostComment
 from market.demo import demo_png
 from market.models import Listing, ListingPhoto
 from messaging.models import Thread, ThreadState, Message
 
-T0 = DEMO_START
+def _anchor():
+    """Seed "now": the demo clock's fixed start, or the real time (to the minute) with the real
+    clock, so seeded events are always upcoming or recently past whenever you seed."""
+    if settings.DEMO_CLOCK:
+        return DEMO_START
+    return now().replace(second=0, microsecond=0)
+
+
+T0 = _anchor()
 
 def mins_ago(minutes):
     return T0 - timedelta(minutes=minutes)
@@ -27,8 +36,10 @@ def hours_ago(hours):
 def days_ago(days):
     return mins_ago(days * 1440)
 
-def at(year, month, day, hour=0, minute=0):
-    return datetime(year, month, day, hour, minute, tzinfo=ET)
+def on_day(offset, hour, minute=0):
+    """`hour:minute` Boston time, `offset` days from T0's date (negative = in the past)."""
+    day = T0.astimezone(ET).date() + timedelta(days=offset)
+    return datetime.combine(day, time(hour, minute), tzinfo=ET)
 
 USERS = [
     # id, name, initials, color, year, major, extra
@@ -73,7 +84,7 @@ LISTINGS = [
     ("l_fridge", "Mini-fridge", "40", "", "u_sarah", "Furniture", "O’Neill Library lobby", hours_ago(1), 3,
      "Works great, cold in 20 minutes. Selling because I’m graduating. Must go by Friday.", None),
     ("l_tickets", "Game tickets", "25", "for 2", "u_mike", "Tickets", "Lower lobby (Corcoran Commons)", hours_ago(3), 1,
-     "Two seats together for Saturday’s home game. Can’t make it anymore.", None),
+     "Two seats together for this weekend’s home game. Can’t make it anymore.", None),
     ("l_boxes", "Moving boxes", "0", "", "u_theo", "Other", "Mods gate", hours_ago(5), 1,
      "About a dozen boxes, flattened. Free, just come grab them.", None),
     ("l_guitar", "Acoustic guitar", "60", "", "u_priya_s", "Other", "Stokes lobby", hours_ago(6), 2,
@@ -152,7 +163,7 @@ class Command(BaseCommand):
         conn("u_amara", "u_jordan", "accepted", days_ago(30), days_ago(29))
         conn("u_jordan", "u_mateo", "accepted", days_ago(28), days_ago(28))
         conn("u_priya_s", "u_jordan", "accepted", days_ago(20), days_ago(19))
-        conn("u_jordan", "u_sarah", "accepted", at(2025, 10, 2, 12), at(2025, 10, 3, 10))
+        conn("u_jordan", "u_sarah", "accepted", on_day(-15, 12), on_day(-14, 10))
         conn("u_mike", "u_jordan", "accepted", days_ago(10), days_ago(9))
         conn("u_dana", "u_jordan", "pending", mins_ago(5))
         conn("u_theo", "u_jordan", "pending", hours_ago(1))
@@ -170,23 +181,51 @@ class Command(BaseCommand):
         PostComment.objects.create(post=post, author=users["u_theo"], text="I’m in, see you at the gate.", created_at=mins_ago(12))
         Post.objects.create(id="p_amara", author_user=users["u_amara"], body="Looking for a study partner.",
             interest_tags=["Coding", "AI"], created_at=hours_ago(1))
-        # Events. The tempo run is posted by Mateo as BC Running Club (he's its president).
+        # Events, dated from T0 (on the demo clock: the tempo run is Sat Oct 18, 2025). The tempo run
+        # is posted by Mateo as BC Running Club (he's its president).
         def event(eid, creator, title, start, hours, location, tags, **extra):
+            extra.setdefault("created_at", min(days_ago(3), start - timedelta(days=7)))
             return Event.objects.create(id=eid, created_by=users[creator], title=title, start=start,
-                end=start + timedelta(hours=hours), location=location, interest_tags=tags,
-                created_at=days_ago(3), **extra)
+                end=start + timedelta(hours=hours), location=location, interest_tags=tags, **extra)
 
-        run = event("e_tempo_run", "u_mateo", "Saturday tempo run", at(2025, 10, 18, 9), 1.5,
+        def going(ev, *uids):
+            for uid in uids:
+                RSVP.objects.create(event=ev, user=users[uid], created_at=min(days_ago(1), ev.start - timedelta(days=1)))
+
+        run = event("e_tempo_run", "u_mateo", "Morning tempo run", on_day(1, 9), 1.5,
             "Gasson Hall steps", ["Running", "Fitness"], description="Easy 5 miles around the reservoir.",
             host_club_id="c_run")
-        hack = event("e_mini_hack", "u_priya_n", "Mini hackathon: AI for campus", at(2025, 10, 22, 18), 4,
+        hack = event("e_mini_hack", "u_priya_n", "Mini hackathon: AI for campus", on_day(5, 18), 4,
             "O'Neill Library, 3rd floor", ["Coding", "AI"], capacity=3, price_note="Pizza provided",
             description="Teams of two, three-hour build, short demos at the end.")
-        event("e_game_night", "u_mateo", "Board game night", at(2025, 10, 24, 20), 3,
+        event("e_game_night", "u_mateo", "Board game night", on_day(7, 20), 3,
             "Mateo's room, Walsh Hall", ["Board Games", "Social Events"], visibility="connections")
-        for eid, uid in ((run, "u_jordan"), (run, "u_mk"), (hack, "u_amara"), (hack, "u_leo"), (hack, "u_lp")):
-            RSVP.objects.create(event=eid, user=users[uid], created_at=days_ago(1))
+        going(run, "u_jordan", "u_mk")
+        going(hack, "u_amara", "u_leo", "u_lp")
         WaitlistEntry.objects.create(event=hack, user=users["u_kai"], created_at=hours_ago(5))
+        # Also on the tempo run's day, without Jordan (the Calendar's "Also happening").
+        event("e_farmers_market", "u_ana", "Farmers market on the Quad", on_day(1, 11), 3,
+            "O'Neill Plaza", ["Food & Cooking"], description="Local farms, cider donuts and live acoustic sets.")
+        event("e_film_night", "u_maya", "Members screening: Paris, Texas", on_day(1, 19), 2.5,
+            "Devlin 008", ["Art", "Social Events"], visibility="members", host_club_id="c_film",
+            description="Members-only screening with a short discussion after.")
+        # Recently over (the "Past" views keep these for 30 days).
+        open_mic = event("e_open_mic", "u_priya_s", "Open mic night", on_day(-3, 20), 2,
+            "Hillside Cafe", ["Music"], description="Sign up at the door. Five minutes each.")
+        going(open_mic, "u_jordan", "u_amara")
+        event("e_chess_blitz", "u_leo", "Blitz chess tournament", on_day(-3, 14), 2,
+            "O'Neill Library lobby", ["Board Games"], host_club_id="c_chess")
+        git = event("e_git_workshop", "u_jordan", "Intro to Git workshop", on_day(-6, 18), 1.5,
+            "245 Beacon St, room 105", ["Coding"], host_club_id="c_code",
+            description="Your first pull request, start to finish.")
+        going(git, "u_amara", "u_mike")
+        loop = event("e_reservoir_loop", "u_mateo", "Reservoir long loop", on_day(-12, 9), 2,
+            "Plex steps", ["Running"], host_club_id="c_run")
+        going(loop, "u_jordan", "u_theo", "u_kai")
+        # Ended more than 30 days ago: the past-events cleanup deletes it.
+        bbq = event("e_welcome_bbq", "u_sam", "Welcome back BBQ", on_day(-40, 12), 2,
+            "Stokes Lawn", ["Food & Cooking", "Social Events"])
+        going(bbq, "u_jordan")
 
         thread = Thread.objects.create(id="t_mateo", kind="dm", connection_established=True, dm_key="u_jordan|u_mateo", created_at=days_ago(5))
         thread.participants.add(users["u_jordan"], users["u_mateo"])

@@ -125,3 +125,11 @@ permissions, ownership-sensitive deletion, migration of old conversations/studen
 posts and the original vocabulary/program migrations using historical model
 states. Migration tests use isolated Django test databases. `seed` contains only
 optional retained-feature fixtures and must not be used to upgrade a database.
+
+## Clock
+
+`core.clock.now()` is the only source of "now". The real clock is the default (`DEMO_CLOCK=off`
+in `.env`). With `DEMO_CLOCK=on` it is the demo clock: Fri Oct 17, 2025, 5:30pm ET, advancing
+from server start. The test runner (`core/test_runner.py`) always switches the demo clock on, so
+tests are deterministic. `seed` dates its data from the current clock (the demo start, or the
+real time), so seeded events are always a mix of upcoming and recently past.

@@ -22,7 +22,7 @@ class HomeTests(FeedTestBase):
     def test_search_and_price_filter_event_board(self):
         from decimal import Decimal
 
-        event = Event.objects.first()
+        event = Event.objects.filter(end__gt=clock.now()).first()
         event.title = "Unique test concert"
         event.price = Decimal("5.00")
         event.save()
@@ -34,8 +34,12 @@ class HomeTests(FeedTestBase):
     def test_home_shows_event_cards_not_posts(self):
         html = self.client.get("/").content.decode()
         self.assertIn("Good evening, Jordan", html)
-        for ev in Event.objects.all():
+        upcoming = Event.objects.filter(end__gt=clock.now())
+        self.assertTrue(upcoming.exists())
+        for ev in upcoming:
             self.assertIn(f'id="d-ev-{ev.pk}"', html)
+        for ev in Event.objects.filter(end__lte=clock.now()):  # ended events stay off Home
+            self.assertNotIn(f'id="d-ev-{ev.pk}"', html)
         for gone in ["Share something with BC…", 'action="/post/new"', "post-card"]:
             self.assertNotIn(gone, html)
         self.assertIn('href="/clubs"', html)  # Clubs is live in the nav (from main)
