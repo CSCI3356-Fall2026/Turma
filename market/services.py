@@ -1,7 +1,7 @@
 """Marketplace rules. Views and actions call these and never check ownership themselves.
 
 Who can do what:
-    any student   browse and search, open a listing, post a listing
+    any student   browse and search, open a listing, post a listing, save someone else's listing
     the seller    + edit, delete, add or remove photos, mark sold, relist
 
 Every listing needs a title, a description, a price (0 = Free), a category, a campus safe
@@ -22,7 +22,7 @@ from accounts.services import ServiceError, blocked_ids
 from core.clock import now
 from core.constants import SAFE_SPOTS
 
-from .models import AVAILABLE, CATEGORIES, SOLD, Listing, ListingPhoto
+from .models import AVAILABLE, CATEGORIES, SOLD, Listing, ListingPhoto, SavedListing
 
 TITLE_MAX, DESCRIPTION_MAX, SUFFIX_MAX = 60, 1000, 20
 PRICE_MAX = Decimal("10000")  # catches typos like $50000; Browse's slider only goes to $500
@@ -256,6 +256,43 @@ def relist(me: User, listing: Listing) -> Listing:
     listing.status, listing.sold_to, listing.sold_at, listing.updated_at = AVAILABLE, None, None, now()
     listing.save(update_fields=["status", "sold_to", "sold_at", "updated_at"])
     return listing
+
+
+# ---------------------------------------------------------------- saved listings
+
+def save_listing(me: User, listing: Listing) -> None:
+    """Save someone else's available listing to come back to. Saving twice is harmless."""
+    if is_seller(me, listing):
+        raise ServiceError("You can’t save your own listing.")
+    if not visible(me, listing):
+        raise ServiceError("This listing isn’t available.")
+    if SavedListing.objects.filter(user=me, listing=listing).exists():
+        return
+    if listing.is_sold:
+        raise ServiceError("This listing has already sold.")
+    SavedListing.objects.get_or_create(user=me, listing=listing)
+
+
+def unsave_listing(me: User, listing: Listing) -> None:
+    """Remove a listing from my saved ones. Harmless if it wasn't saved."""
+    SavedListing.objects.filter(user=me, listing=listing).delete()
+
+
+def is_saved(me: User, listing: Listing) -> bool:
+    return SavedListing.objects.filter(user=me, listing=listing).exists()
+
+
+def saved_ids(me: User) -> set[str]:
+    """Ids of every listing I saved (for marking saved listings on Browse)."""
+    return set(SavedListing.objects.filter(user=me).values_list("listing_id", flat=True))
+
+
+def saved_by(me: User) -> list[Listing]:
+    """My saved listings, most recently saved first. Sold ones stay (status "sold"); listings
+    from someone with a block either way are left out. Only ever shown to `me`."""
+    order = list(SavedListing.objects.filter(user=me).order_by("-created_at", "-pk").values_list("listing_id", flat=True))
+    rows = {x.pk: x for x in with_photos(Listing.objects.filter(pk__in=order).exclude(seller_id__in=blocked_ids(me)))}
+    return [rows[i] for i in order if i in rows]
 
 
 # ---------------------------------------------------------------- browse

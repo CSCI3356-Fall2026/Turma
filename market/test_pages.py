@@ -200,3 +200,32 @@ class MinePageTests(PageBase):
         self.assertEqual((data["active_count"], data["sold_count"]), (1, 1))
         self.client.force_login(self.jordan)
         self.assertEqual(self.get("/market/mine")["listings"], [])
+
+
+class SavedPageTests(PageBase):
+    def test_save_and_unsave_through_the_actions(self):
+        url = f"/market/{self.fridge.pk}"
+        self.assertFalse(self.get(url)["is_saved"])
+        r = self.client.post(f"{url}/save", **AJAX)
+        self.assertEqual(r.status_code, 200)
+        self.assertTrue(r.json()["saved"])
+        self.assertTrue(self.get(url)["is_saved"])
+        self.assertEqual(self.get("/market")["saved_ids"], [self.fridge.pk])
+        r = self.client.post(f"{url}/unsave", **AJAX)
+        self.assertFalse(r.json()["saved"])
+        self.assertFalse(self.get(url)["is_saved"])
+
+    def test_seller_cannot_save_and_gets_is_saved_false(self):
+        self.client.force_login(self.sarah)
+        r = self.client.post(f"/market/{self.fridge.pk}/save", **AJAX)
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("your own listing", r.json()["error"])
+        self.assertFalse(self.get(f"/market/{self.fridge.pk}")["is_saved"])
+
+    def test_save_needs_post_and_a_visible_listing(self):
+        self.assertEqual(self.client.get(f"/market/{self.fridge.pk}/save").status_code, 405)
+        self.assertEqual(self.client.post("/market/l_nope/save", **AJAX).status_code, 404)
+        from accounts.services import block
+
+        block(self.sarah, self.jordan)
+        self.assertEqual(self.client.post(f"/market/{self.fridge.pk}/save", **AJAX).status_code, 404)

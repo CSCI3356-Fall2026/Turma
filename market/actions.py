@@ -7,6 +7,8 @@ with done(): JSON for fetch() requests, a redirect plus a toast for plain forms.
     /market/<id>/relist                       seller: put a sold listing back up
     /market/<id>/photos                       seller: add one photo (file field `photo`)
     /market/<id>/photos/<photo_id>/delete     seller: remove a photo (not the last one)
+    /market/<id>/save                         anyone but the seller: save the listing (not a sold one)
+    /market/<id>/unsave                       remove it from your saved listings
 
 Errors come back as {"ok": false, "error": "...", "field": "..."} with status 400; `field` names
 the form field a validation error belongs to, when there is one.
@@ -90,3 +92,20 @@ def remove_photo(request: HttpRequest, listing_id: str, photo_id: int) -> HttpRe
     except ServiceError as e:
         return _failed(request, e)
     return done(request, toast="Photo removed")
+
+
+@require_POST
+def save(request: HttpRequest, listing_id: str) -> HttpResponse:
+    item = _listing(request, listing_id)
+    try:
+        svc.save_listing(request.user, item)
+    except ServiceError as e:
+        return _failed(request, e)
+    return done(request, toast="Saved to your profile", saved=True)
+
+
+@require_POST
+def unsave(request: HttpRequest, listing_id: str) -> HttpResponse:
+    item = _listing(request, listing_id)
+    svc.unsave_listing(request.user, item)
+    return done(request, toast="Removed from saved", saved=False)

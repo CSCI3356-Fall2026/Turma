@@ -1,4 +1,5 @@
-"""Marketplace rules (market.services): validation, seller ownership, photos, sold status, Browse."""
+"""Marketplace rules (market.services): validation, seller ownership, photos, sold status, saved
+listings, Browse."""
 
 import shutil
 import tempfile
@@ -12,7 +13,7 @@ from accounts.models import User
 from accounts.services import ServiceError
 
 from . import services as svc
-from .models import Listing, ListingPhoto
+from .models import Listing, ListingPhoto, SavedListing
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 64
 
@@ -223,6 +224,57 @@ class SoldTests(MarketBase):
         self.assertEqual(svc.mine(self.sarah)[0].title, "Mini-fridge")  # available first
         self.jordan.blocked.add(self.sarah)
         self.assertEqual(svc.listings_by(self.sarah, viewer=self.jordan), [])
+
+
+class SavedTests(MarketBase):
+    def test_save_is_idempotent_and_unsave_is_harmless(self):
+        svc.save_listing(self.jordan, self.fridge)
+        svc.save_listing(self.jordan, self.fridge)
+        self.assertEqual(SavedListing.objects.count(), 1)
+        self.assertTrue(svc.is_saved(self.jordan, self.fridge))
+        self.assertFalse(svc.is_saved(self.riley, self.fridge))
+        svc.unsave_listing(self.jordan, self.fridge)
+        svc.unsave_listing(self.jordan, self.fridge)
+        self.assertFalse(svc.is_saved(self.jordan, self.fridge))
+
+    def test_refusals(self):
+        self.refuses(svc.save_listing, self.sarah, self.fridge, contains="your own listing")
+        svc.mark_sold(self.sarah, self.fridge)
+        self.refuses(svc.save_listing, self.jordan, self.fridge, contains="already sold")
+        from accounts.services import block
+
+        bike = self.make(title="Road bike")
+        block(self.jordan, self.sarah)
+        self.refuses(svc.save_listing, self.jordan, bike, contains="isn’t available")
+
+    def test_saved_by_is_newest_first_keeps_sold_and_hides_blocked(self):
+        from accounts.services import block
+        from core import clock
+        from datetime import timedelta
+
+        bike = self.make(title="Road bike")
+        lamp = self.make(seller=self.riley, title="Desk lamp")
+        svc.save_listing(self.jordan, self.fridge)
+        clock.advance(timedelta(minutes=1))
+        svc.save_listing(self.jordan, lamp)
+        clock.advance(timedelta(minutes=1))
+        svc.save_listing(self.jordan, bike)
+        clock.reset()
+        self.assertEqual(svc.saved_by(self.jordan), [bike, lamp, self.fridge])
+        self.assertEqual(svc.saved_ids(self.jordan), {bike.pk, lamp.pk, self.fridge.pk})
+        svc.mark_sold(self.sarah, bike)  # stays saved, now sold
+        self.assertEqual([(x.title, x.status) for x in svc.saved_by(self.jordan)][0], ("Road bike", "sold"))
+        block(self.riley, self.jordan)
+        self.assertEqual(svc.saved_by(self.jordan), [bike, self.fridge])
+        self.assertEqual(svc.saved_by(self.riley), [])  # saves are per student
+
+    def test_deleting_the_listing_or_the_student_removes_saves(self):
+        svc.save_listing(self.jordan, self.fridge)
+        svc.save_listing(self.riley, self.fridge)
+        self.riley.delete()
+        self.assertEqual(SavedListing.objects.count(), 1)
+        svc.delete_listing(self.sarah, self.fridge)
+        self.assertEqual(SavedListing.objects.count(), 0)
 
 
 class BrowseTests(MarketBase):

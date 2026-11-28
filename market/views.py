@@ -93,7 +93,8 @@ def _listing(request: HttpRequest, listing_id: str) -> Listing:
 
 def browse(request: HttpRequest) -> HttpResponse:
     """listings: one page of [Listing] · has_more · next_page · filters (q, categories, price_min,
-    price_max, free, sort, page, active) · categories · sorts · price_filter_max."""
+    price_max, free, sort, page, active) · categories · sorts · price_filter_max · saved_ids (the
+    listing ids I saved, to mark them on the cards)."""
     f = svc.Filters.from_query(request.GET)
     rows, more = svc.browse(request.user, f)
     return _page(request, "market/browse.html", {
@@ -104,6 +105,7 @@ def browse(request: HttpRequest) -> HttpResponse:
         "categories": CATEGORIES,
         "sorts": SORT_LABELS,
         "price_filter_max": svc.PRICE_FILTER_MAX,
+        "saved_ids": sorted(svc.saved_ids(request.user)),
     })
 
 
@@ -118,7 +120,8 @@ def mine(request: HttpRequest) -> HttpResponse:
 
 def detail(request: HttpRequest, listing_id: str) -> HttpResponse:
     """listing · is_seller · relation (me → seller: self | connected | sent | received | none) ·
-    sold_to (the buyer, seller only; null for "Someone not on Turma") · safety_spot_note."""
+    sold_to (the buyer, seller only; null for "Someone not on Turma") · is_saved (always false
+    for the seller, who can't save their own listing)."""
     item = _listing(request, listing_id)
     seller = svc.is_seller(request.user, item)
     return _page(request, "market/detail.html", {
@@ -126,6 +129,7 @@ def detail(request: HttpRequest, listing_id: str) -> HttpResponse:
         "is_seller": seller,
         "relation": relation(request.user, item.seller),
         "sold_to": item.sold_to if seller else None,
+        "is_saved": False if seller else svc.is_saved(request.user, item),
     })
 
 
@@ -189,6 +193,8 @@ urlpatterns = [
     path("market/<str:listing_id>/delete", actions.delete),
     path("market/<str:listing_id>/sold", actions.sold),
     path("market/<str:listing_id>/relist", actions.relist),
+    path("market/<str:listing_id>/save", actions.save),
+    path("market/<str:listing_id>/unsave", actions.unsave),
     path("market/<str:listing_id>/photos", actions.add_photo),
     path("market/<str:listing_id>/photos/<int:photo_id>/delete", actions.remove_photo),
     path("market/<str:listing_id>", detail, name="listing"),  # last, so /market/new and /mine aren't ids

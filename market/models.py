@@ -1,4 +1,5 @@
-"""Marketplace: listings students post to sell things on campus, and their photos.
+"""Marketplace: listings students post to sell things on campus, their photos, and the listings
+students save to come back to.
 
 A listing belongs to its seller. Only the seller can change it; every rule lives in
 market.services, never in views or templates. Every listing names a campus safe meetup spot
@@ -80,3 +81,19 @@ class ListingPhoto(models.Model):
 
     def __str__(self) -> str:
         return f"Photo {self.order} of {self.listing}"
+
+
+class SavedListing(models.Model):
+    """A student saved a listing to come back to (shown on their own profile, never to others).
+    Saves stay when the listing sells, so it shows as sold; deleting either side removes them."""
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="saved_listings")
+    listing = models.ForeignKey(Listing, on_delete=models.CASCADE, related_name="saves")
+    created_at = models.DateTimeField(default=now)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [models.UniqueConstraint(fields=["user", "listing"], name="unique_saved_listing")]
+
+    def __str__(self) -> str:
+        return f"{self.user} saved {self.listing}"
