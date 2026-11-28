@@ -77,8 +77,10 @@ Visibility & permissions
   host_name(ev) -> str              club/group name if hosted and known, else creator's name
 
 Page queries
-  filter_events(me, EventFilters) -> list[Event]      upcoming only, soonest first
+  filter_events(me, EventFilters) -> list[Event]      upcoming, soonest first (past=1: see below)
   upcoming_for_user(viewer, user) -> list[Event]      profile tab
+  past_events(me) -> QuerySet[Event]                  ended in the last 30 days, newest first
+  past_for_user(viewer, user) -> list[Event]          profile "Past": their RSVPs only, newest first
   hosted_events(me, upcoming_only=True) -> list[Event]
   events_for_club(me, club_id, upcoming_only=True) -> list[Event]   for the club page
   attendees(me, ev) -> list[User]        going list minus blocked users
@@ -161,8 +163,11 @@ nav-href checks) and feed/tests.py (asserts no href="/events" on Home), and enab
   price=free|paid
   q=text                                    title / description / location contains
   host=<club id>
-  mine=going|waitlist|hosting
+  mine=going|waitlist|hosting|past          past = went to or hosted, last 30 days
   spots=1                                   only events with seats left
+  past=1                                    events that ended in the last 30 days, newest first,
+                                            instead of upcoming ones (the other filters still apply;
+                                            it doesn't count toward EventFilters.active)
 Bad values are ignored. EventFilters.active tells you whether to show "Clear filters".
 as_dict() is JSON/session-safe, and from_querydict(as_dict()) round-trips (the same pattern as
 Home's session filters in feed/views.py).
@@ -177,6 +182,19 @@ accounts/views.py now puts `upcoming_events` (list[Event], soonest first) in the
 Not rendered yet: templates/accounts/_activity_panels.html still shows the "once Events
 launches" placeholder in the "upcoming" panel. Replace it with a loop over upcoming_events.
 Hosted events are not included (use hosted_events(me) if you want a "Hosting" list).
+
+
+6b. PAST EVENTS AND THE 30-DAY CLEANUP
+--------------------------------------
+Ended events leave every upcoming list right away (visible_events filters end > now). They stay
+on the "Past" lists (past_events, past_for_user, filter_events with past=1 or mine=past) and on
+their own page for 30 days (services.PAST_WINDOW). After that they are deleted for good, with
+their flyer file, RSVPs and waitlist entries:
+  services.purge_expired() -> int        deletes them now, returns the count
+  services.purge_if_due() -> int         the same, at most once an hour per process
+  events.middleware.PurgePastEventsMiddleware   calls purge_if_due() on requests, so no cron is
+                                         needed; a failed purge is logged, never shown
+  manage.py purge_past_events            for a scheduled job, if you want one
 
 
 7. CLUB / GROUP RELATIONSHIP: FOR THE CLUBS TEAMMATE

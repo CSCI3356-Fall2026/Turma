@@ -24,6 +24,9 @@ from .models import CONNECTIONS, MAX_EVENT_TAGS, MEMBERS, PUBLIC, RSVP, VISIBILI
 MAX_FLYER_BYTES = 5 * 1024 * 1024
 MAX_PRICE = Decimal("10000")
 LATEST_START = time(22, 30)  # events start by 10:30pm Boston time and end the same day
+# Ended events stay viewable (the "Past" lists) for this long, then purge_expired() deletes them.
+PAST_WINDOW = timedelta(days=30)
+PURGE_EVERY = timedelta(hours=1)  # how often purge_if_due() actually purges, per process
 VISIBILITIES = {v for v, _ in VISIBILITY_CHOICES}
 
 
@@ -89,10 +92,28 @@ def host_name(ev: Event) -> str:
 
 # ---------------------------------------------------------------- queries for pages
 
+def _in_past_window(qs: QuerySet[Event]) -> QuerySet[Event]:
+    """Events that ended within PAST_WINDOW, the most recent first."""
+    t = now()
+    return qs.filter(end__lte=t, end__gt=t - PAST_WINDOW).order_by("-start", "-pk")
+
+
+def past_events(me: User) -> QuerySet[Event]:
+    """Every event `me` may see that ended within the last 30 days (PAST_WINDOW), newest first."""
+    return _in_past_window(visible_events(me, upcoming_only=False))
+
+
 def upcoming_for_user(viewer: User, user: User) -> list[Event]:
     """Profile "Upcoming events": what `user` RSVP'd to, not yet over, limited to what `viewer` can see."""
     going = RSVP.objects.filter(user=user).values("event_id")
     return list(visible_events(viewer).filter(pk__in=going))
+
+
+def past_for_user(viewer: User, user: User) -> list[Event]:
+    """Profile "Past events": what `user` RSVP'd to that ended in the last 30 days, newest first,
+    limited to what `viewer` can see. Only RSVPs count, not events they hosted."""
+    going = RSVP.objects.filter(user=user).values("event_id")
+    return list(past_events(viewer).filter(pk__in=going))
 
 
 def hosted_events(me: User, *, upcoming_only: bool = True) -> list[Event]:
@@ -375,6 +396,39 @@ def cancel_rsvp(me: User, ev: Event) -> User | None:
         return None
 
 
+def purge_expired() -> int:
+    """Delete every event that ended more than PAST_WINDOW ago, with its flyer file. RSVPs and
+    waitlist entries cascade. Returns how many events were deleted."""
+    old = Event.objects.filter(end__lte=now() - PAST_WINDOW)
+    count = 0
+    for ev in old.iterator():
+        if ev.flyer:
+            ev.flyer.delete(save=False)
+        ev.delete()
+        count += 1
+    return count
+
+
+_last_purge: datetime | None = None
+
+
+def purge_if_due() -> int:
+    """purge_expired(), at most once per PURGE_EVERY in this process (see events.middleware).
+    Returns how many events were deleted (0 when it wasn't due)."""
+    global _last_purge
+    t = now()
+    if _last_purge is not None and _last_purge <= t < _last_purge + PURGE_EVERY:
+        return 0
+    _last_purge = t
+    return purge_expired()
+
+
+def reset_purge_timer() -> None:
+    """Tests only: make the next purge_if_due() run."""
+    global _last_purge
+    _last_purge = None
+
+
 def release_user(user: User) -> None:
     """Account deletion: give up every upcoming seat so the waitlist moves up."""
     for ev in Event.objects.filter(rsvps__user=user, end__gt=now()).exclude(created_by=user):
@@ -384,7 +438,7 @@ def release_user(user: User) -> None:
 # ---------------------------------------------------------------- filters
 
 WHEN_CHOICES = ("today", "this_week", "weekend", "next_week")
-MINE_CHOICES = ("going", "waitlist", "hosting")
+MINE_CHOICES = ("going", "waitlist", "hosting", "past")  # past = went to or hosted, last 30 days
 PRICE_CHOICES = ("free", "paid")
 
 
@@ -407,15 +461,17 @@ class EventFilters:
     host_club_id: str | None = None
     mine: str | None = None
     has_spots: bool = False
+    past: bool = False  # events that ended in the last 30 days instead of upcoming ones
 
     @property
     def active(self) -> bool:
+        """Whether any narrowing filter is set. `past` switches the list, so it doesn't count."""
         return any((self.when, self.date_from, self.date_to, self.interests, self.for_me, self.price,
                     self.q, self.host_club_id, self.mine, self.has_spots))
 
     @classmethod
     def from_querydict(cls, qd) -> "EventFilters":
-        """Read ?when=&from=&to=&interest=…&for_me=1&price=&q=&host=&mine=&spots=1. Bad values are ignored."""
+        """Read ?when=&from=&to=&interest=…&for_me=1&price=&q=&host=&mine=&spots=1&past=1. Bad values are ignored."""
         def pick(key, allowed):
             v = qd.get(key)
             return v if v in allowed else None
@@ -432,6 +488,7 @@ class EventFilters:
             host_club_id=(qd.get("host") or "").strip() or None,
             mine=pick("mine", MINE_CHOICES),
             has_spots=qd.get("spots") in ("1", "true", True),
+            past=qd.get("past") in ("1", "true", True),
         )
 
     def as_dict(self) -> dict:
@@ -440,7 +497,7 @@ class EventFilters:
             "when": self.when, "from": self.date_from.isoformat() if self.date_from else None,
             "to": self.date_to.isoformat() if self.date_to else None, "interest": list(self.interests),
             "for_me": self.for_me, "price": self.price, "q": self.q, "host": self.host_club_id,
-            "mine": self.mine, "spots": self.has_spots,
+            "mine": self.mine, "spots": self.has_spots, "past": self.past,
         }
 
 
@@ -458,9 +515,10 @@ def _when_window(when: str) -> tuple[datetime, datetime]:
 
 
 def filter_events(me: User, f: EventFilters) -> list[Event]:
-    """Upcoming events `me` can see that match every active filter, soonest first.
+    """Upcoming events `me` can see that match every active filter, soonest first. With `f.past`
+    (or mine="past"), events that ended in the last 30 days instead, the most recent first.
     Time filters match any event that overlaps the window."""
-    qs = visible_events(me)
+    qs = past_events(me) if f.past or f.mine == "past" else visible_events(me)
     if f.when:
         a, b = _when_window(f.when)
         qs = qs.filter(start__lt=b, end__gt=a)
@@ -482,6 +540,9 @@ def filter_events(me: User, f: EventFilters) -> list[Event]:
         qs = qs.filter(pk__in=WaitlistEntry.objects.filter(user=me).values("event_id"))
     elif f.mine == "hosting":
         qs = qs.filter(Q(created_by=me) | Q(host_club_id__in=_managed_club_ids(me)))
+    elif f.mine == "past":
+        going = RSVP.objects.filter(user=me).values("event_id")
+        qs = qs.filter(Q(pk__in=going) | Q(created_by=me) | Q(host_club_id__in=_managed_club_ids(me)))
     if f.has_spots:
         qs = qs.filter(Q(capacity__isnull=True) | Q(capacity__gt=F("going_count")))
     events = list(qs)

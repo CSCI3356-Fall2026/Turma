@@ -324,6 +324,100 @@ class ProfileTests(EventTestBase):
         self.assertEqual(list(r.context["upcoming_events"]), [public])
 
 
+def ago(days, hour=19):
+    """`days` before now at `hour`:00 Boston time (the event then lasts 2 hours via make())."""
+    base = clock.now().astimezone(ET) - timedelta(days=days)
+    return base.replace(hour=hour, minute=0, second=0, microsecond=0)
+
+
+class PastEventTests(EventTestBase):
+    """The 30-day "Past" window and the purge that deletes older events."""
+
+    def setUp(self):
+        super().setUp()
+        svc.reset_purge_timer()
+        self.recent = make(self.host, title="Recent", start=ago(2))
+        self.older = make(self.host, title="Older", start=ago(20))
+        self.expired = make(self.host, title="Expired", start=ago(40))
+        self.upcoming = make(self.host, title="Upcoming")
+
+    def test_window_is_the_last_30_days_newest_first(self):
+        self.assertEqual(list(svc.past_events(self.me)), [self.recent, self.older])
+        edge = make(self.host, title="Edge", start=clock.now() - svc.PAST_WINDOW - timedelta(hours=1),
+                    end=clock.now() - svc.PAST_WINDOW)  # ended exactly 30 days ago: out
+        self.assertNotIn(edge, svc.past_events(self.me))
+        clock.advance(timedelta(days=11))  # "Older" is now 31 days past
+        self.assertEqual([e.title for e in svc.past_events(self.me)], ["Upcoming", "Recent"])
+
+    def test_event_in_progress_is_not_past(self):
+        live = make(self.host, title="Live", start=clock.now() - timedelta(hours=1))
+        self.assertNotIn(live, svc.past_events(self.me))
+        self.assertIn(live, svc.visible_events(self.me))
+
+    def test_visibility_and_blocks_still_apply(self):
+        private = make(self.host, title="Private", visibility="connections", start=ago(3))
+        self.assertIn(private, svc.past_events(self.friend))
+        self.assertNotIn(private, svc.past_events(self.me))
+        accounts.block(self.me, self.host)
+        self.assertEqual(list(svc.past_events(self.me)), [])
+
+    def test_past_filter_and_mine_past(self):
+        def titles(me, **params):
+            return [e.title for e in svc.filter_events(me, svc.EventFilters.from_querydict(params))]
+
+        self.assertEqual(titles(self.me, past="1"), ["Recent", "Older"])
+        self.assertEqual(titles(self.me, past="1", q="old"), ["Older"])
+        self.assertNotIn("Recent", titles(self.me))  # the default list stays upcoming-only
+        f = svc.EventFilters.from_querydict({"past": "1"})
+        self.assertFalse(f.active)
+        self.assertEqual(svc.EventFilters.from_querydict(f.as_dict()), f)
+        RSVP.objects.create(event=self.older, user=self.me)
+        self.assertEqual(titles(self.me, mine="past"), ["Older"])  # went to it
+        self.assertEqual(titles(self.host, mine="past"), ["Recent", "Older"])  # hosted them
+
+    def test_past_for_user_lists_only_their_rsvps_the_viewer_can_see(self):
+        private = make(self.host, title="Private", visibility="connections", start=ago(3))
+        for ev in (self.recent, private, self.expired, self.upcoming):
+            RSVP.objects.create(event=ev, user=self.friend)
+        self.assertEqual(svc.past_for_user(self.friend, self.friend), [self.recent, private])
+        self.assertEqual(svc.past_for_user(self.me, self.friend), [self.recent])
+        self.assertEqual(svc.past_for_user(self.host, self.host), [])  # hosting isn't an RSVP
+
+    @override_settings(MEDIA_ROOT=__import__("tempfile").mkdtemp())
+    def test_purge_deletes_old_events_with_rsvps_waitlist_and_flyer(self):
+        self.expired.flyer = SimpleUploadedFile("f.png", b"png", content_type="image/png")
+        self.expired.save()
+        flyer = self.expired.flyer
+        RSVP.objects.create(event=self.expired, user=self.me)
+        WaitlistEntry.objects.create(event=self.expired, user=self.friend)
+        self.assertTrue(flyer.storage.exists(flyer.name))
+        self.assertEqual(svc.purge_expired(), 1)
+        self.assertFalse(Event.objects.filter(pk=self.expired.pk).exists())
+        self.assertFalse(RSVP.objects.filter(event_id=self.expired.pk).exists())
+        self.assertFalse(WaitlistEntry.objects.filter(event_id=self.expired.pk).exists())
+        self.assertFalse(flyer.storage.exists(flyer.name))
+        self.assertEqual(set(Event.objects.all()), {self.recent, self.older, self.upcoming})
+
+    def test_purge_runs_at_most_hourly_and_from_requests(self):
+        self.assertEqual(svc.purge_if_due(), 1)
+        make(self.host, title="Also expired", start=ago(45))
+        self.assertEqual(svc.purge_if_due(), 0)  # not due yet
+        clock.advance(svc.PURGE_EVERY)
+        self.client.force_login(self.me)
+        self.client.get("/events")  # the middleware purges on the next due request
+        self.assertFalse(Event.objects.filter(title="Also expired").exists())
+
+    def test_management_command(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        out = StringIO()
+        call_command("purge_past_events", stdout=out)
+        self.assertIn("Deleted 1 past event.", out.getvalue())
+        self.assertFalse(Event.objects.filter(pk=self.expired.pk).exists())
+
+
 class ActionTests(EventTestBase):
     def setUp(self):
         super().setUp()
