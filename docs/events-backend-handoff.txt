@@ -179,9 +179,8 @@ accounts/views.py now puts `upcoming_events` (list[Event], soonest first) in the
   /profile        your own RSVPs
   /u/<id>         that student's RSVPs, limited to events YOU are allowed to see
                   (a connections-only event stays hidden from non-connections)
-Not rendered yet: templates/accounts/_activity_panels.html still shows the "once Events
-launches" placeholder in the "upcoming" panel. Replace it with a loop over upcoming_events.
-Hosted events are not included (use hosted_events(me) if you want a "Hosting" list).
+Rendered as the profile's "Events" tab (templates/events/_profile_upcoming.html), with the
+student's hosted events included (see upcoming_for_user / past_for_user above).
 
 
 6b. PAST EVENTS AND THE 30-DAY CLEANUP

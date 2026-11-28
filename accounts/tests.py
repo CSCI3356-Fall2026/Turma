@@ -75,15 +75,14 @@ class ProfileTests(SeededTestCase):
         self.assertEqual(html.count(f'<div class="sm" style="margin-top:8px">{self.jordan.bio}</div>'), 2)  # bio shown in both the mobile and desktop headers
         self.assertEqual(html.count('style="margin-top:10px" aria-label="Interests"'), 2)  # shown in both the mobile and desktop headers
 
-    def test_profile_tabs_following_first_then_activity_placeholders(self):
+    def test_profile_tabs_following_first_then_activity_tabs(self):
         html = self.text(self.client.get("/profile"))
         for p in ("m", "d"):
             order = [html.index(f'data-tab="{p}-p-{v}"') for v in ("following", "upcoming", "clubs", "listings")]
             self.assertEqual(order, sorted(order))
             self.assertIn(f'id="{p}-p-upcoming" role="tabpanel" class="stack" hidden', html)
-        self.assertIn("Your listings will show up here once Marketplace launches.", html)
-        self.assertEqual(html.count("Coming soon"), 2)  # Marketplace placeholder × mobile + desktop
-        self.assertIn('id="d-p-upcoming" role="tabpanel"', html)  # Upcoming is live (event cards)
+        self.assertNotIn("Coming soon", html)  # every tab is live now
+        self.assertIn('id="d-p-upcoming" role="tabpanel"', html)
 
     def test_profile_tab_param_opens_that_tab(self):
         html = self.text(self.client.get("/profile?tab=listings"))
@@ -255,7 +254,7 @@ class OtherProfileTests(SeededTestCase):
         self.assertNotIn("Connect to see more", html)
         self.assertNotIn("Listings ·", html)
 
-    def test_connected_activity_tabs_are_placeholders(self):
+    def test_connected_activity_tabs(self):
         html = self.text(self.client.get("/u/u_sarah"))
         for p in ("m", "d"):
             for value in ("upcoming", "clubs", "listings"):
@@ -577,3 +576,91 @@ class OnboardingTests(SeededTestCase):
         r = self.client.post("/onboarding/photo", {"action": "upload", "photo": f}, **AJAX)
         self.assertTrue(r.json()["ok"])
         self.assertIn("Using your photo", r.json()["replace"]['[data-photo-row="m"]'])
+
+
+# ---------------------------------------------------------------- profile activity tabs (fresh accounts)
+
+from market import services as market_svc  # noqa: E402
+from market.tests import MarketBase  # noqa: E402
+
+
+class ProfileActivityTabTests(MarketBase):
+    """Clubs and Marketplace tabs for new accounts (no seed): Sarah sells, Jordan and Riley browse."""
+
+    def setUp(self):
+        super().setUp()
+        Connection.objects.create(from_user=self.jordan, to_user=self.sarah, status="accepted")
+        self.client.force_login(self.jordan)
+
+    def html(self, url):
+        r = self.client.get(url)
+        self.assertEqual(r.status_code, 200)
+        return r.content.decode()
+
+    def test_new_account_sees_empty_states_and_no_counts(self):
+        html = self.html("/profile?tab=listings")
+        self.assertIn("Listings you post show up here, and stay after they sell.", html)
+        self.assertIn("Listings you save show up here.", html)
+        self.assertIn("Only you can see what you’ve saved.", html)
+        self.assertIn("You haven’t joined a club yet.", html)
+        for label in (">Events</button>", ">Clubs</button>", ">Marketplace</button>"):
+            self.assertIn(label, html)
+
+    def test_clubs_show_role_member_count_and_tab_count(self):
+        from clubs import services as clubs
+
+        mine = clubs.create_club(self.jordan, name="Chess Club", category="Games & fandom", description="Chess.")
+        theirs = clubs.create_club(self.sarah, name="Film Society", category="Arts & creativity", description="Films.")
+        clubs.join(self.jordan, theirs)
+        clubs.join(self.riley, theirs)
+        html = self.html("/profile?tab=clubs")
+        self.assertIn(">Clubs · 2</button>", html)
+        self.assertIn('data-href="/clubs/%s"' % mine.pk, html)
+        self.assertIn('<span class="badge gold">President</span>', html)  # Chess Club
+        self.assertIn("Arts &amp; creativity · 3 members", html)  # Film Society
+        self.assertLess(html.index("Chess Club"), html.index("Film Society"))  # A–Z
+        clubs.set_role(self.sarah, theirs, self.jordan, "officer", "Treasurer")
+        self.assertIn('<span class="badge">Treasurer</span>', self.html("/profile?tab=clubs"))
+
+    def test_own_marketplace_lists_selling_and_saved(self):
+        textbook = self.make(seller=self.jordan, title="Econ textbook", price="35")
+        speaker = self.make(seller=self.jordan, title="Mini speaker", price="10")
+        market_svc.mark_sold(self.jordan, speaker)
+        market_svc.save_listing(self.jordan, self.fridge)
+        html = self.html("/profile?tab=listings")
+        self.assertIn(">Marketplace · 2</button>", html)
+        self.assertIn("Selling · 2", html)
+        self.assertLess(html.index("Econ textbook"), html.index("Mini speaker"))  # available first
+        self.assertIn('<span class="badge">Sold</span>', html)
+        self.assertIn("Saved · 1", html)
+        self.assertIn("$40 · Furniture · Sarah K.", html)  # saved listings name the seller
+        self.assertIn(f'action="/market/{self.fridge.pk}/unsave"', html)
+        self.assertNotIn(f'action="/market/{textbook.pk}/unsave"', html)
+        self.client.post(f"/market/{self.fridge.pk}/unsave", HTTP_X_REQUESTED_WITH="fetch")
+        self.assertIn("Listings you save show up here.", self.html("/profile?tab=listings"))
+
+    def test_other_profile_shows_their_listings_but_never_their_saves(self):
+        bike = self.make(title="Road bike")
+        market_svc.mark_sold(self.sarah, bike)
+        mine = self.make(seller=self.jordan, title="Econ textbook")
+        market_svc.save_listing(self.sarah, mine)  # Sarah's save stays private
+        html = self.html(f"/u/{self.sarah.pk}?tab=listings")
+        self.assertIn(">Marketplace · 2</button>", html)
+        self.assertLess(html.index("Mini-fridge"), html.index("Road bike"))  # available, then sold
+        self.assertNotIn("Econ textbook", html)
+        self.assertNotIn("Saved", html)
+        self.assertNotIn("/unsave", html)
+
+    def test_other_profile_empty_states(self):
+        html = self.html(f"/u/{self.riley.pk}?tab=listings")  # not connected: no activity tabs
+        self.assertNotIn('data-tab="d-p-listings"', html)
+        Connection.objects.create(from_user=self.jordan, to_user=self.riley, status="accepted")
+        html = self.html(f"/u/{self.riley.pk}?tab=listings")
+        self.assertIn("Riley isn’t selling anything right now.", html)
+        self.assertIn("Riley hasn’t joined any clubs.", html)
+
+    def test_blocked_seller_listings_disappear(self):
+        market_svc.save_listing(self.jordan, self.fridge)
+        svc.block(self.sarah, self.jordan)
+        html = self.html("/profile?tab=listings")
+        self.assertNotIn("Mini-fridge", html)
