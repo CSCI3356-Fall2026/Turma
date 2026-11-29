@@ -38,5 +38,11 @@
     {% empty %}
       <div class="card pad sm muted">Listings you save show up here.</div>
     {% endfor %}
+    <div class="h3 mk-saved-head">Messaged sellers{% if pursued_listings %} · {{ pursued_listings|length }}{% endif %}</div>
+    {% for listing in pursued_listings %}
+      {% include "market/_profile_card.html" with show_seller=True %}
+    {% empty %}
+      <div class="card pad sm muted">Listings you message a seller about show up here.</div>
+    {% endfor %}
   </div>
 {% endif %}

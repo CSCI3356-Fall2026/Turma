@@ -9,6 +9,8 @@ with done(): JSON for fetch() requests, a redirect plus a toast for plain forms.
     /market/<id>/photos/<photo_id>/delete     seller: remove a photo (not the last one)
     /market/<id>/save                         anyone but the seller: save the listing (not a sold one)
     /market/<id>/unsave                       remove it from your saved listings
+    /market/<id>/message                      anyone but the seller: message them about it (`text`); if
+                                              not connected, sends a connection request instead
 
 Errors come back as {"ok": false, "error": "...", "field": "..."} with status 400; `field` names
 the form field a validation error belongs to, when there is one.
@@ -109,3 +111,16 @@ def unsave(request: HttpRequest, listing_id: str) -> HttpResponse:
     item = _listing(request, listing_id)
     svc.unsave_listing(request.user, item)
     return done(request, toast="Removed from saved", saved=False)
+
+
+@require_POST
+def message(request: HttpRequest, listing_id: str) -> HttpResponse:
+    """Message seller (connected) or Connect to message (not yet): field `text`."""
+    item = _listing(request, listing_id)
+    try:
+        t, outcome = svc.contact_seller(request.user, item, request.POST.get("text", ""))
+    except ServiceError as e:
+        return _failed(request, e)
+    if outcome == "sent":
+        return done(request, toast="Message sent", redirect=f"/messages/{t.pk}", outcome=outcome)
+    return done(request, toast="Request sent. You can message once they accept.", outcome=outcome, relation="sent")

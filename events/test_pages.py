@@ -307,6 +307,13 @@ class ProfileUpcomingTests(EventTestBase):
         r = self.client.get(f"/u/{self.me.pk}?tab=upcoming")
         self.assertEqual(list(r.context["upcoming_events"]), [personal, as_club, going])  # not the members-only one
 
+    def test_waitlist_shows_on_own_profile_only(self):
+        ev = make(self.stranger, title="Sold-out show")
+        WaitlistEntry.objects.create(event=ev, user=self.me)
+        self.assertEqual(list(self.client.get("/profile?tab=upcoming").context["upcoming_events"]), [ev])
+        self.client.force_login(self.host)  # connected to me
+        self.assertEqual(list(self.client.get(f"/u/{self.me.pk}?tab=upcoming").context["upcoming_events"]), [])
+
     def test_other_profile_shows_their_rsvps(self):
         ev = make(self.stranger, title="Board games")
         RSVP.objects.create(event=ev, user=self.host)

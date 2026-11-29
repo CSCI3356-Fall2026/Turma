@@ -66,9 +66,9 @@ def _list_ctx(me: User) -> dict[str, Any]:
 
 @dataclass
 class Item:
-    """One entry in a thread body: day separator, sender name, bubble, system card or rating prompt."""
+    """One entry in a thread body: day separator, sender name, listing card, bubble or system card."""
 
-    kind: str  # day | name | msg | system | rate
+    kind: str  # day | name | listing | msg | system
     text: str = ""
     m: Message | None = None
     mine: bool = False
@@ -92,6 +92,9 @@ def _items(me: User, t: Thread, msgs: list[Message], prev: Message | None = None
             prev_sender = None
             continue
         mine = m.sender_id == me.pk
+        if m.listing is not None:  # "Message seller": what the message is about
+            items.append(Item("listing", m.listing.title, m, mine, {"listing": m.listing}))
+            prev_sender = None
         if names and not mine and m.sender_id != prev_sender:
             items.append(Item("name", fmt.first_name(m.sender.name), m))
         items.append(Item("msg", m.text, m, mine))
@@ -103,7 +106,7 @@ def _thread_ctx(me: User, t: Thread, prefill: bool = False) -> dict[str, Any]:
     row = svc.thread_row(me, t)
     other = svc.other_user(me, t)
     can, why = svc.can_send(me, t)
-    msgs = list(t.messages.select_related("sender").order_by("created_at")) if svc.can_read_history(me, t) else []
+    msgs = list(t.messages.select_related("sender", "listing").order_by("created_at")) if svc.can_read_history(me, t) else []
     connected = bool(other) and acc.are_connected(me, other)
     if other is not None:
         hint = svc.reply_hint(other)
@@ -222,7 +225,7 @@ def poll(request: HttpRequest, thread_id: str) -> HttpResponse:
     can, _ = svc.can_send(me, t)
     body: dict[str, Any] = {"ok": True, "html": "", "last": after, "can_send": can}
     if svc.can_read_history(me, t):
-        new = list(t.messages.filter(pk__gt=after).select_related("sender").order_by("pk"))
+        new = list(t.messages.filter(pk__gt=after).select_related("sender", "listing").order_by("pk"))
         if new:
             prev = t.messages.filter(pk__lte=after).order_by("-pk").first()
             body["html"] = render_to_string("messaging/_items.html", {"items": _items(me, t, new, prev)}, request=request)

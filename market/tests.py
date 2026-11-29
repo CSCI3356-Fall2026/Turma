@@ -357,3 +357,72 @@ class DemoDataTests(TestCase):
         self.assertEqual([i.pk for i in svc.mine(jordan)], ["l_textbook", "l_notes", "l_speaker_sold"])
         rows, _ = svc.browse(jordan)
         self.assertEqual(len(rows), 6)  # 10 minus Jordan's 3 minus Sarah's sold lamp
+
+
+class ContactSellerTests(MarketBase):
+    """Message seller / Connect to message, and the listings I've messaged about."""
+
+    def connect(self, a, b):
+        from accounts.services import accept_connection, request_connection
+        accept_connection(b, request_connection(a, b))
+
+    def test_connected_messages_go_into_the_one_dm_tagged_with_the_listing(self):
+        from messaging.services import existing_dm
+        self.connect(self.jordan, self.sarah)
+        t, outcome = svc.contact_seller(self.jordan, self.fridge, "  Still available?  ")
+        self.assertEqual(outcome, "sent")
+        self.assertEqual(t, existing_dm(self.jordan, self.sarah))
+        msg = t.messages.get()
+        self.assertEqual((msg.text, msg.listing, msg.sender), ("Still available?", self.fridge, self.jordan))
+        lamp = self.make(title="Lamp")
+        t2, _ = svc.contact_seller(self.jordan, lamp, "And the lamp?")
+        self.assertEqual(t2, t)  # still one chat per pair
+
+    def test_not_connected_sends_a_request_with_the_message_as_note(self):
+        from accounts.models import Connection
+        t, outcome = svc.contact_seller(self.jordan, self.fridge, "Is it cold?")
+        self.assertEqual((t, outcome), (None, "requested"))
+        c = Connection.objects.get(from_user=self.jordan, to_user=self.sarah)
+        self.assertEqual((c.status, c.note), (Connection.PENDING, "About “Mini-fridge”: Is it cold?"))
+        self.assertFalse(svc.is_pursued(self.jordan, self.fridge))
+        self.refuses(svc.contact_seller, self.jordan, self.fridge, "Again?", contains="still pending")
+
+    def test_seller_already_asked_me_so_sending_accepts_and_messages(self):
+        from accounts.services import are_connected, request_connection
+        request_connection(self.sarah, self.jordan)
+        t, outcome = svc.contact_seller(self.jordan, self.fridge, "Yes, I’ll take it")
+        self.assertEqual(outcome, "sent")
+        self.assertTrue(are_connected(self.jordan, self.sarah))
+        self.assertEqual(t.messages.get().listing, self.fridge)
+
+    def test_refusals(self):
+        from accounts.services import block
+        self.refuses(svc.contact_seller, self.sarah, self.fridge, "hi", contains="your listing")
+        self.refuses(svc.contact_seller, self.jordan, self.fridge, "   ", contains="Write a message")
+        svc.mark_sold(self.sarah, self.fridge)
+        self.refuses(svc.contact_seller, self.jordan, self.fridge, "hi", contains="already sold")
+        lamp = self.make(title="Lamp")
+        block(self.sarah, self.riley)
+        self.refuses(svc.contact_seller, self.riley, lamp, "hi", contains="isn’t available")
+
+    def test_pursued_by_newest_first_each_once_sold_stays_blocks_hidden(self):
+        from accounts.services import block
+        self.connect(self.jordan, self.sarah)
+        self.connect(self.jordan, self.riley)
+        bike = self.make(seller=self.riley, title="Bike")
+        svc.contact_seller(self.jordan, self.fridge, "fridge?")
+        svc.contact_seller(self.jordan, bike, "bike?")
+        svc.contact_seller(self.jordan, self.fridge, "fridge again")
+        self.assertEqual(svc.pursued_by(self.jordan), [self.fridge, bike])
+        self.assertEqual(svc.pursued_by(self.sarah), [])  # the seller's replies don't count
+        svc.mark_sold(self.sarah, self.fridge)
+        self.assertEqual([x.status for x in svc.pursued_by(self.jordan)], ["sold", "available"])
+        block(self.riley, self.jordan)
+        self.assertEqual(svc.pursued_by(self.jordan), [self.fridge])
+
+    def test_deleting_the_listing_keeps_the_message(self):
+        self.connect(self.jordan, self.sarah)
+        t, _ = svc.contact_seller(self.jordan, self.fridge, "hi")
+        svc.delete_listing(self.sarah, self.fridge)
+        self.assertIsNone(t.messages.get().listing)
+        self.assertEqual(svc.pursued_by(self.jordan), [])

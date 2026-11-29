@@ -1,7 +1,8 @@
 """Marketplace rules. Views and actions call these and never check ownership themselves.
 
 Who can do what:
-    any student   browse and search, open a listing, post a listing, save someone else's listing
+    any student   browse and search, open a listing, post a listing, save someone else's listing,
+                  message the seller (or ask to connect first)
     the seller    + edit, delete, add or remove photos, mark sold, relist
 
 Every listing needs a title, a description, a price (0 = Free), a category, a campus safe
@@ -18,8 +19,10 @@ from django.db import transaction
 from django.db.models import Prefetch, Q, QuerySet
 
 from accounts.models import User
-from accounts.services import ServiceError, blocked_ids
+from accounts.services import ServiceError, are_connected, blocked_ids, relation, request_connection
 from core.clock import now
+from messaging.models import Message, Thread
+from messaging.services import dm_with, send
 from core.constants import SAFE_SPOTS
 
 from .models import AVAILABLE, CATEGORIES, SOLD, Listing, ListingPhoto, SavedListing
@@ -293,6 +296,54 @@ def saved_by(me: User) -> list[Listing]:
     order = list(SavedListing.objects.filter(user=me).order_by("-created_at", "-pk").values_list("listing_id", flat=True))
     rows = {x.pk: x for x in with_photos(Listing.objects.filter(pk__in=order).exclude(seller_id__in=blocked_ids(me)))}
     return [rows[i] for i in order if i in rows]
+
+
+# ---------------------------------------------------------------- contacting the seller
+
+def contact_seller(me: User, listing: Listing, text: str) -> tuple[Thread | None, str]:
+    """"Message seller" / "Connect to message". Returns (thread, "sent") when the message went into
+    our one direct chat, tagged with this listing, or (None, "requested") when we weren't connected
+    and a connection request carrying the message as its note went to the seller instead.
+    If the seller already asked to connect with me, sending accepts that and messages them."""
+    text = text.strip()
+    if is_seller(me, listing):
+        raise ServiceError("That’s your listing.")
+    if not visible(me, listing):
+        raise ServiceError("This listing isn’t available.")
+    if listing.is_sold:
+        raise ServiceError("This listing has already sold.")
+    if not text:
+        raise ServiceError("Write a message first.")
+    seller = listing.seller
+    rel = relation(me, seller)
+    if rel == "sent":
+        raise ServiceError("Your connection request is still pending. You can message once they accept.")
+    if rel != "connected":
+        request_connection(me, seller, note=f"About “{listing.title}”: {text}"[:300])
+        if not are_connected(me, seller):  # demo students accept right away
+            return None, "requested"
+    t = dm_with(me, seller)
+    send(me, t, text, listing=listing)
+    return t, "sent"
+
+
+def _pursued_ids(me: User) -> list[str]:
+    """Listings I messaged a seller about, most recently first (each once)."""
+    rows = (Message.objects.filter(sender=me, listing__isnull=False).exclude(listing__seller=me)
+            .order_by("-created_at", "-pk").values_list("listing_id", flat=True))
+    return list(dict.fromkeys(rows))
+
+
+def pursued_by(me: User) -> list[Listing]:
+    """Listings I messaged the seller about, most recently messaged first. Sold ones stay (status
+    "sold"); listings from someone with a block either way are left out. Only ever shown to `me`."""
+    order = _pursued_ids(me)
+    rows = {x.pk: x for x in with_photos(Listing.objects.filter(pk__in=order).exclude(seller_id__in=blocked_ids(me)))}
+    return [rows[i] for i in order if i in rows]
+
+
+def is_pursued(me: User, listing: Listing) -> bool:
+    return Message.objects.filter(sender=me, listing=listing).exists()
 
 
 # ---------------------------------------------------------------- browse

@@ -54,6 +54,9 @@ class Message(models.Model):
     system = models.CharField(max_length=16, choices=SYSTEM_CHOICES, blank=True, default="")
     rating_for = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, null=True, blank=True, related_name="+")
     rated = models.BooleanField(default=False)
+    # The listing this message is about ("Message seller"). The chat stays the pair's one DM; the
+    # thread shows an "About: <listing>" card above it. Deleting the listing keeps the message.
+    listing = models.ForeignKey("market.Listing", on_delete=models.SET_NULL, null=True, blank=True, related_name="messages")
     created_at = models.DateTimeField(default=now)
 
     class Meta:

@@ -229,3 +229,56 @@ class SavedPageTests(PageBase):
 
         block(self.sarah, self.jordan)
         self.assertEqual(self.client.post(f"/market/{self.fridge.pk}/save", **AJAX).status_code, 404)
+
+
+class MessageSellerPageTests(PageBase):
+    def connect(self):
+        from accounts.services import accept_connection, request_connection
+        accept_connection(self.sarah, request_connection(self.jordan, self.sarah))
+
+    def test_needs_post(self):
+        self.assertEqual(self.client.get(f"/market/{self.fridge.pk}/message").status_code, 405)
+
+    def test_connected_goes_to_the_chat_with_the_listing_card(self):
+        self.connect()
+        r = self.client.post(f"/market/{self.fridge.pk}/message", {"text": "Still available?"}, **AJAX)
+        data = r.json()
+        self.assertEqual((data["outcome"], data["toast"]), ("sent", "Message sent"))
+        self.assertTrue(data["redirect"].startswith("/messages/"))
+        detail = self.get(f"/market/{self.fridge.pk}", format="json")
+        self.assertTrue(detail["is_pursued"])
+        html = self.client.get(data["redirect"]).content.decode()
+        self.assertIn(f'href="/market/{self.fridge.pk}"', html)
+        self.assertIn("Mini-fridge", html)
+        self.assertIn("Still available?", html)
+        self.client.force_login(self.sarah)  # the seller sees the card too
+        self.assertContains(self.client.get(data["redirect"]), f'href="/market/{self.fridge.pk}"')
+
+    def test_not_connected_sends_a_request(self):
+        detail = self.get(f"/market/{self.fridge.pk}", format="json")
+        self.assertEqual((detail["relation"], detail["is_pursued"]), ("none", False))
+        data = self.client.post(f"/market/{self.fridge.pk}/message", {"text": "Hi!"}, **AJAX).json()
+        self.assertEqual((data["outcome"], data["relation"]), ("requested", "sent"))
+        self.assertEqual(self.get(f"/market/{self.fridge.pk}", format="json")["relation"], "sent")
+        r = self.client.post(f"/market/{self.fridge.pk}/message", {"text": "Hi?"}, **AJAX)
+        self.assertEqual(r.status_code, 400)
+
+    def test_plain_form_redirects_and_seller_is_refused(self):
+        self.connect()
+        r = self.client.post(f"/market/{self.fridge.pk}/message", {"text": "Hi"})
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(r["Location"].startswith("/messages/"))
+        self.client.force_login(self.sarah)
+        r = self.client.post(f"/market/{self.fridge.pk}/message", {"text": "Hi"}, **AJAX)
+        self.assertEqual((r.status_code, r.json()["error"]), (400, "That’s your listing."))
+
+    def test_profile_lists_messaged_listings_only_for_me(self):
+        self.connect()
+        self.client.post(f"/market/{self.fridge.pk}/message", {"text": "Hi"}, **AJAX)
+        r = self.client.get("/profile?tab=listings")
+        self.assertEqual(list(r.context["pursued_listings"]), [self.fridge])
+        self.assertContains(r, "Messaged sellers")
+        self.client.force_login(self.sarah)
+        r = self.client.get(f"/u/{self.jordan.pk}?tab=listings")
+        self.assertNotIn("pursued_listings", r.context)
+        self.assertNotContains(r, "Messaged sellers")

@@ -5,7 +5,7 @@
 This builds on the Connections MVP (see `connections-mvp.md`). Students can only
 message people they are connected with. That rule was already in place; this work
 makes chats reliable, shows new messages without a reload, and adds leaving group chats.
-The marketplace stays out of scope for this delivery.
+Marketplace "Message seller" reuses these chats (see below).
 
 **One chat per pair.** Each direct chat stores a `dm_key` made from the two
 student IDs in sorted order, and the database requires it to be unique. Opening a chat with
@@ -14,6 +14,13 @@ each other at the same moment, the second request finds the first one's chat
 instead of making a duplicate. Migration `0006_thread_dm_key` adds keys to existing
 chats: the oldest chat for each pair gets the key, and any later duplicates keep
 their messages untouched.
+
+**Messages about a listing.** "Message seller" (`POST /market/<id>/message`) sends into the
+pair's one direct chat; there is no separate marketplace chat. The message's `listing` field
+(migration `0007_message_listing`) tags it, and the thread shows an "About: <title> · <price>"
+card linking to the listing just above it, for both people. Deleting the listing keeps the
+message and drops the card. `messaging.services.send(me, t, text, listing=...)` takes the tag;
+every connection and block rule still applies.
 
 **Live updates.** An open chat asks the server for newer messages every 4 seconds
 (`GET /messages/<id>/poll?after=<last id>`). It stops while the browser tab is

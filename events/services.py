@@ -105,9 +105,14 @@ def past_events(me: User) -> QuerySet[Event]:
 
 def upcoming_for_user(viewer: User, user: User) -> list[Event]:
     """Profile "Upcoming events": what `user` RSVP'd to or is hosting (events they posted, including
-    ones posted under a club), not yet over, soonest first, limited to what `viewer` can see."""
+    ones posted under a club), not yet over, soonest first, limited to what `viewer` can see.
+    On your own profile it also has the events you're waitlisted for (as My Events does); a
+    waitlist spot is never shown to anyone else."""
     going = RSVP.objects.filter(user=user).values("event_id")
-    return list(visible_events(viewer).filter(Q(pk__in=going) | Q(created_by=user)))
+    rule = Q(pk__in=going) | Q(created_by=user)
+    if viewer.pk == user.pk:
+        rule |= Q(pk__in=WaitlistEntry.objects.filter(user=user).values("event_id"))
+    return list(visible_events(viewer).filter(rule))
 
 
 def past_for_user(viewer: User, user: User) -> list[Event]:

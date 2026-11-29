@@ -210,7 +210,8 @@ def can_send(me: User, t: Thread) -> tuple[bool, str]:
 
 # ---------------------------------------------------------------- sending
 
-def send(me: User, t: Thread, text: str) -> Message:
+def send(me: User, t: Thread, text: str, listing=None) -> Message:
+    """Send a message. `listing` tags it as being about a marketplace listing (Message seller)."""
     text = text.strip()
     if not text:
         raise ServiceError("Write a message first.")
@@ -220,7 +221,7 @@ def send(me: User, t: Thread, text: str) -> Message:
         ok, reason = can_send(me, t)
         if not ok:
             raise ServiceError(reason)
-        msg = Message.objects.create(thread=t, sender=me, text=text[:2000])
+        msg = Message.objects.create(thread=t, sender=me, text=text[:2000], listing=listing)
         if t.kind == "dm" and not t.connection_established:
             t.connection_established = True
             t.save(update_fields=["connection_established"])

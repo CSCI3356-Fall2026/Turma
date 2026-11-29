@@ -20,6 +20,7 @@ Add `?format=json` to any page to always get JSON.
 | Delete, mark sold, relist | ❌ ("Only the seller can do that.") | ✅ |
 | Add or remove photos | ❌ | ✅ |
 | See who bought it (`sold_to`) | ❌ | ✅ |
+| Message the seller about a listing | ✅ (available ones; asks to connect first if needed) | ❌ ("That’s your listing.") |
 | Save a listing to come back to | ✅ (available ones; not after a block) | ❌ ("You can’t save your own listing.") |
 
 All of these checks are in `market/services.py`. Templates and JavaScript never decide them.
@@ -50,7 +51,7 @@ don't match the status, and a seller as their own buyer.
 | `/market` | `market/browse.html` | `listings` (one page), `has_more`, `next_page`, `filters`, `categories`, `sorts`, `price_filter_max`, `saved_ids` (listing ids you saved) |
 | `/market/mine` | `market/mine.html` | `listings` (available first, then sold), `active_count`, `sold_count` |
 | `/market/new` | `market/form.html` | `listing: null`, `v` (defaults), `error`, `error_field`, `categories`, `meetup_spots`, `limits` |
-| `/market/<id>` | `market/detail.html` | `listing`, `is_seller`, `relation`, `sold_to` (seller only), `is_saved` |
+| `/market/<id>` | `market/detail.html` | `listing`, `is_seller`, `relation`, `sold_to` (seller only), `is_saved`, `is_pursued` |
 | `/market/<id>/edit` | `market/form.html` | same as `new`, with `listing` and its current values in `v`. **404 for anyone but the seller.** |
 
 **Browse query:** `?q=` (words in the title or description), `&category=Bikes&category=Tickets`
@@ -80,6 +81,13 @@ and `{{ listing.seller.name }}` all work.
 - `relation` is you → the seller: `self`, `connected`, `sent`, `received` or `none`. That's
   what **#4** needs to choose between "Message seller" (connected), "Request sent" (sent),
   and "Connect to message" (none).
+- `is_pursued` is true once you've messaged the seller about this listing.
+- **Message seller:** `POST /market/<id>/message` with `text`. Connected: the message goes into
+  your one direct chat with the seller, tagged with the listing (the chat shows an "About" card).
+  Not connected: a connection request goes to the seller with the message as its note
+  (`About “Mini-fridge”: …`), and `relation` becomes `sent`. If the seller already asked to
+  connect with you, sending accepts that request and messages them. The profile's
+  Marketplace tab lists these listings under **Messaged sellers**, on your own profile only.
 - `sold_to` is the buyer, only for the seller (`null` for everyone else, and for "Someone not on
   Turma").
 
@@ -98,6 +106,7 @@ All of these need the CSRF token and `@require_POST` (a GET returns 405). Send t
 | `/market/<id>/photos` | seller | `photo` (one file) | `toast: "Photo added"`, `photo: {id, url, order}` |
 | `/market/<id>/photos/<photo_id>/delete` | seller | – | `toast: "Photo removed"` |
 | `/market/<id>/save` | anyone but the seller | – | `toast: "Saved to your profile"`, `saved: true` (saving twice is fine; a sold listing can't be saved) |
+| `/market/<id>/message` | anyone but the seller | `text` | connected: `toast: "Message sent"`, `outcome: "sent"`, `redirect: "/messages/<chat>"` · not connected: `toast`, `outcome: "requested"`, `relation: "sent"` |
 | `/market/<id>/unsave` | anyone | – | `toast: "Removed from saved"`, `saved: false` (fine if it wasn't saved) |
 
 **Errors** come back with status 400 as `{"ok": false, "error": "Add a title.", "field": "title"}`.
@@ -116,6 +125,8 @@ re-renders the form with `error`, `error_field`, and what the student typed in `
 | `browse(me, Filters(...))` | anything listing-like | `(listings, has_more)` |
 | `save_listing(me, listing)` / `unsave_listing(me, listing)` | the Save button | – (raises `ServiceError` for your own, a sold or a blocked listing) |
 | `is_saved(me, listing)`, `saved_ids(me)` | showing the Save button's state | `True` / `False`, a set of ids |
+| `contact_seller(me, listing, text)` | Message seller / Connect to message | `(thread, "sent")` or `(None, "requested")`; raises `ServiceError` for your own, sold or blocked listings, an empty message, or a request still pending |
+| `pursued_by(me)`, `is_pursued(me, listing)` | the profile's **Messaged sellers** list (only ever your own) | listings I messaged the seller about, most recent first; sold ones stay, blocked sellers are left out |
 | `saved_by(me)` | the profile's **Saved** list (only ever your own) | listings, most recently saved first; sold ones stay (status `sold`), blocked sellers are left out |
 
 Each listing's seller and photos are loaded in advance, so looping over `listing.photos.all()` or
@@ -133,8 +144,6 @@ downloaded images. Real uploads look like real photos.
 
 ## Not built here (open for the team)
 
-- "Message seller" / "Connect to message" and marketplace chats (**#4**). Chats are `dm` or
-  `group` only now; `relation` on the detail page is ready for this.
 - The Save button on listing cards and the detail page (the backend is ready: `/save`, `/unsave`,
   `is_saved`, `saved_ids`). Saved listings are stored in `market.SavedListing` and stay when the
   listing sells; deleting the listing or the student removes them.

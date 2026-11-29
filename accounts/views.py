@@ -247,8 +247,10 @@ def _profile_ctx(request: HttpRequest) -> dict:
         "upcoming_cards": card_views(me, upcoming),
         "past_cards": card_views(me, past_for_user(me, me)), "events_view": _events_view(request),
         "profile_clubs": clubs,
-        # Marketplace tab: what you're selling (available first, then sold) and what you saved.
+        # Marketplace tab: what you're selling (available first, then sold), saved and messaged about.
         "my_listings": selling, "saved_listings": market.saved_by(me),
+        # Listings you messaged the seller about (Message seller); only on your own profile.
+        "pursued_listings": market.pursued_by(me),
         "tab_counts": _tab_counts(upcoming, clubs, selling),
     }
 
