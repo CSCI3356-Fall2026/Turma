@@ -267,6 +267,15 @@ class MessageSellerPageTests(PageBase):
         r = self.client.post(f"/market/{self.fridge.pk}/message", {"text": "Hi?"}, **AJAX)
         self.assertEqual(r.status_code, 400)
 
+    def test_seller_sees_listing_note_before_accepting(self):
+        self.client.post(f"/market/{self.fridge.pk}/message", {"text": "Could I pick it up Friday?"}, **AJAX)
+        self.assertNotContains(self.client.get("/connections"), "Could I pick it up Friday?")
+
+        self.client.force_login(self.sarah)
+        received = self.client.get("/connections")
+        self.assertContains(received, "About “Mini-fridge”: Could I pick it up Friday?", count=2)
+        self.assertContains(received, f'action="/people/{self.jordan.pk}/accept"')
+
     def test_plain_form_redirects_and_seller_is_refused(self):
         self.connect()
         r = self.client.post(f"/market/{self.fridge.pk}/message", {"text": "Hi"})
