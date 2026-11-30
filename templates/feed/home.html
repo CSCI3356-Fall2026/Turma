@@ -16,7 +16,7 @@
 {% include "events/_tabs.html" with base="/" %}
 {% include "events/_when_toggle.html" %}
 {% include "events/_filters.html" %}
-{% include "events/_grid.html" with p="m" %}
+{% include "feed/_results.html" with p="m" %}
 {% endblock %}
 {% block m_overlays %}{% include "events/_confirms.html" with p="m" kind="sheet" %}{% endblock %}
 
@@ -29,7 +29,7 @@
   </div>
   <div class="row between wrap ev-tabs-row">{% include "events/_tabs.html" with base="/" %}{% include "events/_when_toggle.html" %}</div>
   {% include "events/_filters.html" %}
-  {% include "events/_grid.html" with p="d" %}
+  {% include "feed/_results.html" with p="d" %}
 </div>
 {% endblock %}
 {% block d_overlays %}{% include "events/_confirms.html" with p="d" kind="modal" %}{% endblock %}
