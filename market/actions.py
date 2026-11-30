@@ -123,4 +123,7 @@ def message(request: HttpRequest, listing_id: str) -> HttpResponse:
         return _failed(request, e)
     if outcome == "sent":
         return done(request, toast="Message sent", redirect=f"/messages/{t.pk}", outcome=outcome)
-    return done(request, toast="Request sent. You can message once they accept.", outcome=outcome, relation="sent")
+    return done(
+        request, toast="Request sent. You can message once they accept.",
+        redirect=f"/market/{item.pk}", outcome=outcome, relation="sent",
+    )

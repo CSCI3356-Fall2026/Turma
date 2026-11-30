@@ -18,7 +18,7 @@ from decimal import Decimal, InvalidOperation
 from django.db import transaction
 from django.db.models import Prefetch, Q, QuerySet
 
-from accounts.models import User
+from accounts.models import ConnectionRequestLog, User
 from accounts.services import ServiceError, are_connected, blocked_ids, relation, request_connection
 from core.clock import now
 from messaging.models import Message, Thread
@@ -319,7 +319,7 @@ def contact_seller(me: User, listing: Listing, text: str) -> tuple[Thread | None
     if rel == "sent":
         raise ServiceError("Your connection request is still pending. You can message once they accept.")
     if rel != "connected":
-        request_connection(me, seller, note=f"About “{listing.title}”: {text}"[:300])
+        request_connection(me, seller, note=f"About “{listing.title}”: {text}", listing_id=listing.pk)
         if not are_connected(me, seller):  # demo students accept right away
             return None, "requested"
     t = dm_with(me, seller)
@@ -328,15 +328,18 @@ def contact_seller(me: User, listing: Listing, text: str) -> tuple[Thread | None
 
 
 def _pursued_ids(me: User) -> list[str]:
-    """Listings I messaged a seller about, most recently first (each once)."""
-    rows = (Message.objects.filter(sender=me, listing__isnull=False).exclude(listing__seller=me)
-            .order_by("-created_at", "-pk").values_list("listing_id", flat=True))
-    return list(dict.fromkeys(rows))
+    """Listing IDs from messages and requests, most recent contact first."""
+    messages = Message.objects.filter(sender=me, listing__isnull=False).exclude(listing__seller=me)
+    requests = ConnectionRequestLog.objects.filter(user=me, listing__isnull=False)
+    fields = ("listing_id", "created_at", "pk")
+    contacts = messages.order_by().values_list(*fields).union(
+        requests.order_by().values_list(*fields), all=True,
+    ).order_by("-created_at", "-pk", "listing_id")
+    return list(dict.fromkeys(listing_id for listing_id, _, _ in contacts))
 
 
 def pursued_by(me: User) -> list[Listing]:
-    """Listings I messaged the seller about, most recently messaged first. Sold ones stay (status
-    "sold"); listings from someone with a block either way are left out. Only ever shown to `me`."""
+    """Listings I contacted sellers about, including sold listings and excluding blocked sellers."""
     order = _pursued_ids(me)
     rows = {x.pk: x for x in with_photos(Listing.objects.filter(pk__in=order).exclude(seller_id__in=blocked_ids(me)))}
     return [rows[i] for i in order if i in rows]
@@ -353,7 +356,10 @@ def inquirers(listing: Listing) -> list[User]:
 
 
 def is_pursued(me: User, listing: Listing) -> bool:
-    return Message.objects.filter(sender=me, listing=listing).exists()
+    return (
+        Message.objects.filter(sender=me, listing=listing).exists()
+        or ConnectionRequestLog.objects.filter(user=me, listing=listing).exists()
+    )
 
 
 # ---------------------------------------------------------------- browse

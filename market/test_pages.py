@@ -263,6 +263,7 @@ class MessageSellerPageTests(PageBase):
         self.assertEqual((detail["relation"], detail["is_pursued"]), ("none", False))
         data = self.client.post(f"/market/{self.fridge.pk}/message", {"text": "Hi!"}, **AJAX).json()
         self.assertEqual((data["outcome"], data["relation"]), ("requested", "sent"))
+        self.assertEqual(data["redirect"], f"/market/{self.fridge.pk}")
         self.assertEqual(self.get(f"/market/{self.fridge.pk}", format="json")["relation"], "sent")
         r = self.client.post(f"/market/{self.fridge.pk}/message", {"text": "Hi?"}, **AJAX)
         self.assertEqual(r.status_code, 400)
@@ -275,6 +276,35 @@ class MessageSellerPageTests(PageBase):
         received = self.client.get("/connections")
         self.assertContains(received, "About “Mini-fridge”: Could I pick it up Friday?", count=2)
         self.assertContains(received, f'action="/people/{self.jordan.pk}/accept"')
+
+    def test_connection_request_tracks_the_listing_through_acceptance_and_chat(self):
+        listing_url = f"/market/{self.fridge.pk}"
+        profile_url = "/profile?tab=listings"
+        self.client.post(f"{listing_url}/message", {"text": "Is it still available?"}, **AJAX)
+
+        profile = self.client.get(profile_url)
+        self.assertEqual(profile.context["pursued_listings"], [self.fridge])
+        self.assertContains(profile, "Contacted sellers")
+        self.assertTrue(self.get(listing_url)["is_pursued"])
+        self.assertEqual([item["id"] for item in self.get("/market/saved")["pursued"]], [self.fridge.pk])
+
+        self.client.force_login(self.sarah)
+        accepted = self.client.post(f"/people/{self.jordan.pk}/accept", **AJAX)
+        self.assertEqual(accepted.json()["state"], "connected")
+        self.assertNotContains(self.client.get(f"/u/{self.jordan.pk}?tab=listings"), "Contacted sellers")
+
+        self.client.force_login(self.jordan)
+        self.assertEqual(self.client.get(profile_url).context["pursued_listings"], [self.fridge])
+        chat = self.client.post(f"{listing_url}/message", {"text": "Can we meet Friday?"}, **AJAX).json()
+        self.assertEqual(chat["outcome"], "sent")
+        self.assertContains(self.client.get(chat["redirect"]), f'href="{listing_url}"')
+        self.assertEqual(self.client.get(profile_url).context["pursued_listings"], [self.fridge])
+
+    def test_plain_connection_request_returns_to_the_listing(self):
+        listing_url = f"/market/{self.fridge.pk}"
+        response = self.client.post(f"{listing_url}/message", {"text": "Hi!"})
+        self.assertRedirects(response, listing_url)
+        self.assertContains(self.client.get(listing_url), "Connection request sent")
 
     def test_plain_form_redirects_and_seller_is_refused(self):
         self.connect()
@@ -290,8 +320,8 @@ class MessageSellerPageTests(PageBase):
         self.client.post(f"/market/{self.fridge.pk}/message", {"text": "Hi"}, **AJAX)
         r = self.client.get("/profile?tab=listings")
         self.assertEqual(list(r.context["pursued_listings"]), [self.fridge])
-        self.assertContains(r, "Messaged sellers")
+        self.assertContains(r, "Contacted sellers")
         self.client.force_login(self.sarah)
         r = self.client.get(f"/u/{self.jordan.pk}?tab=listings")
         self.assertNotIn("pursued_listings", r.context)
-        self.assertNotContains(r, "Messaged sellers")
+        self.assertNotContains(r, "Contacted sellers")

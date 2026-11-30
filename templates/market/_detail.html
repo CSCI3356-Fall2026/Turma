@@ -55,12 +55,12 @@
       {% elif relation == "sent" %}
         <div class="mk-msg card pad">
           <div class="row">{% icon "send" %}<b>Connection request sent</b></div>
-          <p class="sm muted">Your message went to {{ listing.seller.name|first_name }} with the request. You can chat once they accept.</p>
+          <p class="sm muted">You can message {{ listing.seller.name|first_name }} once they accept your connection request.</p>
         </div>
       {% else %}
         <form method="post" action="/market/{{ listing.pk }}/message" class="mk-msg card pad" data-ajax data-reset id="{{ p }}-mk-msg">{% csrf_token %}
           <div class="row">{% icon "chat" %}<b>{% if relation == "connected" or relation == "received" %}Send {{ listing.seller.name|first_name }} a message{% else %}Connect to message {{ listing.seller.name|first_name }}{% endif %}</b></div>
-          {% if is_pursued %}<p class="xs muted">You’ve already messaged about this. <a class="link" href="/messages">Open your chats</a></p>{% endif %}
+          {% if is_pursued %}<p class="xs muted">You’ve already contacted this seller about this listing.</p>{% endif %}
           <div class="chips mk-quick" aria-label="Quick messages">
             <button type="button" class="chip" data-insert="Hi! Is this still available?" data-target="{{ p }}-mk-text">Still available?</button>
             <button type="button" class="chip" data-insert="Would you take {% if listing.is_free %}it for free{% else %}a little less{% endif %}?" data-target="{{ p }}-mk-text">Make an offer</button>

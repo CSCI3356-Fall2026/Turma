@@ -83,13 +83,14 @@ and `{{ listing.seller.name }}` all work.
 - `relation` is you → the seller: `self`, `connected`, `sent`, `received` or `none`. That's
   what **#4** needs to choose between "Message seller" (connected), "Request sent" (sent),
   and "Connect to message" (none).
-- `is_pursued` is true once you've messaged the seller about this listing.
+- `is_pursued` is true once you've sent the seller a direct message or connection request from this listing.
 - **Message seller:** `POST /market/<id>/message` with `text`. Connected: the message goes into
   your one direct chat with the seller, tagged with the listing (the chat shows an "About" card).
   Not connected: a connection request goes to the seller with the message as its note
   (`About “Mini-fridge”: …`), and `relation` becomes `sent`. If the seller already asked to
   connect with you, sending accepts that request and messages them. The profile's
-  Marketplace tab lists these listings under **Messaged sellers**, on your own profile only.
+  Marketplace tab lists these listings under **Contacted sellers**, on your own profile only.
+  Connection requests include the listing in that history as soon as they are sent.
 - `sold_to` is the buyer, only for the seller (`null` for everyone else, and for "Someone not on
   Turma").
 
@@ -128,7 +129,7 @@ re-renders the form with `error`, `error_field`, and what the student typed in `
 | `save_listing(me, listing)` / `unsave_listing(me, listing)` | the Save button | – (raises `ServiceError` for your own, a sold or a blocked listing) |
 | `is_saved(me, listing)`, `saved_ids(me)` | showing the Save button's state | `True` / `False`, a set of ids |
 | `contact_seller(me, listing, text)` | Message seller / Connect to message | `(thread, "sent")` or `(None, "requested")`; raises `ServiceError` for your own, sold or blocked listings, an empty message, or a request still pending |
-| `pursued_by(me)`, `is_pursued(me, listing)` | the profile's **Messaged sellers** list (only ever your own) | listings I messaged the seller about, most recent first; sold ones stay, blocked sellers are left out |
+| `pursued_by(me)`, `is_pursued(me, listing)` | the profile's **Contacted sellers** list (only ever your own) | listings I contacted the seller about, most recent first; sold ones stay, blocked sellers are left out |
 | `saved_by(me)` | the profile's **Saved** list (only ever your own) | listings, most recently saved first; sold ones stay (status `sold`), blocked sellers are left out |
 
 Each listing's seller and photos are loaded in advance, so looping over `listing.photos.all()` or

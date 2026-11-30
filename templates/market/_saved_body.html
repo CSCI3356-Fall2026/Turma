@@ -11,6 +11,6 @@
 </div>
 {% endif %}
 {% if pursued %}
-<div class="h3 mk-section">You messaged the seller · {{ pursued|length }}</div>
+<div class="h3 mk-section">Contacted sellers · {{ pursued|length }}</div>
 <div class="mk-grid">{% for listing in pursued %}{% include "market/_card.html" %}{% endfor %}</div>
 {% endif %}

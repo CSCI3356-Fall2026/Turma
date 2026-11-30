@@ -121,7 +121,7 @@ def mine(request: HttpRequest) -> HttpResponse:
 
 def saved(request: HttpRequest) -> HttpResponse:
     """listings: [Listing] I saved, most recently saved first (sold ones stay) · pursued: [Listing]
-    I messaged a seller about."""
+    I contacted a seller about."""
     return _page(request, "market/saved.html", {
         "listings": svc.saved_by(request.user), "pursued": svc.pursued_by(request.user),
     })
@@ -130,7 +130,7 @@ def saved(request: HttpRequest) -> HttpResponse:
 def detail(request: HttpRequest, listing_id: str) -> HttpResponse:
     """listing · is_seller · relation (me → seller: self | connected | sent | received | none) ·
     sold_to (the buyer, seller only; null for "Someone not on Turma") · is_saved (always false
-    for the seller, who can't save their own listing) · is_pursued (I've messaged the seller about
+    for the seller, who can't save their own listing) · is_pursued (I've contacted the seller about
     it)."""
     item = _listing(request, listing_id)
     seller = svc.is_seller(request.user, item)
