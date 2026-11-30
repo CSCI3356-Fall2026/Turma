@@ -1,0 +1,38 @@
+{% load market_tags %}{# One listing card, built like events/_card.html: photo banner, a price tile half over it (where events put the date), Save on the right (where events put RSVP), tags, title, two lines of description, then meetup spot + seller. listing = a Listing (photos prefetched); p = "m" / "d"; saved_ids = ids I saved (Browse). #}
+{% with pp=listing|price_parts saved=saved_ids|has:listing.pk %}
+<article class="mk-card{% if listing.is_sold %} is-sold{% endif %}" id="{{ p }}-mk-{{ listing.pk }}" aria-labelledby="{{ p }}-mk-{{ listing.pk }}-t">
+  <a class="mk-banner{% if not listing.cover_url %} art {{ listing.category|cat_art }}{% endif %}" href="/market/{{ listing.pk }}" tabindex="-1" aria-hidden="true">
+    {% if listing.cover_url %}<img src="{{ listing.cover_url }}" alt="" loading="lazy">{% else %}{% icon listing.category|cat_icon %}{% endif %}
+    {% with n=listing.photos.all|length %}{% if n > 1 %}<span class="mk-count">{% icon "image" %}{{ n }}</span>{% endif %}{% endwith %}
+    {% if listing.is_sold %}<span class="mk-sold-flag">Sold</span>{% endif %}
+  </a>
+  <div class="mk-body">
+    <div class="mk-top">
+      <div class="mk-price{% if listing.is_free %} is-free{% endif %}" aria-label="{{ listing.price|money }}{% if listing.price_suffix %} {{ listing.price_suffix }}{% endif %}">
+        <span class="mk-price-top" aria-hidden="true">{{ pp.top }}</span><span class="mk-price-big" aria-hidden="true">{{ pp.big }}</span>
+      </div>
+      <div class="mk-act">
+        {% if listing.seller_id == me.pk %}
+          <a class="ev-btn ev-btn-line" href="/market/{{ listing.pk }}/edit">Edit</a>
+        {% elif not listing.is_sold %}
+          {% include "market/_save.html" %}
+        {% endif %}
+      </div>
+    </div>
+    <div class="ev-tags mk-tags" aria-label="Tags">
+      <a class="ev-tag" href="/market?category={{ listing.category|urlencode }}">{{ listing.category }}</a>
+      {% if listing.is_free %}<span class="ev-tag mk-tag-free">Free</span>{% endif %}
+      {% if listing.is_sold %}<span class="ev-tag">Sold</span>{% endif %}
+    </div>
+    <a class="ev-name" id="{{ p }}-mk-{{ listing.pk }}-t" href="/market/{{ listing.pk }}" title="{{ listing.title }}">{{ listing.title }}</a>
+    <p class="ev-desc mk-desc">{{ listing.description|truncatechars:110 }}</p>
+    <div class="ev-foot">
+      <div class="ev-when mk-meta">
+        <span>{% icon "pin" %}<span class="mk-spot">{{ listing.meetup_spot }}</span></span>
+        <span>{% icon "clock" %}Listed {{ listing.created_at|rel_ago }}</span>
+      </div>
+      <a class="ev-host" href="/u/{{ listing.seller_id }}"><span class="ev-host-av" aria-hidden="true">{{ listing.seller.initials }}</span><span class="ev-host-name">{{ listing.seller.name }}</span></a>
+    </div>
+  </div>
+</article>
+{% endwith %}

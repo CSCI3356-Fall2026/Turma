@@ -1,5 +1,6 @@
-"""Event pages: My Events (/events), an event's page (/events/<id>), and the create and edit
-forms (/events/new, /events/<id>/edit). The Home feed of events lives in feed/views.py.
+"""Event pages: My Events (/events), the Calendar (/calendar), an event's page (/events/<id>), and
+the create and edit forms (/events/new, /events/<id>/edit). The Home feed of events lives in
+feed/views.py.
 
 Every rule lives in events/services.py. The forms post to the actions in events/actions.py
 (/events/create and /events/<id>/edit), which answer with JSON. The forms normally open as an
@@ -15,10 +16,11 @@ from django.shortcuts import render
 from django.urls import path
 
 from core.clock import now
-from core.fmt import et
+from core.fmt import MONTHS_LONG, et, today
 from core.interests import INTERESTS
 
 from . import actions
+from . import calendar as cal
 from . import services as svc
 from .cards import blurb, card_view, card_views, host_initials  # noqa: F401  (blurb re-exported for tests)
 from .hosting import directory
@@ -31,11 +33,12 @@ POPULAR_COUNT = 10
 RECENT_COUNT = 6
 DEFAULT_LENGTH = timedelta(hours=1)
 
-MY_TABS = [("going", "Going"), ("waitlist", "Waitlist"), ("hosting", "Hosting")]
+MY_TABS = [("going", "Going"), ("waitlist", "Waitlist"), ("hosting", "Hosting"), ("past", "Past")]
 
 
 def my_events(request: HttpRequest) -> HttpResponse:
-    """My Events: what you’re going to, waiting on, or hosting."""
+    """My Events: what you’re going to, waiting on, or hosting, and (Past) what you went to or
+    hosted in the last 30 days."""
     me = request.user
     tab = request.GET.get("tab") if request.GET.get("tab") in dict(MY_TABS) else "going"
     events = svc.filter_events(me, svc.EventFilters(mine=tab))
@@ -43,9 +46,25 @@ def my_events(request: HttpRequest) -> HttpResponse:
         "going": ("Nothing on your calendar yet", "Events you RSVP to show up here."),
         "waitlist": ("You’re not on any waitlists", "When a full event opens a seat, you move up automatically."),
         "hosting": ("You’re not hosting anything", "Post an event and it shows up here."),
+        "past": ("No past events", "Events you went to or hosted show up here for 30 days after they end."),
     }[tab]
     return render(request, "events/list.html", {
-        "cards": card_views(me, events), "tab": tab, "tabs": MY_TABS, "empty": empty,
+        "cards": card_views(me, events), "tab": tab, "tabs": MY_TABS, "empty": empty, "past_view": tab == "past",
+    })
+
+
+def calendar_page(request: HttpRequest) -> HttpResponse:
+    """Calendar: a month grid (?date=YYYY-MM-DD picks the day and its month; today by default) and
+    that day's events, yours first, then everything else you can see. Looks back 30 days at most,
+    the time events are kept (events/calendar.py)."""
+    me = request.user
+    day = cal.parse_day(request.GET.get("date"))
+    yours, others = cal.day_agenda(me, day)
+    return render(request, "events/calendar.html", {
+        "month": cal.month_grid(me, day, selected=day), "weekdays": cal.WEEKDAY_LABELS,
+        "day": day, "day_label": f"{day:%A}, {MONTHS_LONG[day.month - 1]} {day.day}",
+        "is_today": day == today(), "is_past_day": day < today(), "today_iso": today().isoformat(),
+        "your_cards": card_views(me, yours), "other_cards": card_views(me, others),
     })
 
 
@@ -175,6 +194,7 @@ def edit_event(request: HttpRequest, event_id: str) -> HttpResponse:
 
 urlpatterns = [
     path("events", my_events, name="events"),
+    path("calendar", calendar_page, name="calendar"),
     path("events/new", new_event, name="event_new"),
     path("events/<str:event_id>", event_detail, name="event"),
 ]

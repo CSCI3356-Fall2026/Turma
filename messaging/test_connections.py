@@ -107,8 +107,8 @@ class ThreadHistoryMigrationTests(TransactionTestCase):
         OldMessage.objects.create(thread=thread, sender=a, text="Keep old history")
         at_0005 = [("messaging", "0005_thread_connection_established")]
         MigrationExecutor(connection).migrate(at_0005)
-        Thread0005 = MigrationExecutor(connection).loader.project_state(at_0005).apps.get_model("messaging", "Thread")
-        self.assertTrue(Thread0005.objects.get(pk=thread.pk).connection_established)
-        self.assertEqual(Message.objects.get(thread_id=thread.pk).text, "Keep old history")
+        apps0005 = MigrationExecutor(connection).loader.project_state(at_0005).apps
+        self.assertTrue(apps0005.get_model("messaging", "Thread").objects.get(pk=thread.pk).connection_established)
+        self.assertEqual(apps0005.get_model("messaging", "Message").objects.get(thread_id=thread.pk).text, "Keep old history")
         MigrationExecutor(connection).migrate(before)
         self.assertEqual(OldMessage.objects.get(thread_id=thread.pk).text, "Keep old history")

@@ -1,7 +1,8 @@
-{# Thread entries retain historical system messages as plain text. data-id / data-for tie each entry to its message so live updates never add one twice. #}
+{# Thread entries retain historical system messages as plain text. A message sent with Message seller gets an "About" card linking to the listing. data-id / data-for tie each entry to its message so live updates never add one twice. #}
 {% for it in items %}
   {% if it.kind == "day" %}<div class="xs muted" style="text-align:center" data-for="{{ it.m.pk }}">{{ it.text }}</div>
   {% elif it.kind == "name" %}<div class="xs muted" style="margin-bottom:-10px" data-for="{{ it.m.pk }}">{{ it.text }}</div>
+  {% elif it.kind == "listing" %}{% with l=it.extra.listing %}<a class="card pad sm row msg-listing{% if it.mine %} me{% endif %}" href="/market/{{ l.pk }}" data-for="{{ it.m.pk }}"><span class="xs muted">About</span> <b>{{ l.title }}</b> · {{ l.price|money }}{% if l.is_sold %} · Sold{% endif %}</a>{% endwith %}
   {% elif it.kind == "msg" %}<div class="bubble {% if it.mine %}me{% else %}them{% endif %}" data-id="{{ it.m.pk }}">{{ it.text|linebreaksbr }}</div>
   {% else %}<div class="xs muted" style="text-align:center" data-id="{{ it.m.pk }}">{{ it.text|linebreaksbr }}</div>
   {% endif %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Saved listings{% endblock %}
+{# /market/saved: listings I saved, then ones I messaged a seller about. Only ever shown to me. Context: market.views.saved. #}
+
+{% block m_header %}
+<div class="mhdr"><a class="iconbtn plain" href="/market" aria-label="Back to Marketplace" data-back>{% icon "back" %}</a><span class="ttl sp">Saved</span></div>
+{% endblock %}
+
+{% block mobile %}
+{% include "market/_mtabs.html" with here="saved" %}
+{% include "market/_saved_body.html" with p="m" %}
+{% endblock %}
+
+{% block d_body_class %}mk-layout{% endblock %}
+{% block desktop %}
+{% include "market/_rail.html" with here="saved" %}
+<div class="col">{% include "market/_saved_body.html" with p="d" %}</div>
+{% endblock %}

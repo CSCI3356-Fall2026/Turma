@@ -1,0 +1,38 @@
+{% extends "base.html" %}{% load market_tags %}
+{% block title %}Marketplace{% endblock %}
+{# /market: Browse, laid out like Facebook Marketplace (filters rail on the left, a photo grid of listings on the right) with Turma's event-style cards. Context: see market.views.browse. #}
+
+{% block m_header %}
+<div class="mhdr"><span class="ttl sp">Marketplace</span><a class="iconbtn" href="/market/saved" aria-label="Saved listings">{% icon "heart" %}</a><a class="iconbtn" href="/market/new" aria-label="Create a listing">{% icon "plus" %}</a></div>
+{% endblock %}
+
+{% block mobile %}
+{% include "market/_mtabs.html" with here="browse" %}
+<div class="row mk-msearch">
+  <form method="get" action="/market" class="mk-search sp" role="search">
+    {% icon "search" %}<label class="sr-only" for="m-mk-q">Search Marketplace</label>
+    <input id="m-mk-q" type="search" name="q" value="{{ filters.q }}" placeholder="Search Marketplace" maxlength="60">
+    {% for c in filters.categories %}<input type="hidden" name="category" value="{{ c }}">{% endfor %}
+  </form>
+  <button type="button" class="iconbtn{% if filters.active %} mk-filter-on{% endif %}" data-open="m-mk-filters" aria-label="Filters" aria-haspopup="dialog" aria-expanded="false">{% icon "filter" %}</button>
+</div>
+<div class="chips mk-catstrip" aria-label="Categories">
+  <a class="chip{% if not filters.categories %} on{% endif %}" href="{% only_category request %}">All</a>
+  {% for c in categories %}<a class="chip{% if c in filters.categories %} on{% endif %}" href="{% toggle_category request c %}">{% icon c|cat_icon %}{{ c }}</a>{% endfor %}
+</div>
+{% include "market/_results.html" with p="m" %}
+{% endblock %}
+{% block m_overlays %}
+<div class="sheet mk-sheet" id="m-mk-filters" hidden aria-labelledby="m-mk-filters-t">
+  <div class="row between"><div class="h2" id="m-mk-filters-t">Filters</div><button type="button" class="link sm" data-close>Close</button></div>
+  {% include "market/_filters.html" with p="m" %}
+</div>
+{% endblock %}
+
+{% block d_body_class %}mk-layout{% endblock %}
+{% block desktop %}
+{% include "market/_rail.html" with here="browse" %}
+<div class="col">
+  {% include "market/_results.html" with p="d" %}
+</div>
+{% endblock %}

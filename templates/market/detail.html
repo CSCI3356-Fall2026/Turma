@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}{{ listing.title }}{% endblock %}
+{# /market/<id>: one listing. Context: market.views.detail. #}
+
+{% block m_header %}
+<div class="mhdr"><a class="iconbtn plain" href="/market" aria-label="Back to Marketplace" data-back>{% icon "back" %}</a><span class="ttl sp">Marketplace</span>{% if is_seller %}<a class="iconbtn" href="/market/{{ listing.pk }}/edit" aria-label="Edit listing">{% icon "gear" %}</a>{% endif %}</div>
+{% endblock %}
+
+{% block mobile %}{% include "market/_detail.html" with p="m" %}{% endblock %}
+{% block m_overlays %}{% include "market/_detail_overlays.html" with p="m" %}{% endblock %}
+
+{% block d_body_class %}one mk-wide{% endblock %}
+{% block desktop %}
+<div class="col">
+  <nav class="sm mk-crumbs" aria-label="Breadcrumb"><a class="link" href="/market">Marketplace</a> <span aria-hidden="true">›</span> <a class="link" href="/market?category={{ listing.category|urlencode }}">{{ listing.category }}</a> <span aria-hidden="true">›</span> <span class="muted">{{ listing.title }}</span></nav>
+  {% include "market/_detail.html" with p="d" %}
+</div>
+{% endblock %}
+{% block d_overlays %}{% include "market/_detail_overlays.html" with p="d" %}{% endblock %}

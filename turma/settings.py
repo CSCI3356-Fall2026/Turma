@@ -34,7 +34,7 @@ INSTALLED_APPS = [
     "clubs",  # Clubs, memberships, join requests and announcements.
     "events",  # Events, RSVPs and waitlists (see docs/events-backend-handoff.txt).
     "feed",
-    "market",  # Historical migrations only.
+    "market",  # Marketplace listings and their photos.
     "messaging",
 ]
 
@@ -48,6 +48,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "core.middleware.DemoModesMiddleware",
     "core.middleware.AuthGateMiddleware",
+    "events.middleware.PurgePastEventsMiddleware",  # deletes events 30 days after they end
 ]
 
 ROOT_URLCONF = "turma.urls"
@@ -94,6 +95,7 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+TEST_RUNNER = "core.test_runner.TempMediaRunner"  # tests write files to a temp folder, not media/
 DATA_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024
 
@@ -130,9 +132,9 @@ LOGGING = {
     "loggers": {"turma.notifications": {"handlers": ["console"], "level": "INFO", "propagate": False}},
 }
 
-# Demo clock: unless DEMO_CLOCK=off, "now" is Fri Oct 17, 2025, 5:30pm ET,
-# advancing in real time from server start (spec §3.1).
-DEMO_CLOCK = os.environ.get("DEMO_CLOCK", "on") != "off"
+# Real clock by default. With DEMO_CLOCK=on, "now" is Fri Oct 17, 2025, 5:30pm ET, advancing in
+# real time from server start (spec §3.1). Tests always use the demo clock (core/test_runner.py).
+DEMO_CLOCK = os.environ.get("DEMO_CLOCK", "off").strip().lower() in ("on", "1", "true")
 
 # Dotted path to the clubs feature's events.hosting.ClubDirectory implementation: club officers and
 # presidents can post events as their club. None = nobody can post events under a club.

@@ -1,0 +1,119 @@
+{% load market_tags %}{# Post / edit a listing. p = "m" / "d". Context: market.views._form_page (listing is None when posting; v = field values; error + error_field after a failed save). On desktop a live preview card sits beside the form, like Facebook's "Preview". #}
+{% with editing=listing %}
+<div class="mk-form-wrap">
+<form method="post" action="{% if editing %}/market/{{ listing.pk }}/edit{% else %}/market/new{% endif %}" enctype="multipart/form-data" class="card pad stack ev-form mk-form" id="{{ p }}-mk-form" data-track data-mk-form novalidate>{% csrf_token %}
+  <div class="ev-form-head"><h1 class="h1" style="margin:0">{% if editing %}Edit listing{% else %}New listing{% endif %}</h1>{% if editing %}<a class="link sm" href="/market/{{ listing.pk }}">View listing</a>{% endif %}</div>
+  {% if error %}<div class="state err" role="alert">{% icon "x" %}<span>{{ error }}</span></div>{% endif %}
+
+  {% if not editing %}
+  <div class="stack">
+    <span class="ev-flabel">Photos <span class="muted" style="font-weight:600">· up to {{ limits.photos }}, {{ limits.photo_mb }} MB each. The first one is the cover.</span></span>
+    <label class="mk-drop{% if error_field == 'photos' %} is-err{% endif %}">
+      <input type="file" name="photos" accept="image/jpeg,image/png,image/gif,image/webp" multiple data-mk-photos data-max="{{ limits.photos }}"{% if error_field == 'photos' %} aria-invalid="true"{% endif %}>
+      <span class="mk-drop-ic" aria-hidden="true">{% icon "camera" %}</span>
+      <b>Add photos</b><span class="xs muted">JPG, PNG, GIF or WebP</span>
+    </label>
+    <div class="mk-previews" data-mk-previews hidden></div>
+    {% if error_field == 'photos' %}<span class="err">{{ error }}</span>{% endif %}
+  </div>
+  {% endif %}
+
+  <label class="f">Title
+    <input name="title" maxlength="{{ limits.title }}" value="{{ v.title|default:'' }}" placeholder="What are you selling?" required data-mk-bind="title"{% if error_field == 'title' %} aria-invalid="true" autofocus{% endif %}>
+    {% if error_field == 'title' %}<span class="err">{{ error }}</span>{% endif %}
+  </label>
+
+  <div class="ev-two">
+    <label class="f">Price
+      <span class="mk-money"><span aria-hidden="true">$</span><input name="price" inputmode="decimal" value="{{ v.price|default_if_none:'' }}" placeholder="0 for free" required data-mk-bind="price"{% if error_field == 'price' %} aria-invalid="true" autofocus{% endif %}></span>
+      {% if error_field == 'price' %}<span class="err">{{ error }}</span>{% endif %}
+    </label>
+    <label class="f"><span>Price note <span class="muted" style="font-weight:600">(optional)</span></span>
+      <input name="price_suffix" maxlength="{{ limits.price_suffix }}" value="{{ v.price_suffix|default:'' }}" placeholder="for 2, or OBO" data-mk-bind="price_suffix"{% if error_field == 'price_suffix' %} aria-invalid="true"{% endif %}>
+      {% if error_field == 'price_suffix' %}<span class="err">{{ error }}</span>{% endif %}
+    </label>
+  </div>
+
+  <fieldset class="ev-fs">
+    <legend>Category</legend>
+    <div class="mk-cat-pick">
+      {% for c in categories %}<label class="mk-cat-opt"><input type="radio" name="category" value="{{ c }}"{% if v.category == c %} checked{% endif %} required data-mk-bind="category">{% icon c|cat_icon %}<span>{{ c }}</span></label>{% endfor %}
+    </div>
+    {% if error_field == 'category' %}<span class="err">{{ error }}</span>{% endif %}
+  </fieldset>
+
+  <label class="f">Description
+    <textarea name="description" maxlength="{{ limits.description }}" rows="5" placeholder="Condition, size, pickup times, anything a buyer should know." required data-mk-bind="description"{% if error_field == 'description' %} aria-invalid="true" autofocus{% endif %}>{{ v.description|default:'' }}</textarea>
+    {% if error_field == 'description' %}<span class="err">{{ error }}</span>{% endif %}
+  </label>
+
+  <fieldset class="ev-fs">
+    <legend>Meetup spot</legend>
+    <p class="xs muted" style="margin:0">Every Turma sale meets at a busy, well-lit campus safe spot. Dorm lobbies count.</p>
+    {% with spot=v.meetup_spot|default:"" %}
+    <div class="mk-spots">
+      {% for s in campus_spots %}<label class="ev-radio"><input type="radio" name="meetup_spot" value="{{ s }}"{% if spot == s %} checked{% endif %} data-mk-bind="meetup_spot"><span><b>{{ s }}</b></span></label>{% endfor %}
+    </div>
+    <div class="mk-dorm{% if spot in dorm_lobbies %} on{% endif %}">
+      <label class="ev-radio mk-dorm-pick"><input type="radio" name="meetup_spot" value=""{% if spot in dorm_lobbies %} checked{% endif %} data-mk-dorm-radio><span><b>A dorm lobby</b><span class="xs muted">Type your hall and pick it from the list</span></span></label>
+      <label class="mk-dorm-input">
+        <span class="sr-only">Dorm lobby</span>{% icon "home" %}
+        <input name="meetup_spot_dorm" list="{{ p }}-mk-dorms" maxlength="60" autocomplete="off" placeholder="Start typing your dorm, like Vanderslice" value="{% if spot in dorm_lobbies %}{{ spot }}{% endif %}" data-mk-dorm{% if error_field == 'meetup_spot' %} aria-invalid="true"{% endif %}>
+      </label>
+      <datalist id="{{ p }}-mk-dorms">{% for d in dorm_lobbies %}<option value="{{ d }}"></option>{% endfor %}</datalist>
+    </div>
+    {% endwith %}
+    {% if error_field == 'meetup_spot' %}<span class="err">{{ error }}</span>{% endif %}
+  </fieldset>
+
+  <div class="row ev-form-actions">
+    <a class="btn ghost" href="{% if editing %}/market/{{ listing.pk }}{% else %}/market{% endif %}">Cancel</a>
+    <span class="sp"></span>
+    <button class="btn">{% if editing %}Save changes{% else %}Publish listing{% endif %}</button>
+  </div>
+</form>
+
+{% if p == "d" %}
+<aside class="mk-preview" aria-label="Preview">
+  <div class="h3">Preview</div>
+  <article class="mk-card" data-mk-preview>
+    <div class="mk-banner art {{ v.category|default:'Other'|cat_art }}" data-mk-pv-banner>
+      {% if editing and listing.cover_url %}<img src="{{ listing.cover_url }}" alt="">{% else %}{% icon "camera" %}{% endif %}
+    </div>
+    <div class="mk-body">
+      <div class="mk-top"><div class="mk-price"><span class="mk-price-top" data-mk-pv="price_suffix">{{ v.price_suffix|upper|default:'PRICE' }}</span><span class="mk-price-big" data-mk-pv="price">{% if v.price %}${{ v.price }}{% else %}$0{% endif %}</span></div><div class="mk-act"><span class="ev-btn ev-btn-line mk-save" aria-hidden="true"><span class="mk-heart-off">{% icon "heart" %}</span><span class="mk-save-label">Save</span></span></div></div>
+      <div class="ev-tags mk-tags"><span class="ev-tag" data-mk-pv="category">{{ v.category|default:'Category' }}</span></div>
+      <span class="ev-name" data-mk-pv="title">{{ v.title|default:'Your title' }}</span>
+      <p class="ev-desc mk-desc" data-mk-pv="description">{{ v.description|default:'Your description shows here.'|truncatechars:110 }}</p>
+      <div class="ev-foot">
+        <div class="ev-when mk-meta"><span>{% icon "pin" %}<span class="mk-spot" data-mk-pv="meetup_spot">{{ v.meetup_spot }}</span></span><span>{% icon "clock" %}Listed just now</span></div>
+        <span class="ev-host"><span class="ev-host-av" aria-hidden="true">{{ me.initials }}</span><span class="ev-host-name">{{ me.name }}</span></span>
+      </div>
+    </div>
+  </article>
+  <p class="xs muted">Buyers message you on Turma. Only connections can chat, so new buyers send a request first.</p>
+</aside>
+{% endif %}
+</div>
+
+{% if editing %}
+<section class="card pad stack mk-photo-mgr" aria-labelledby="{{ p }}-mk-ph-t">
+  <div class="row between"><div class="h2" id="{{ p }}-mk-ph-t">Photos · {{ listing.photos.all|length }} of {{ limits.photos }}</div></div>
+  <div class="mk-previews">
+    {% for ph in listing.photos.all %}
+    <div class="mk-pv-item">
+      <img src="{{ ph.image.url }}" alt="Photo {{ forloop.counter }}">
+      {% if forloop.first %}<span class="mk-pv-cover">Cover</span>{% endif %}
+      {% if listing.photos.all|length > 1 %}<form method="post" action="/market/{{ listing.pk }}/photos/{{ ph.pk }}/delete" data-ajax data-reload>{% csrf_token %}<button class="mk-pv-x" aria-label="Remove photo {{ forloop.counter }}">{% icon "x" %}</button></form>{% endif %}
+    </div>
+    {% endfor %}
+  </div>
+  {% if listing.photos.all|length < limits.photos %}
+  <form method="post" action="/market/{{ listing.pk }}/photos" enctype="multipart/form-data" class="row" data-mk-addphoto>{% csrf_token %}
+    <label class="btn sm sec ev-file">{% icon "camera" %}Add a photo<input type="file" name="photo" accept="image/jpeg,image/png,image/gif,image/webp" required></label>
+    <noscript><button class="btn sm">Upload</button></noscript>
+  </form>
+  {% endif %}
+</section>
+{% endif %}
+{% endwith %}

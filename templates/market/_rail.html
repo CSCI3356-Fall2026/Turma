@@ -1,0 +1,21 @@
+{# Desktop left rail on every Marketplace page, like Facebook Marketplace's sidebar: title, search, Browse / Your listings / Saved, Create new listing, then (Browse only) the filters. here = "browse" | "mine" | "saved" | "" #}
+<aside class="mk-rail card pad" aria-label="Marketplace">
+  <div class="row between"><h1 class="h1 mk-rail-h">Marketplace</h1></div>
+  <form method="get" action="/market" class="mk-search" role="search">
+    {% icon "search" %}
+    <label class="sr-only" for="d-mk-q">Search Marketplace</label>
+    <input id="d-mk-q" type="search" name="q" value="{{ filters.q }}" placeholder="Search Marketplace" maxlength="60">
+    {% for c in filters.categories %}<input type="hidden" name="category" value="{{ c }}">{% endfor %}
+  </form>
+  <nav class="mk-nav" aria-label="Marketplace sections">
+    <a href="/market" class="side-link{% if here == 'browse' %} on{% endif %}"{% if here == 'browse' %} aria-current="page"{% endif %}>{% icon "bag" %}<span>Browse all</span></a>
+    <a href="/market/mine" class="side-link{% if here == 'mine' %} on{% endif %}"{% if here == 'mine' %} aria-current="page"{% endif %}>{% icon "user" %}<span>Your listings</span></a>
+    <a href="/market/saved" class="side-link{% if here == 'saved' %} on{% endif %}"{% if here == 'saved' %} aria-current="page"{% endif %}>{% icon "heart" %}<span>Saved</span></a>
+  </nav>
+  <a class="btn block" href="/market/new">{% icon "plus" %}Create new listing</a>
+  {% if here == "browse" %}
+  <div class="divider"></div>
+  <div class="h3">Filters</div>
+  {% include "market/_filters.html" with p="d" %}
+  {% endif %}
+</aside>

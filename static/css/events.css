@@ -94,7 +94,50 @@
 .ev-tabs a:hover{color:var(--text)}
 .ev-tabs a.on{color:var(--maroon);border-bottom-color:var(--maroon)}
 
-/* Profile "Upcoming" tab */
+/* Upcoming / Past switch (Home, profile Events tab). Links on Home, tab buttons on the profile. */
+.ev-tabs-row{gap:12px;align-items:flex-end}
+.ev-tabs-row .ev-tabs{flex:1;min-width:0}
+.ev-when{display:inline-flex;align-self:flex-start;flex:none}
+.ev-when a{display:grid;place-items:center;min-height:34px;padding:0 14px;border-radius:9px;font-weight:700;font-size:13px;color:var(--muted);white-space:nowrap}
+.ev-when a:hover{color:var(--text)}
+.ev-when a.on{background:var(--card);color:var(--text);box-shadow:0 1px 3px rgba(0,0,0,.15)}
+.ev-when button{padding:0 14px;min-height:34px;white-space:nowrap}
+
+/* An event that has ended: muted banner and date, "Ended" in place of RSVP */
+.ev-card.is-past .ev-banner img{filter:grayscale(.7);opacity:.75}
+.ev-card.is-past .ev-date{opacity:.7}
+
+/* Calendar (/calendar): month grid beside the day's events on desktop, stacked on phones */
+.cal-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+.cal-layout .cal{position:sticky;top:16px}
+.cal-cards{grid-template-columns:minmax(0,1fr)}
+.cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.cal-head .h2{margin:0}
+.cal-nav-off{opacity:.3;cursor:default}
+.cal-grid{width:100%;border-collapse:collapse;table-layout:fixed}
+.cal-grid th{font-size:11px;font-weight:700;color:var(--muted);padding:4px 0 6px;text-align:center;text-transform:uppercase;letter-spacing:.04em}
+.cal-grid td{padding:2px;text-align:center}
+.cal-day{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:48px;border-radius:10px;color:var(--text);font-weight:600;font-size:14px;text-decoration:none}
+a.cal-day:hover{background:var(--hover)}
+.cal-day.out{color:var(--muted);opacity:.6}
+.cal-day.past .cal-n{color:var(--muted)}
+.cal-day.today .cal-n{color:var(--maroon);font-weight:800}
+.cal-day.on{background:var(--maroon)}
+.cal-day.on .cal-n{color:#fff}
+.cal-day.off{opacity:.3;cursor:not-allowed}
+.cal-dots{display:flex;gap:3px;height:6px}
+.cal-dots i,.cal-legend i{width:6px;height:6px;border-radius:50%;display:inline-block}
+.cal-dots .mine,.cal-legend .mine{background:var(--maroon)}
+.cal-dots .other,.cal-legend .other{background:var(--gold)}
+.cal-day.on .cal-dots .mine{background:#fff}
+.cal-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:10px;align-items:center}
+.cal-legend span{display:inline-flex;align-items:center;gap:6px}
+.cal-legend .cal-keep{margin-left:auto}
+.cal-agenda .h3{margin-top:6px}
+@media (max-width:1100px){.cal-layout{grid-template-columns:minmax(0,1fr)}.cal-layout .cal{position:static}}
+@media (max-width:767px){.cal-day{height:42px;font-size:13px}.cal-legend .cal-keep{margin-left:0}}
+
+/* Profile "Events" tab */
 .ev-panel-empty{text-align:center;align-items:center}
 
 /* Form */

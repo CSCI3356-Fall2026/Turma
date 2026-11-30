@@ -12,6 +12,7 @@
   <link rel="stylesheet" href="{% asset 'css/app-shell.css' %}">
   <link rel="stylesheet" href="{% asset 'css/editorial.css' %}">
   <link rel="stylesheet" href="{% asset 'css/events.css' %}">
+  <link rel="stylesheet" href="{% asset 'css/market.css' %}">
   {% block head %}{% endblock %}
 </head>
 {# Every page renders a mobile shell (< 768px) and a desktop shell (≥ 768px); CSS shows one. #}
@@ -48,6 +49,7 @@
 {% include "shell/toast.html" %}
 <script src="{% asset 'js/turma.js' %}" defer></script>
 <script src="{% asset 'js/events.js' %}" defer></script>
+<script src="{% asset 'js/market.js' %}" defer></script>
 {% block scripts %}{% endblock %}
 </body>
 </html>

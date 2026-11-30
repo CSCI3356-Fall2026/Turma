@@ -1,0 +1,6 @@
+{# Phone: Browse / Your listings / Saved, the same link tabs as My Events. here = "browse" | "mine" | "saved" #}
+<nav class="ev-tabs mk-mtabs" aria-label="Marketplace sections">
+  <a href="/market" class="{% if here == 'browse' %}on{% endif %}"{% if here == 'browse' %} aria-current="page"{% endif %}>Browse</a>
+  <a href="/market/mine" class="{% if here == 'mine' %}on{% endif %}"{% if here == 'mine' %} aria-current="page"{% endif %}>Your listings</a>
+  <a href="/market/saved" class="{% if here == 'saved' %}on{% endif %}"{% if here == 'saved' %} aria-current="page"{% endif %}>Saved</a>
+</nav>

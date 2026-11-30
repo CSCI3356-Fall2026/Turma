@@ -1,0 +1,16 @@
+{# Saved body. p = "m" / "d". Every listing in `listings` is saved, so the cards show "Saved". #}
+<div class="mk-head"><h2 class="h1 mk-h">Saved</h2><p class="sm muted mk-sub">Only you can see what you save.</p></div>
+{% if listings %}
+<div class="mk-grid">{% for listing in listings %}{% include "market/_card.html" with saved_ids=listing.pk %}{% endfor %}</div>
+{% else %}
+<div class="card pad stack mk-empty">
+  <span class="mk-empty-ic" aria-hidden="true">{% icon "heart" %}</span>
+  <div class="h2">Nothing saved yet</div>
+  <p class="sm muted">Tap Save on a listing to keep it here while you think it over.</p>
+  <a class="btn sm sec" href="/market">Browse Marketplace</a>
+</div>
+{% endif %}
+{% if pursued %}
+<div class="h3 mk-section">You messaged the seller · {{ pursued|length }}</div>
+<div class="mk-grid">{% for listing in pursued %}{% include "market/_card.html" %}{% endfor %}</div>
+{% endif %}

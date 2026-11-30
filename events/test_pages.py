@@ -1,11 +1,13 @@
 """Events frontend: cards and their RSVP states, the /events list, the event page, the create and
-edit forms, and the profile "Upcoming" tab."""
+edit forms, the profile "Events" tab, and the Past views (Home, My Events, profile)."""
 
-from datetime import timedelta
+from datetime import datetime, timedelta
+
+from core.clock import ET
 
 from accounts.models import Connection
 from events.models import RSVP, Event, WaitlistEntry
-from events.tests import EventTestBase, form, later, make
+from events.tests import EventTestBase, ago, form, later, make
 from events.views import blurb
 
 FETCH = {"HTTP_X_REQUESTED_WITH": "fetch"}
@@ -285,9 +287,32 @@ class ProfileUpcomingTests(EventTestBase):
         self.assertNotIn("once Events launches", html)
 
     def test_empty_states(self):
-        self.assertContains(self.client.get("/profile?tab=upcoming"), "Events you RSVP to will show up here.")
+        self.assertContains(self.client.get("/profile?tab=upcoming"), "Events you RSVP to or host will show up here.")
         r = self.client.get(f"/u/{self.host.pk}?tab=upcoming")
-        self.assertContains(r, "hasn’t RSVP’d to any upcoming events you can see.")
+        self.assertContains(r, "isn’t going to or hosting any upcoming events you can see.")
+
+    def test_hosted_events_are_listed_including_club_ones(self):
+        from clubs import services as clubs
+
+        club = clubs.create_club(self.me, name="Chess Club", category="Games & fandom", description="Chess.")
+        personal = make(self.me, title="My study night", start=later(1))
+        as_club = make(self.me, title="Chess ladder", host_club_id=club.pk, start=later(2))
+        members = make(self.me, title="Members blitz", host_club_id=club.pk, visibility="members", start=later(3))
+        going = make(self.host, title="Trivia night", start=later(4))
+        RSVP.objects.create(event=going, user=self.me)
+        make(self.me, title="Already over", start=later(0, 0) - timedelta(days=2))
+        r = self.client.get("/profile?tab=upcoming")
+        self.assertEqual(list(r.context["upcoming_events"]), [personal, as_club, members, going])  # soonest first
+        self.client.force_login(self.host)  # connected to me, but not in the club
+        r = self.client.get(f"/u/{self.me.pk}?tab=upcoming")
+        self.assertEqual(list(r.context["upcoming_events"]), [personal, as_club, going])  # not the members-only one
+
+    def test_waitlist_shows_on_own_profile_only(self):
+        ev = make(self.stranger, title="Sold-out show")
+        WaitlistEntry.objects.create(event=ev, user=self.me)
+        self.assertEqual(list(self.client.get("/profile?tab=upcoming").context["upcoming_events"]), [ev])
+        self.client.force_login(self.host)  # connected to me
+        self.assertEqual(list(self.client.get(f"/u/{self.me.pk}?tab=upcoming").context["upcoming_events"]), [])
 
     def test_other_profile_shows_their_rsvps(self):
         ev = make(self.stranger, title="Board games")
@@ -354,3 +379,154 @@ class ClubHostingTests(EventTestBase):
         Membership.objects.filter(club=self.club, user=self.friend).update(role=Membership.OFFICER)
         self.client.force_login(self.friend)
         self.assertEqual(self.client.get(f"/events/{ev.pk}/edit").status_code, 200)
+
+
+class PastViewTests(EventTestBase):
+    """A fresh account's Past views: Home ?past=1, the My Events Past tab and the profile switch."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.me)
+        self.recent = make(self.host, title="Recent concert", start=ago(2))
+        self.upcoming = make(self.host, title="Upcoming trivia")
+        self.expired = make(self.host, title="Long gone", start=ago(40))
+
+    def test_home_switches_between_upcoming_and_past(self):
+        html = self.client.get("/").content.decode()
+        self.assertIn('title="Upcoming trivia"', html)
+        self.assertNotIn('title="Recent concert"', html)
+        self.assertIn('href="/?past=1"', html)
+        html = self.client.get("/?past=1").content.decode()
+        self.assertIn('title="Recent concert"', html)
+        self.assertNotIn('title="Upcoming trivia"', html)
+        self.assertNotIn("Long gone", html)
+        self.assertIn('class="ev-card is-past"', html)
+        self.assertIn("Ended", html)
+        self.assertIn('<a href="/?past=1" class="on" aria-current="page">Past 30 days</a>', html)
+        self.assertIn('href="/?tab=for_you&amp;past=1"', html)  # tabs keep the Past view
+        self.assertIn('<input type="hidden" name="past" value="1">', html)  # and so does the filter form
+
+    def test_home_past_keeps_tab_and_filters_and_has_its_own_empty_state(self):
+        html = self.client.get("/?tab=all&q=nothing-matches&past=1").content.decode()
+        self.assertIn("No matching events", html)
+        self.assertIn('href="/?tab=all&amp;q=nothing-matches"', html)  # back to Upcoming, same filters
+        Event.objects.all().delete()
+        html = self.client.get("/?past=1").content.decode()
+        self.assertIn("No past events", html)
+        self.assertIn("See upcoming events", html)
+        self.assertNotIn("Create an event</a>", html)
+
+    def test_home_friends_tab_includes_past_events(self):
+        RSVP.objects.create(event=self.recent, user=self.friend)
+        Connection.objects.create(from_user=self.me, to_user=self.friend, status="accepted")
+        self.assertIn('title="Recent concert"', self.client.get("/?tab=friends&past=1").content.decode())
+
+    def test_my_events_past_tab(self):
+        hosted = make(self.me, title="My workshop", start=ago(5))
+        RSVP.objects.create(event=self.recent, user=self.me)
+        html = self.client.get("/events?tab=past").content.decode()
+        self.assertIn('href="/events?tab=past" class="on"', html)
+        self.assertIn('title="Recent concert"', html)
+        self.assertIn('title="My workshop"', html)
+        self.assertLess(html.index('title="Recent concert"'), html.index('title="My workshop"'))  # newest first
+        self.assertNotIn('title="Upcoming trivia"', self.client.get("/events?tab=past").content.decode())
+        hosted.delete()
+        RSVP.objects.all().delete()
+        self.assertContains(self.client.get("/events?tab=past"), "Events you went to or hosted show up here for 30 days")
+
+    def test_profile_events_tab_has_upcoming_and_past(self):
+        RSVP.objects.create(event=self.recent, user=self.me)
+        RSVP.objects.create(event=self.upcoming, user=self.me)
+        html = self.client.get("/profile?tab=upcoming").content.decode()
+        self.assertIn('id="d-pe-past" role="tabpanel" class="stack" hidden', html)
+        self.assertIn('data-param="events"', html)
+        self.assertIn('title="Recent concert"', html)  # rendered in the (hidden) Past panel
+        html = self.client.get("/profile?tab=upcoming&events=past").content.decode()
+        self.assertIn('id="d-pe-upcoming" role="tabpanel" class="stack" hidden', html)
+        self.assertNotIn('id="d-pe-past" role="tabpanel" class="stack" hidden', html)
+
+    def test_profile_past_lists_rsvps_and_hosted_events(self):
+        from clubs import services as clubs
+
+        self.assertContains(self.client.get("/profile?tab=upcoming&events=past"),
+                            "Events you went to or hosted show up here for 30 days after they end.")
+        club = clubs.create_club(self.me, name="Chess Club", category="Games & fandom", description="Chess.")
+        mine = make(self.me, title="I hosted this", start=ago(4))
+        as_club = make(self.me, title="Club blitz", host_club_id=club.pk, start=ago(6))
+        RSVP.objects.create(event=self.recent, user=self.me)
+        r = self.client.get("/profile?tab=upcoming&events=past")
+        self.assertEqual([c.event for c in r.context["past_cards"]], [self.recent, mine, as_club])  # newest first
+
+    def test_other_profile_past_respects_visibility(self):
+        Connection.objects.create(from_user=self.me, to_user=self.friend, status="accepted")
+        private = make(self.host, title="Hosts friends only", visibility="connections", start=ago(3))
+        RSVP.objects.create(event=self.recent, user=self.friend)
+        RSVP.objects.create(event=private, user=self.friend)
+        html = self.client.get(f"/u/{self.friend.pk}?tab=upcoming&events=past").content.decode()
+        self.assertIn('title="Recent concert"', html)
+        self.assertNotIn("Hosts friends only", html)  # me isn't connected to the host
+
+
+class CalendarPageTests(EventTestBase):
+    """/calendar for a fresh account (demo clock: Friday Oct 17, 2025)."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.me)
+
+    def page(self, query=""):
+        r = self.client.get("/calendar" + query)
+        self.assertEqual(r.status_code, 200)
+        return r.content.decode()
+
+    def test_empty_calendar_opens_on_today(self):
+        html = self.page()
+        self.assertIn("October 2025", html)
+        self.assertIn('Friday, October 17 <span class="badge gold">Today</span>', html)
+        self.assertIn('href="/calendar?date=2025-10-17" aria-current="date"', html)
+        self.assertIn("Nothing on your calendar this day.", html)
+        self.assertIn("Nothing else is happening this day.", html)
+        self.assertIn("Past events are kept for 30 days.", html)
+        self.assertIn('<a class="side-link on" href="/calendar" aria-current="page">', html)
+
+    def test_day_shows_your_events_before_also_happening(self):
+        start = datetime(2025, 10, 20, 12, tzinfo=ET)
+        going = make(self.host, title="Lunch talk", start=start)
+        RSVP.objects.create(event=going, user=self.me)
+        make(self.me, title="My workshop", start=start + timedelta(hours=6))
+        make(self.host, title="Open mic", start=start + timedelta(hours=8))
+        make(self.stranger, title="Private party", start=start, visibility="connections")
+        html = self.page("?date=2025-10-20")
+        self.assertIn("Monday, October 20", html)
+        self.assertIn("Your events · 2", html)
+        self.assertIn("Also happening · 1", html)
+        yours, others = html.index("Your events · 2"), html.index("Also happening · 1")
+        for title in ("Lunch talk", "My workshop"):
+            self.assertTrue(yours < html.index(f'title="{title}"') < others, title)
+        self.assertGreater(html.index('title="Open mic"'), others)
+        self.assertNotIn("Private party", html)
+        self.assertIn('href="/calendar">Today</a>', html)
+        self.assertIn(", 2 events of yours, 1 other", html)  # the day's label in the grid
+
+    def test_past_day_within_30_days_shows_ended_events(self):
+        make(self.host, title="Last week's show", start=datetime(2025, 10, 10, 19, tzinfo=ET))
+        html = self.page("?date=2025-10-10")
+        self.assertIn('class="ev-card is-past"', html)
+        self.assertIn("You didn’t have anything on this day.", html)
+
+    def test_lookback_stops_at_30_days(self):
+        html = self.page("?date=2025-08-01")  # moved up to the earliest day kept
+        self.assertIn("Wednesday, September 17", html)
+        self.assertIn("September 2025", html)
+        self.assertNotIn('aria-label="Previous month"', html)
+        self.assertIn('<span class="cal-day off" title="Events are kept for 30 days"><span class="cal-n">16</span>', html)
+        self.assertNotIn('href="/calendar?date=2025-09-16"', html)
+        html = self.page("?date=2025-10-05")
+        self.assertIn('href="/calendar?date=2025-09-17" aria-label="Previous month"', html)
+        self.assertIn('href="/calendar?date=2025-11-01" aria-label="Next month"', html)
+
+    def test_bad_date_falls_back_to_today(self):
+        self.assertIn("Friday, October 17", self.page("?date=nope"))
+
+    def test_my_events_links_to_the_calendar_on_mobile(self):
+        self.assertIn('<a class="iconbtn" href="/calendar" aria-label="Calendar">', self.client.get("/events").content.decode())

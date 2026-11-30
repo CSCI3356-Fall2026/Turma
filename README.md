@@ -76,8 +76,9 @@ Optional demo data:
 
 `seed` resets existing demo data. Skip it to start with an empty project database.
 It now creates only student profiles, connections, student posts, and one direct
-conversation. The demo clock starts on October 17, 2025 at 5:30pm ET; set
-`DEMO_CLOCK=off` to use real time. Session flags `?fail=1` and `?offline=1` still
+conversation. Seeded dates are relative to when you run it, so there are always upcoming
+and recently past events. The app uses the real clock (`DEMO_CLOCK=off` in `.env`); set
+`DEMO_CLOCK=on` for the demo clock (October 17, 2025 at 5:30pm ET), and reseed after switching. Session flags `?fail=1` and `?offline=1` still
 exercise error/offline states; set either to `0` to clear it.
 
 To add a separate, persistent **Demo Student** for local connections and messaging, run:

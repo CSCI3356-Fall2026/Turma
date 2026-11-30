@@ -1,0 +1,44 @@
+{% load market_tags %}{# Browse results: heading, the filters in use (each with ✕), the card grid, and pages. p = "m" / "d". #}
+<div class="row between wrap mk-head">
+  <div>
+    <h2 class="h1 mk-h">{% if filters.q %}Results for “{{ filters.q }}”{% elif filters.active %}Results{% else %}Today’s picks{% endif %}</h2>
+    <p class="sm muted mk-sub">{% if filters.active %}{{ listings|length }}{% if has_more %}+{% endif %} listing{{ listings|length|pluralize }} on campus{% else %}Fresh from students around the Heights. Every sale meets at a campus safe spot.{% endif %}</p>
+  </div>
+  {% if p == "d" %}<a class="btn sm sec" href="/market/new">{% icon "plus" %}Sell something</a>{% endif %}
+</div>
+
+{% if filters.active %}
+<div class="chips wrap mk-active" aria-label="Filters in use">
+  {% if filters.q %}<a class="chip on" href="{% without request 'q' %}">“{{ filters.q }}” <span aria-hidden="true">✕</span><span class="sr-only">Clear search</span></a>{% endif %}
+  {% for c in filters.categories %}<a class="chip on" href="{% toggle_category request c %}">{{ c }} <span aria-hidden="true">✕</span><span class="sr-only">Remove {{ c }}</span></a>{% endfor %}
+  {% if filters.free %}<a class="chip on" href="{% without request 'free' %}">Free <span aria-hidden="true">✕</span><span class="sr-only">Show paid listings too</span></a>
+  {% elif filters.price_min or filters.price_max < price_filter_max %}<a class="chip on" href="{% without request 'min' 'max' %}">${{ filters.price_min }}–{% if filters.price_max < price_filter_max %}${{ filters.price_max }}{% else %}${{ price_filter_max }}+{% endif %} <span aria-hidden="true">✕</span><span class="sr-only">Clear price</span></a>{% endif %}
+  <a class="link sm" href="/market">Clear all</a>
+</div>
+{% endif %}
+
+{% if listings %}
+<div class="mk-grid">
+  {% for listing in listings %}{% include "market/_card.html" %}{% endfor %}
+</div>
+{% if filters.page > 1 or has_more %}
+<nav class="row mk-pager" aria-label="Pages">
+  {% if filters.page > 1 %}<a class="btn sm ghost" href="{% page_url request filters.page|add:-1 %}">{% icon "back" %}Previous</a>{% endif %}
+  <span class="sp"></span>
+  {% if has_more %}<a class="btn sm sec" href="{% page_url request next_page %}">See more listings{% icon "next" %}</a>{% endif %}
+</nav>
+{% endif %}
+{% else %}
+<div class="card pad stack mk-empty">
+  <span class="mk-empty-ic" aria-hidden="true">{% icon "bag" %}</span>
+  {% if filters.active %}
+    <div class="h2">Nothing matches that yet</div>
+    <p class="sm muted">Try another word, a wider price range, or fewer categories.</p>
+    <a class="btn sm sec" href="/market">Clear filters</a>
+  {% else %}
+    <div class="h2">The market’s quiet right now</div>
+    <p class="sm muted">Be the first to list something. Mini-fridges move fast in move-out week.</p>
+    <a class="btn sm" href="/market/new">{% icon "plus" %}Create a listing</a>
+  {% endif %}
+</div>
+{% endif %}

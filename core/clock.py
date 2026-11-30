@@ -1,7 +1,7 @@
-"""Demo clock (spec §3.1).
+"""The app clock, with an optional demo clock (spec §3.1).
 
-Unless settings.DEMO_CLOCK is off, now() is Friday, October 17, 2025, 5:30pm
-America/New_York, advancing in real time from server start. Every "tonight",
+The real clock is the default. With settings.DEMO_CLOCK on (always in tests), now() is
+Friday, October 17, 2025, 5:30pm America/New_York, advancing in real time from server start. Every "tonight",
 "this week", relative time and greeting uses now(), so the seeded app matches
 the mockups. Use core.clock.now() everywhere instead of django.utils.timezone.now().
 """

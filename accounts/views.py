@@ -5,6 +5,7 @@ import os
 import uuid
 
 from django.contrib.auth import logout
+from django.db.models import Count, QuerySet
 from django.http import Http404, HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.template.loader import render_to_string
@@ -19,7 +20,8 @@ from core.http import done
 from core.templatetags.turma import avatar
 
 from events.cards import card_views
-from events.services import upcoming_for_user
+from events.services import past_for_user, upcoming_for_user
+from market import services as market
 
 from . import services as svc
 from .forms import clean_interests, clean_profile, clean_year_major, interests_error
@@ -201,9 +203,25 @@ def onboarding_done(request: HttpRequest) -> HttpResponse:
 # ---------------------------------------------------------------- your profile
 
 
-# Profile tabs (?tab=). Upcoming / Clubs / Marketplace are placeholders until those features return.
+# Profile tabs (?tab=): Following (your own profile only) · Events · Clubs · Marketplace.
 PROFILE_TABS = ("following", "upcoming", "clubs", "listings")
 USER_TABS = PROFILE_TABS[1:]
+
+
+def _club_rows(user: User) -> QuerySet:
+    """The student's club memberships (with each club's `member_count`), A–Z by club name."""
+    return (user.club_memberships.select_related("club")
+            .annotate(member_count=Count("club__memberships", distinct=True)).order_by("club__name"))
+
+
+def _tab_counts(upcoming: list, clubs: list, listings: list) -> dict[str, int]:
+    """Counts shown on the activity tab labels ("Clubs · 3"); 0 shows no count."""
+    return {"upcoming": len(upcoming), "clubs": len(clubs), "listings": len(listings)}
+
+
+def _events_view(request: HttpRequest) -> str:
+    """The Events tab's Upcoming / Past switch (?events=past)."""
+    return "past" if request.GET.get("events") == "past" else "upcoming"
 
 
 def _profile_tab(request: HttpRequest, allowed: tuple[str, ...]) -> str:
@@ -213,6 +231,7 @@ def _profile_tab(request: HttpRequest, allowed: tuple[str, ...]) -> str:
 
 def _profile_ctx(request: HttpRequest) -> dict:
     me = request.user
+    upcoming, clubs, selling = upcoming_for_user(me, me), list(_club_rows(me)), market.mine(me)
     people = [c.other(me) for c in svc.accepted_connections(me)]
     suggestion = next(iter(svc.suggest_people(me, limit=1)), None)
     return {
@@ -223,10 +242,16 @@ def _profile_ctx(request: HttpRequest) -> dict:
         "privacy_short": {k: svc.PRIVACY_SHORT.get(getattr(me, k), "Everyone") for k in ("privacy_bio_interests", "privacy_major_minor")},
         "privacy_long": {k: svc.PRIVACY_LONG.get(getattr(me, k), "Everyone") for k in ("privacy_bio_interests", "privacy_major_minor")},
         "privacy_labels": svc.PRIVACY_SHORT, "photo_action": "/profile/photo",
-        # Events this student RSVP'd to that haven't ended (the "Upcoming events" tab).
-        "upcoming_events": upcoming_for_user(me, me),
-        "upcoming_cards": card_views(me, upcoming_for_user(me, me)),
-        "profile_clubs": me.club_memberships.select_related("club").order_by("club__name"),
+        # Events tab: what you're going to or hosting; Past = the last 30 days.
+        "upcoming_events": upcoming,
+        "upcoming_cards": card_views(me, upcoming),
+        "past_cards": card_views(me, past_for_user(me, me)), "events_view": _events_view(request),
+        "profile_clubs": clubs,
+        # Marketplace tab: what you're selling (available first, then sold), saved and messaged about.
+        "my_listings": selling, "saved_listings": market.saved_by(me),
+        # Listings you messaged the seller about (Message seller); only on your own profile.
+        "pursued_listings": market.pursued_by(me),
+        "tab_counts": _tab_counts(upcoming, clubs, selling),
     }
 
 
@@ -289,6 +314,10 @@ def user_profile(request: HttpRequest, user_id: str) -> HttpResponse:
     hidden = [] if see_bio else ["bio", "interests"]
     major = f"{other.major} major" if see_major and other.major else ""
     year = "Grad student" if other.class_year == "Grad" else (f"Class of {other.class_year}" if other.class_year else "")
+    upcoming = upcoming_for_user(me, other)
+    clubs = list(_club_rows(other)) if connected and other.privacy_clubs == "connections" else []
+    # Stable sort: available first, newest first within each.
+    selling = sorted(market.listings_by(other, viewer=me), key=lambda x: x.is_sold)
     return render(request, "accounts/user.html", {
         "u": other, "rel": rel, "connected": connected, "see_bio": see_bio,
         "connected_line": major, "plain_line": " · ".join(x for x in (major, year) if x),
@@ -296,11 +325,15 @@ def user_profile(request: HttpRequest, user_id: str) -> HttpResponse:
         "since": conn.accepted_at if conn else None,
         "interest_chips": list(other.interests) if see_bio else [],
         "tab": _profile_tab(request, USER_TABS),
-        "profile_clubs": other.club_memberships.select_related("club").order_by("club__name") if connected and other.privacy_clubs == "connections" else [],
+        "profile_clubs": clubs,
         "clubs_private": other.privacy_clubs == "private",
-        # Their RSVPs, limited to events this viewer is allowed to see.
-        "upcoming_events": upcoming_for_user(me, other),
-        "upcoming_cards": card_views(me, upcoming_for_user(me, other)),
+        # Their RSVPs and hosted events, limited to events this viewer is allowed to see.
+        "upcoming_events": upcoming,
+        "upcoming_cards": card_views(me, upcoming),
+        "past_cards": card_views(me, past_for_user(me, other)), "events_view": _events_view(request),
+        # Their listings, available first (never what they saved).
+        "their_listings": selling,
+        "tab_counts": _tab_counts(upcoming, clubs, selling),
     })
 
 

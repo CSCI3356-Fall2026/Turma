@@ -1,22 +1,48 @@
-{# The three activity tab panels (Upcoming is live; Clubs and Marketplace are placeholders). p = id prefix; who = the other student's first name, empty on your own profile. #}
+{# The three activity tab panels: Events, Clubs, Marketplace. p = id prefix; who = the other student's first name, empty on your own profile. #}
 {% if who %}
   {% include "events/_profile_upcoming.html" %}
   <div id="{{ p }}-p-clubs" role="tabpanel" class="stack"{% if tab != 'clubs' %} hidden{% endif %}>
-    {% for membership in profile_clubs %}
-      <div class="card pad"><a href="/clubs/{{ membership.club.pk }}">{{ membership.club.name }}</a></div>
+    {% for m in profile_clubs %}
+      {% include "accounts/_club_row.html" %}
     {% empty %}
-      <div class="card pad">{% if clubs_private %}Club memberships are private.{% else %}No clubs to show.{% endif %}</div>
+      <div class="card pad sm muted">{% if clubs_private %}Club memberships are private.{% else %}{{ who }} hasn’t joined any clubs.{% endif %}</div>
     {% endfor %}
   </div>
-  {% include "accounts/_activity_panel.html" with id=p|add:"-p-listings" value="listings" glyph="bag" title="Marketplace" text=who|add:"’s listings will show up here once Marketplace launches." %}
+  <div id="{{ p }}-p-listings" role="tabpanel" class="stack"{% if tab != 'listings' %} hidden{% endif %}>
+    {% for listing in their_listings %}
+      {% include "market/_profile_card.html" %}
+    {% empty %}
+      <div class="card pad sm muted">{{ who }} isn’t selling anything right now.</div>
+    {% endfor %}
+  </div>
 {% else %}
   {% include "events/_profile_upcoming.html" with who="" %}
   <div id="{{ p }}-p-clubs" role="tabpanel" class="stack"{% if tab != 'clubs' %} hidden{% endif %}>
-    {% for membership in profile_clubs %}
-      <div class="card pad"><a href="/clubs/{{ membership.club.pk }}">{{ membership.club.name }}</a></div>
+    {% for m in profile_clubs %}
+      {% include "accounts/_club_row.html" %}
     {% empty %}
-      <div class="card pad">You haven’t joined a club yet. <a href="/clubs">Find clubs</a></div>
+      <div class="card pad sm">You haven’t joined a club yet. <a class="link" href="/clubs">Find clubs</a></div>
     {% endfor %}
   </div>
-  {% include "accounts/_activity_panel.html" with id=p|add:"-p-listings" value="listings" glyph="bag" title="Marketplace" text="Your listings will show up here once Marketplace launches." %}
+  <div id="{{ p }}-p-listings" role="tabpanel" class="stack"{% if tab != 'listings' %} hidden{% endif %}>
+    <div class="h3">Selling{% if my_listings %} · {{ my_listings|length }}{% endif %}</div>
+    {% for listing in my_listings %}
+      {% include "market/_profile_card.html" %}
+    {% empty %}
+      <div class="card pad sm muted">Listings you post show up here, and stay after they sell.</div>
+    {% endfor %}
+    <div class="h3 mk-saved-head">Saved{% if saved_listings %} · {{ saved_listings|length }}{% endif %}</div>
+    <div class="xs muted row">{% icon "lock" %}Only you can see what you’ve saved.</div>
+    {% for listing in saved_listings %}
+      {% include "market/_profile_card.html" with show_seller=True unsave=True %}
+    {% empty %}
+      <div class="card pad sm muted">Listings you save show up here.</div>
+    {% endfor %}
+    <div class="h3 mk-saved-head">Messaged sellers{% if pursued_listings %} · {{ pursued_listings|length }}{% endif %}</div>
+    {% for listing in pursued_listings %}
+      {% include "market/_profile_card.html" with show_seller=True %}
+    {% empty %}
+      <div class="card pad sm muted">Listings you message a seller about show up here.</div>
+    {% endfor %}
+  </div>
 {% endif %}

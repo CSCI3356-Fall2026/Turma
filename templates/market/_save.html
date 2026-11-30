@@ -1,0 +1,6 @@
+{# Save / Saved toggle. `saved` = I saved it; `big` = the detail page's wider button. Without JavaScript the form posts and the page comes back; market.js flips it in place and swaps save ↔ unsave. #}
+<form method="post" action="/market/{{ listing.pk }}/{% if saved %}unsave{% else %}save{% endif %}" data-mk-save data-id="{{ listing.pk }}">{% csrf_token %}
+  <button class="ev-btn {% if saved %}ev-btn-fill{% else %}ev-btn-line{% endif %} mk-save{% if big %} mk-save-lg{% endif %}" aria-pressed="{% if saved %}true{% else %}false{% endif %}" aria-label="{% if saved %}Saved. Remove {{ listing.title }} from saved{% else %}Save {{ listing.title }}{% endif %}">
+    <span class="mk-heart-on">{% icon "heartfill" %}</span><span class="mk-heart-off">{% icon "heart" %}</span><span class="mk-save-label">{% if saved %}Saved{% else %}Save{% endif %}</span>
+  </button>
+</form>

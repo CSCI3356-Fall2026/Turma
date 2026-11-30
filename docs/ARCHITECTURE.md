@@ -89,6 +89,13 @@ Clubs came back in Delivery 4 as a fresh app (see `clubs-feature.md`). Migration
 no retired club data returns. Every role check lives in `clubs/services.py`; Events
 can use `is_officer(user, club)` to decide who posts for a club.
 
+## Marketplace
+
+`market` is a backend (see `marketplace-feature.md`): `Listing` and `ListingPhoto`, created by
+`market/0003_listings_return` after `0002` dropped the old tables, so no retired listing data
+returns. Every rule (validation, seller ownership, sold status, Browse filters) lives in
+`market/services.py`. Pages return JSON until the frontend adds `templates/market/*.html`.
+
 ## Retired areas and schema history
 
 Marketplace, events, the original clubs app, their actions/components/styles/demo photos and
@@ -97,8 +104,8 @@ Connections retains its people search. The landing page's original marketing
 copy describes the wider intended product, rather than current feature status.
 
 Events came back as a backend in `events/0003_event_framework` (new schema; the old tables stay
-dropped), and `clubs` is active again. The `market` app registration/package remains for
-**migration history only**. Old migrations are unchanged, including the settings
+dropped), `clubs` is active again, and `market` came back as a backend in
+`market/0003_listings_return`. Old migrations are unchanged, including the settings
 and profile contributors' migrations. New forward migrations first materialize
 club chat memberships, convert old thread kinds, detach notifications and student
 posts, and only then drop retired tables. Generic ID functions referenced by old
@@ -118,3 +125,11 @@ permissions, ownership-sensitive deletion, migration of old conversations/studen
 posts and the original vocabulary/program migrations using historical model
 states. Migration tests use isolated Django test databases. `seed` contains only
 optional retained-feature fixtures and must not be used to upgrade a database.
+
+## Clock
+
+`core.clock.now()` is the only source of "now". The real clock is the default (`DEMO_CLOCK=off`
+in `.env`). With `DEMO_CLOCK=on` it is the demo clock: Fri Oct 17, 2025, 5:30pm ET, advancing
+from server start. The test runner (`core/test_runner.py`) always switches the demo clock on, so
+tests are deterministic. `seed` dates its data from the current clock (the demo start, or the
+real time), so seeded events are always a mix of upcoming and recently past.
