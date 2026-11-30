@@ -1,11 +1,11 @@
-# Marketplace (Delivery 5, Backend Marketplace)
+# Marketplace (Delivery 5)
 
-The backend for listings: posting, editing, photos, Browse with search and filters, and sold
-status. It is **backend only**: there are no templates, CSS, JavaScript or menu changes. The Market
-buttons in `tabbar.html` and `snav.html` are still greyed out on purpose.
+Listings: posting, editing, photos, Browse with search and filters, saving, messaging the seller,
+and sold status. The backend is described below; the frontend has its own section,
+[Frontend](#frontend), just before Tests.
 
-Every page returns its data as **JSON** until the frontend adds its template. Once
-`templates/market/browse.html` (and so on) exists, the same URL renders it with the same data.
+Every page renders its template (`templates/market/browse.html` and so on). Add `?format=json`
+to any page to get the same data as JSON.
 Add `?format=json` to any page to always get JSON.
 
 ## Who can do what
@@ -142,11 +142,35 @@ Each listing's seller and photos are loaded in advance, so looping over `listing
 The demo photos are plain color squares made in code (`market/demo.py`), so there are no
 downloaded images. Real uploads look like real photos.
 
+## Frontend
+
+Laid out like Facebook Marketplace, with cards built like the event cards so listings and events
+look like one family. The Market buttons in `tabbar.html` and `snav.html` are live.
+
+| Page | What's on it |
+|---|---|
+| `/market` | Desktop: a left rail (search, Browse all / Your listings / Saved, Create new listing, then the filters: sort, price range, Free only, categories) beside a photo grid. Phones: tabs, a search bar, a filter sheet, a category chip strip and two compact cards per row. Each filter in use shows as a chip with ✕. |
+| `/market/<id>` | The photos on a dark stage (arrows, thumbnails, ←/→ keys) beside the price tile, title, Save, Share, the message box (quick replies "Still available?", "Make an offer" and "Meet up"; sends a connection request when you aren't connected), details, the meetup spot with safety tips, and the seller. The seller gets Edit, Mark as sold ("Who bought it?" lists the students who messaged about it, plus "Someone not on Turma"), Relist and Delete. |
+| `/market/new`, `/edit` | One form: photos (thumbnails with ✕, the first one is the cover), title, price and price note, category tiles, description, meetup spot. A live preview card sits beside it on desktop. Editing adds and removes photos in place. |
+| `/market/mine` | Active and Sold counts, then two grids. |
+| `/market/saved` | **New page.** Your saved listings, then the ones you messaged a seller about. |
+
+**The card** (`market/_card.html`): the event card's layout, with the photo where the banner goes,
+a **price tile** where the date tile goes, **Save / Saved** where RSVP goes, the category tag,
+the title, two lines of description, then the meetup spot and "Listed 2h ago" on the left and the
+seller on the right. The seller sees **Edit** in place of Save. Listings without photos show the
+category's icon on a gradient.
+
+**Files:** `templates/market/*`, `static/css/market.css`, `static/js/market.js` (Save toggle, the
+gallery, the live preview and photo thumbnails, cleaner filter URLs) and
+`market/templatetags/market_tags.py`. Every page works without JavaScript: Save, filters and
+photo uploads fall back to plain form posts.
+
+**Small backend additions:** `services.inquirers(listing)` (the "Who bought it?" choices; the
+detail page passes it as `buyers`, to the seller only) and the `/market/saved` page.
+
 ## Not built here (open for the team)
 
-- The Save button on listing cards and the detail page (the backend is ready: `/save`, `/unsave`,
-  `is_saved`, `saved_ids`). Saved listings are stored in `market.SavedListing` and stay when the
-  listing sells; deleting the listing or the student removes them.
 - Ratings, move-out mode, reporting a listing: not in our split yet.
 
 ## Tests
@@ -154,5 +178,6 @@ downloaded images. Real uploads look like real photos.
 ```bash
 .venv/bin/python manage.py test market
 ```
-`market/tests.py` covers the rules, and `market/test_pages.py` covers every URL. Tests write
+`market/tests.py` covers the rules, `market/test_pages.py` covers every URL (as JSON), and
+`market/test_frontend.py` covers the rendered pages. Tests write
 uploaded files to a temporary folder (`core/test_runner.py`), never to `media/`.

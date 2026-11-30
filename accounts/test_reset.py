@@ -37,7 +37,7 @@ class ResetTests(TestCase):
                 response = self.client.get(path)
                 self.assertEqual(response.status_code, 200)
                 html = response.content.decode()
-                for prefix in ('/market', '/search'):
+                for prefix in ('/search',):  # /market came back with the Marketplace
                     self.assertNotIn(f'href="{prefix}', html)
                     self.assertNotIn(f'action="{prefix}', html)
 

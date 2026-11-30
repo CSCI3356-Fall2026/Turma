@@ -3,6 +3,7 @@ context for its page.
 
     /market                    Browse: ?q= &category= (repeatable) &min= &max= &free=1 &sort= &page=
     /market/mine               my listings, available first, then sold
+    /market/saved              listings I saved, and ones I messaged a seller about
     /market/new                post a listing (GET form options, POST create → the new listing)
     /market/<id>               listing detail (sold ones too; 404 if there's a block with the seller)
     /market/<id>/edit          seller only: edit details (GET current values, POST save); 404 for others
@@ -118,6 +119,14 @@ def mine(request: HttpRequest) -> HttpResponse:
     })
 
 
+def saved(request: HttpRequest) -> HttpResponse:
+    """listings: [Listing] I saved, most recently saved first (sold ones stay) · pursued: [Listing]
+    I messaged a seller about."""
+    return _page(request, "market/saved.html", {
+        "listings": svc.saved_by(request.user), "pursued": svc.pursued_by(request.user),
+    })
+
+
 def detail(request: HttpRequest, listing_id: str) -> HttpResponse:
     """listing · is_seller · relation (me → seller: self | connected | sent | received | none) ·
     sold_to (the buyer, seller only; null for "Someone not on Turma") · is_saved (always false
@@ -130,6 +139,7 @@ def detail(request: HttpRequest, listing_id: str) -> HttpResponse:
         "is_seller": seller,
         "relation": relation(request.user, item.seller),
         "sold_to": item.sold_to if seller else None,
+        "buyers": svc.inquirers(item) if seller else [],
         "is_saved": False if seller else svc.is_saved(request.user, item),
         "is_pursued": False if seller else svc.is_pursued(request.user, item),
     })
@@ -190,6 +200,7 @@ def edit(request: HttpRequest, listing_id: str) -> HttpResponse:
 urlpatterns = [
     path("market", browse, name="market"),
     path("market/mine", mine, name="market_mine"),
+    path("market/saved", saved, name="market_saved"),
     path("market/new", new, name="market_new"),
     path("market/<str:listing_id>/edit", edit, name="listing_edit"),
     path("market/<str:listing_id>/delete", actions.delete),

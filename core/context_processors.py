@@ -23,6 +23,8 @@ def _active(path: str) -> tuple[str, str]:
         return "events", "events"
     if path.startswith("/calendar"):  # no tab bar slot: reached from My Events on mobile
         return "events", "calendar"
+    if path.startswith("/market"):
+        return "market", "market"
     if path.startswith("/clubs"):
         return "clubs", "clubs"
     if path == "/" or path.startswith("/post"):

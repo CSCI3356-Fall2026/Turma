@@ -1,5 +1,5 @@
-"""Marketplace pages and actions through the test client. Until the frontend adds its templates,
-every page answers with JSON (and ?format=json always does)."""
+"""Marketplace pages and actions through the test client, read as JSON (?format=json, or the
+X-Requested-With: fetch header for actions). The rendered HTML is covered in test_frontend.py."""
 
 from django.template import engines
 from django.test import override_settings
@@ -17,7 +17,8 @@ class PageBase(MarketBase):
         self.client.force_login(self.jordan)
 
     def get(self, url, **query):
-        r = self.client.get(url, query)
+        """The page's data as JSON (?format=json); the HTML is covered in test_frontend.py."""
+        r = self.client.get(url, {**query, "format": "json"})
         self.assertEqual(r.status_code, 200, r.content[:300])
         return r.json()
 
@@ -123,7 +124,8 @@ class PostAndEditTests(PageBase):
         self.assertEqual(r.json()["field"], "photos")
         r = self.client.post("/market/new", fields(meetup_spot="My room"))  # plain form keeps what was typed
         self.assertEqual(r.status_code, 400)
-        self.assertEqual((r.json()["error_field"], r.json()["v"]["title"]), ("meetup_spot", "Mini-fridge"))
+        self.assertEqual((r.context["error_field"], r.context["v"]["title"]), ("meetup_spot", "Mini-fridge"))
+        self.assertContains(r, 'value="Mini-fridge"', status_code=400)
 
     def test_only_the_seller_can_open_or_save_edit(self):
         self.assertEqual(self.client.get(f"/market/{self.fridge.pk}/edit").status_code, 404)

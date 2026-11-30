@@ -1,0 +1,18 @@
+{# Seller overlays for the listing page: "Who bought it?" and the delete confirm. p = "m" (sheets) / "d" (modals). #}
+{% if is_seller %}
+  {% if not listing.is_sold %}
+  {% if p == "d" %}<div class="modal-scrim" id="d-mk-sold" hidden><div class="modal" aria-labelledby="d-mk-sold-t">{% else %}<div class="sheet" id="m-mk-sold" hidden aria-labelledby="m-mk-sold-t">{% endif %}
+    <div class="h2" id="{{ p }}-mk-sold-t">Who bought it?</div>
+    <p class="sm muted" style="margin:0">It leaves Browse but stays on your profile. You can relist it if the sale falls through.</p>
+    <form method="post" action="/market/{{ listing.pk }}/sold" class="stack" data-ajax data-reload>{% csrf_token %}
+      {% for b in buyers %}
+      <label class="ev-radio mk-buyer"><input type="radio" name="buyer" value="{{ b.pk }}"{% if forloop.first %} checked{% endif %}>{% avatar b size="s" %}<span><b>{{ b.name_year }}</b><span class="xs muted">Messaged you about this</span></span></label>
+      {% endfor %}
+      <label class="ev-radio mk-buyer"><input type="radio" name="buyer" value=""{% if not buyers %} checked{% endif %}><span><b>Someone not on Turma</b><span class="xs muted">Or you’d rather not say</span></span></label>
+      <div class="row"><button type="button" class="btn ghost sp" data-close>Cancel</button><button class="btn sp">Mark as sold</button></div>
+    </form>
+  {% if p == "d" %}</div></div>{% else %}</div>{% endif %}
+  {% endif %}
+  {% if p == "d" %}{% include "components/confirm.html" with id="d-mk-delete" kind="modal" title="Delete this listing?" text="It comes off Turma for good, photos too. This can’t be undone." keep="Keep it" go="Delete listing" danger=True %}
+  {% else %}{% include "components/confirm.html" with id="m-mk-delete" kind="sheet" title="Delete this listing?" text="It comes off Turma for good, photos too. This can’t be undone." keep="Keep it" go="Delete listing" danger=True %}{% endif %}
+{% endif %}

@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block title %}{% if listing %}Edit listing{% else %}New listing{% endif %}{% endblock %}
+{# /market/new and /market/<id>/edit. Context: market.views._form_page. #}
+
+{% block m_header %}
+<div class="mhdr"><a class="iconbtn plain" href="{% if listing %}/market/{{ listing.pk }}{% else %}/market{% endif %}" aria-label="Cancel" data-back>{% icon "x" %}</a><span class="ttl sp">{% if listing %}Edit listing{% else %}Sell something{% endif %}</span></div>
+{% endblock %}
+{% block tabbar_state %}off{% endblock %}
+{% block tabbar %}{% endblock %}
+
+{% block mobile %}{% include "market/_form.html" with p="m" %}{% endblock %}
+
+{% block d_body_class %}one{% endblock %}
+{% block desktop %}<div class="col">{% include "market/_form.html" with p="d" %}</div>{% endblock %}

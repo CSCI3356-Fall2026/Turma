@@ -1,8 +1,8 @@
-{# Original mobile navigation; unfinished areas are visible, disabled placeholders. #}
+{# Original mobile navigation; every tab is live. #}
 <nav class="tabbar" aria-label="Main">
   <a href="/" class="{% if shell.tab == 'home' %}on{% endif %}"{% if shell.tab == 'home' %} aria-current="page"{% endif %}>{% icon "home" %}Home</a>
   <a href="/events" class="{% if shell.tab == 'events' %}on{% endif %}"{% if shell.tab == 'events' %} aria-current="page"{% endif %}>{% icon "ticket" %}My Events</a>
   <a href="/events/new" class="plus" data-ev-overlay aria-label="New event"><span>{% icon "plus" %}</span></a>
-  <button type="button" class="nav-placeholder" disabled aria-disabled="true" title="Not available yet">{% icon "bag" %}Market</button>
+  <a href="/market" class="{% if shell.tab == 'market' %}on{% endif %}"{% if shell.tab == 'market' %} aria-current="page"{% endif %}>{% icon "bag" %}Market</a>
   <a href="/clubs" class="{% if shell.tab == 'clubs' %}on{% endif %}"{% if shell.tab == 'clubs' %} aria-current="page"{% endif %}>{% icon "users" %}Clubs</a>
 </nav>

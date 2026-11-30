@@ -342,6 +342,16 @@ def pursued_by(me: User) -> list[Listing]:
     return [rows[i] for i in order if i in rows]
 
 
+def inquirers(listing: Listing) -> list[User]:
+    """Students who messaged the seller about this listing, most recent first (each once): the
+    choices for "Who bought it?" when the seller marks it sold."""
+    ids = (Message.objects.filter(listing=listing).exclude(sender_id=listing.seller_id)
+           .order_by("-created_at", "-pk").values_list("sender_id", flat=True))
+    order = list(dict.fromkeys(ids))
+    rows = {u.pk: u for u in User.objects.filter(pk__in=order)}
+    return [rows[i] for i in order if i in rows]
+
+
 def is_pursued(me: User, listing: Listing) -> bool:
     return Message.objects.filter(sender=me, listing=listing).exists()
 
