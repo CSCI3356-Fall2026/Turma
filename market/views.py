@@ -28,7 +28,7 @@ from django.urls import path
 
 from accounts.models import User
 from accounts.services import ServiceError, relation
-from core.constants import SAFE_SPOTS
+from core.constants import CAMPUS_SPOTS, DORM_LOBBIES, SAFE_SPOTS
 from core.fmt import price_text
 from core.http import done, is_ajax
 
@@ -150,7 +150,8 @@ def detail(request: HttpRequest, listing_id: str) -> HttpResponse:
 def _form_page(request: HttpRequest, item: Listing | None, values: dict, error: str = "",
                field: str = "") -> HttpResponse:
     """listing (None when posting) · v: field values · error · error_field · categories ·
-    meetup_spots (the first is the default) · limits."""
+    meetup_spots (every safe spot; the first is the default) · campus_spots + dorm_lobbies (the
+    same spots, split for the form) · limits."""
     if error and is_ajax(request):
         return done(request, error=error, field=field)
     return _page(request, "market/form.html", {
@@ -160,9 +161,20 @@ def _form_page(request: HttpRequest, item: Listing | None, values: dict, error: 
         "error_field": field,
         "categories": CATEGORIES,
         "meetup_spots": SAFE_SPOTS,
+        "campus_spots": CAMPUS_SPOTS,
+        "dorm_lobbies": DORM_LOBBIES,
         "limits": {"title": svc.TITLE_MAX, "description": svc.DESCRIPTION_MAX, "price_suffix": svc.SUFFIX_MAX,
                    "price": str(svc.PRICE_MAX), "photos": svc.PHOTOS_MAX, "photo_mb": svc.PHOTO_MAX_BYTES // 2**20},
     }, status=400 if error else 200)
+
+
+def _posted_values(request: HttpRequest) -> dict:
+    """The listing fields from the form. The meetup spot is the picked campus spot, or else the dorm
+    lobby typed in the form's dorm box (meetup_spot_dorm). The service still checks it's a safe spot."""
+    values = {k: request.POST.get(k, "") for k in svc.FIELDS}
+    if not values["meetup_spot"]:
+        values["meetup_spot"] = " ".join(request.POST.get("meetup_spot_dorm", "").split())
+    return values
 
 
 def _saved(request: HttpRequest, item: Listing, toast: str) -> HttpResponse:
@@ -175,7 +187,7 @@ def _saved(request: HttpRequest, item: Listing, toast: str) -> HttpResponse:
 def new(request: HttpRequest) -> HttpResponse:
     if request.method != "POST":
         return _form_page(request, None, {"meetup_spot": SAFE_SPOTS[0], "price_suffix": ""})
-    values = {k: request.POST.get(k, "") for k in svc.FIELDS}
+    values = _posted_values(request)
     try:
         item = svc.create_listing(request.user, values, request.FILES.getlist("photos"))
     except ServiceError as e:
@@ -189,7 +201,7 @@ def edit(request: HttpRequest, listing_id: str) -> HttpResponse:
         raise Http404
     if request.method != "POST":
         return _form_page(request, item, {k: getattr(item, k) for k in svc.FIELDS})
-    values = {k: request.POST.get(k, "") for k in svc.FIELDS}
+    values = _posted_values(request)
     try:
         svc.update_listing(request.user, item, values)
     except ServiceError as e:

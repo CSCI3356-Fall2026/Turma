@@ -49,10 +49,20 @@
 
   <fieldset class="ev-fs">
     <legend>Meetup spot</legend>
-    <p class="xs muted" style="margin:0">Every Turma sale meets at a busy, well-lit campus spot.</p>
+    <p class="xs muted" style="margin:0">Every Turma sale meets at a busy, well-lit campus safe spot. Dorm lobbies count.</p>
+    {% with spot=v.meetup_spot|default:"" %}
     <div class="mk-spots">
-      {% for s in meetup_spots %}<label class="ev-radio"><input type="radio" name="meetup_spot" value="{{ s }}"{% if v.meetup_spot == s %} checked{% endif %} data-mk-bind="meetup_spot"><span><b>{{ s }}</b></span></label>{% endfor %}
+      {% for s in campus_spots %}<label class="ev-radio"><input type="radio" name="meetup_spot" value="{{ s }}"{% if spot == s %} checked{% endif %} data-mk-bind="meetup_spot"><span><b>{{ s }}</b></span></label>{% endfor %}
     </div>
+    <div class="mk-dorm{% if spot in dorm_lobbies %} on{% endif %}">
+      <label class="ev-radio mk-dorm-pick"><input type="radio" name="meetup_spot" value=""{% if spot in dorm_lobbies %} checked{% endif %} data-mk-dorm-radio><span><b>A dorm lobby</b><span class="xs muted">Type your hall and pick it from the list</span></span></label>
+      <label class="mk-dorm-input">
+        <span class="sr-only">Dorm lobby</span>{% icon "home" %}
+        <input name="meetup_spot_dorm" list="{{ p }}-mk-dorms" maxlength="60" autocomplete="off" placeholder="Start typing your dorm, like Vanderslice" value="{% if spot in dorm_lobbies %}{{ spot }}{% endif %}" data-mk-dorm{% if error_field == 'meetup_spot' %} aria-invalid="true"{% endif %}>
+      </label>
+      <datalist id="{{ p }}-mk-dorms">{% for d in dorm_lobbies %}<option value="{{ d }}"></option>{% endfor %}</datalist>
+    </div>
+    {% endwith %}
     {% if error_field == 'meetup_spot' %}<span class="err">{{ error }}</span>{% endif %}
   </fieldset>
 

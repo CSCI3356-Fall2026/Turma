@@ -2,6 +2,8 @@
 X-Requested-With: fetch header for actions). The rendered HTML is covered in test_frontend.py."""
 
 from django.template import engines
+
+from core.constants import SAFE_SPOTS
 from django.test import override_settings
 
 from . import services as svc
@@ -102,7 +104,7 @@ class PostAndEditTests(PageBase):
         data = self.get("/market/new")
         self.assertEqual(data["template"], "market/form.html")
         self.assertEqual(data["v"]["meetup_spot"], "O’Neill Library lobby")
-        self.assertEqual(len(data["meetup_spots"]), 8)
+        self.assertEqual(len(data["meetup_spots"]), len(SAFE_SPOTS))  # campus spots + dorm lobbies
         self.assertEqual(data["limits"]["photos"], 6)
 
     def test_post_a_listing(self):

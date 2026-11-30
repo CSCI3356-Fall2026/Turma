@@ -4,6 +4,7 @@
  *            (on every card for that listing, both shells) and swaps the form between save/unsave.
  *  GALLERY   [data-mk-gallery] with [data-mk-slide] images, [data-mk-step] arrows, [data-mk-thumb] links.
  *  FORM      [data-mk-form]: fields with data-mk-bind="title" update the preview's [data-mk-pv="title"];
+ *            typing in the dorm box [data-mk-dorm] picks the "A dorm lobby" option [data-mk-dorm-radio];
  *            [data-mk-photos] shows thumbnails of the chosen photos (✕ removes one) and feeds the preview.
  *  ADD PHOTO <form data-mk-addphoto> uploads as soon as a file is picked.
  */
@@ -98,11 +99,24 @@
     const pv = (k) => preview && $(`[data-mk-pv="${k}"]`, preview);
     const banner = preview && $("[data-mk-pv-banner]", preview);
     const initialCover = banner ? banner.innerHTML : "";
+    const dorm = $("[data-mk-dorm]", form);
+    const dormRadio = $("[data-mk-dorm-radio]", form);
     const value = (k) => {
+      if (k === "meetup_spot" && dormRadio && dormRadio.checked) return dorm.value.trim();
       const els = $$(`[data-mk-bind="${k}"]`, form);
       const el = els.find((x) => x.type !== "radio" || x.checked);
       return el ? el.value : "";
     };
+    // Typing a dorm picks "A dorm lobby"; picking a campus spot leaves the dorm box alone.
+    if (dorm && dormRadio) {
+      const pickDorm = () => { dormRadio.checked = true; dormRadio.closest(".mk-dorm").classList.add("on"); };
+      dorm.addEventListener("focus", pickDorm);
+      dorm.addEventListener("input", pickDorm);
+      form.addEventListener("change", (e) => {
+        if (e.target.name === "meetup_spot") dormRadio.closest(".mk-dorm").classList.toggle("on", dormRadio.checked);
+        if (e.target === dormRadio) dorm.focus();
+      });
+    }
     const paint = () => {
       if (!preview) return;
       const t = value("title").trim(), d = value("description").trim(), sfx = value("price_suffix").trim();

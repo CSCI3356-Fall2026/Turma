@@ -123,6 +123,7 @@ class FormTests(FrontendBase):
             self.assertIn(f'name="{name}"', page)
         self.assertIn('value="O’Neill Library lobby" checked', page)
         self.assertIn("data-mk-preview", page)
+        self.assertIn('<option value="Vanderslice Hall lobby">', page)  # dorm suggestions
 
     def test_plain_post_creates_and_lands_on_the_listing(self):
         r = self.client.post("/market/new", fields(title="Desk chair", photos=[photo()]))
@@ -137,6 +138,24 @@ class FormTests(FrontendBase):
         self.assertIn('class="state err" role="alert"', page)
         self.assertIn('name="price" inputmode="decimal" value="-5"', page)
         self.assertIn('value="Desk chair"', page)
+
+    def test_dorm_lobby_typed_in_the_dorm_box_is_the_meetup_spot(self):
+        r = self.client.post("/market/new", fields(title="Desk chair", meetup_spot="",
+                                                    meetup_spot_dorm="  Vanderslice Hall lobby ", photos=[photo()]))
+        item = self.jordan.listings.get(title="Desk chair")
+        self.assertEqual((r.status_code, item.meetup_spot), (302, "Vanderslice Hall lobby"))
+        page = self.html(f"/market/{item.pk}/edit")
+        self.assertIn('value="Vanderslice Hall lobby" data-mk-dorm', page)  # the dorm option comes back picked
+
+    def test_a_campus_spot_wins_over_the_dorm_box(self):
+        self.client.post("/market/new", fields(title="Desk chair", meetup_spot="Walsh lobby",
+                                               meetup_spot_dorm="Xavier Hall lobby", photos=[photo()]))
+        self.assertEqual(self.jordan.listings.get(title="Desk chair").meetup_spot, "Walsh lobby")
+
+    def test_a_dorm_that_is_not_on_the_list_is_still_refused(self):
+        r = self.client.post("/market/new", fields(meetup_spot="", meetup_spot_dorm="My room", photos=[photo()]))
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("Pick a campus meetup spot.", r.content.decode())
 
     def test_edit_form_manages_photos(self):
         self.client.force_login(self.sarah)
