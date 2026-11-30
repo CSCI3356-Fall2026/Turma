@@ -300,6 +300,24 @@ class MessageSellerPageTests(PageBase):
         self.assertContains(self.client.get(chat["redirect"]), f'href="{listing_url}"')
         self.assertEqual(self.client.get(profile_url).context["pursued_listings"], [self.fridge])
 
+    def test_seller_can_mark_sold_to_a_buyer_who_only_sent_a_request(self):
+        from accounts.services import block
+
+        listing_url = f"/market/{self.fridge.pk}"
+        self.client.post(f"{listing_url}/message", {"text": "I can pick it up today."}, **AJAX)
+        self.client.force_login(self.riley)
+        self.client.post(f"{listing_url}/message", {"text": "Still available?"}, **AJAX)
+        block(self.sarah, self.riley)
+
+        self.client.force_login(self.sarah)
+        detail = self.client.get(listing_url)
+        self.assertEqual([buyer.pk for buyer in detail.context["buyers"]], [self.jordan.pk])
+        self.assertContains(detail, f'name="buyer" value="{self.jordan.pk}"')
+        sold = self.client.post(f"{listing_url}/sold", {"buyer": self.jordan.pk}, **AJAX)
+        self.assertEqual(sold.json()["status_value"], "sold")
+        self.fridge.refresh_from_db()
+        self.assertEqual(self.fridge.sold_to_id, self.jordan.pk)
+
     def test_plain_connection_request_returns_to_the_listing(self):
         listing_url = f"/market/{self.fridge.pk}"
         response = self.client.post(f"{listing_url}/message", {"text": "Hi!"})
