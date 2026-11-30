@@ -6,7 +6,7 @@
     <p class="sm muted" style="margin:0">It leaves Browse but stays on your profile. You can relist it if the sale falls through.</p>
     <form method="post" action="/market/{{ listing.pk }}/sold" class="stack" data-ajax data-reload>{% csrf_token %}
       {% for b in buyers %}
-      <label class="ev-radio mk-buyer"><input type="radio" name="buyer" value="{{ b.pk }}"{% if forloop.first %} checked{% endif %}>{% avatar b size="s" %}<span><b>{{ b.name_year }}</b><span class="xs muted">Messaged you about this</span></span></label>
+      <label class="ev-radio mk-buyer"><input type="radio" name="buyer" value="{{ b.pk }}"{% if forloop.first %} checked{% endif %}>{% avatar b size="s" %}<span><b>{{ b.name_year }}</b><span class="xs muted">Contacted you about this</span></span></label>
       {% endfor %}
       <label class="ev-radio mk-buyer"><input type="radio" name="buyer" value=""{% if not buyers %} checked{% endif %}><span><b>Someone not on Turma</b><span class="xs muted">Or you’d rather not say</span></span></label>
       <div class="row"><button type="button" class="btn ghost sp" data-close>Cancel</button><button class="btn sp">Mark as sold</button></div>

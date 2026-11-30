@@ -280,6 +280,7 @@ class Person:
     user: User
     line: str
     when: datetime | None = None
+    note: str = ""
 
 
 def _search(me: User, q: str) -> list[dict[str, Any]]:
@@ -307,7 +308,8 @@ def connections(request: HttpRequest) -> HttpResponse:
     if failed:
         ctx["pending"] = acc.received_requests(me).count()
         return render(request, "messaging/connections.html", ctx)
-    received = [Person(c.from_user, acc.reason_line(me, c.from_user)) for c in acc.received_requests(me)]
+    received = [Person(c.from_user, acc.reason_line(me, c.from_user), note=c.note)
+                for c in acc.received_requests(me)]
     sent = [Person(c.to_user, "", c.created_at) for c in acc.sent_requests(me)]
     connected = [Person(o, acc.connected_reason(me, o)) for o in (c.other(me) for c in acc.accepted_connections(me))]
     ctx.update(

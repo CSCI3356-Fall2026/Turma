@@ -18,7 +18,7 @@ from decimal import Decimal, InvalidOperation
 from django.db import transaction
 from django.db.models import Prefetch, Q, QuerySet
 
-from accounts.models import User
+from accounts.models import ConnectionRequestLog, User
 from accounts.services import ServiceError, are_connected, blocked_ids, relation, request_connection
 from core.clock import now
 from messaging.models import Message, Thread
@@ -319,7 +319,7 @@ def contact_seller(me: User, listing: Listing, text: str) -> tuple[Thread | None
     if rel == "sent":
         raise ServiceError("Your connection request is still pending. You can message once they accept.")
     if rel != "connected":
-        request_connection(me, seller, note=f"About “{listing.title}”: {text}"[:300])
+        request_connection(me, seller, note=f"About “{listing.title}”: {text}", listing_id=listing.pk)
         if not are_connected(me, seller):  # demo students accept right away
             return None, "requested"
     t = dm_with(me, seller)
@@ -327,33 +327,42 @@ def contact_seller(me: User, listing: Listing, text: str) -> tuple[Thread | None
     return t, "sent"
 
 
-def _pursued_ids(me: User) -> list[str]:
-    """Listings I messaged a seller about, most recently first (each once)."""
-    rows = (Message.objects.filter(sender=me, listing__isnull=False).exclude(listing__seller=me)
-            .order_by("-created_at", "-pk").values_list("listing_id", flat=True))
-    return list(dict.fromkeys(rows))
+def _recent_contact_ids(
+    messages: QuerySet[Message], requests: QuerySet[ConnectionRequestLog],
+    message_field: str, request_field: str,
+) -> list[str]:
+    """Merge message and request history, newest first, keeping each ID once."""
+    message_rows = messages.order_by().values_list(message_field, "created_at", "pk")
+    request_rows = requests.order_by().values_list(request_field, "created_at", "pk")
+    contacts = message_rows.union(request_rows, all=True).order_by("-created_at", "-pk", message_field)
+    return list(dict.fromkeys(contact_id for contact_id, _, _ in contacts))
 
 
 def pursued_by(me: User) -> list[Listing]:
-    """Listings I messaged the seller about, most recently messaged first. Sold ones stay (status
-    "sold"); listings from someone with a block either way are left out. Only ever shown to `me`."""
-    order = _pursued_ids(me)
+    """Listings I contacted sellers about, including sold listings and excluding blocked sellers."""
+    messages = Message.objects.filter(sender=me, listing__isnull=False).exclude(listing__seller=me)
+    requests = ConnectionRequestLog.objects.filter(user=me, listing__isnull=False)
+    order = _recent_contact_ids(messages, requests, "listing_id", "listing_id")
     rows = {x.pk: x for x in with_photos(Listing.objects.filter(pk__in=order).exclude(seller_id__in=blocked_ids(me)))}
     return [rows[i] for i in order if i in rows]
 
 
 def inquirers(listing: Listing) -> list[User]:
-    """Students who messaged the seller about this listing, most recent first (each once): the
-    choices for "Who bought it?" when the seller marks it sold."""
-    ids = (Message.objects.filter(listing=listing).exclude(sender_id=listing.seller_id)
-           .order_by("-created_at", "-pk").values_list("sender_id", flat=True))
-    order = list(dict.fromkeys(ids))
-    rows = {u.pk: u for u in User.objects.filter(pk__in=order)}
-    return [rows[i] for i in order if i in rows]
+    """Buyers who contacted the seller about this listing, most recently first."""
+    messages = Message.objects.filter(listing=listing)
+    requests = ConnectionRequestLog.objects.filter(listing=listing)
+    order = _recent_contact_ids(messages, requests, "sender_id", "user_id")
+    hidden = blocked_ids(listing.seller) | {listing.seller_id}
+    buyers = User.objects.filter(pk__in=order).exclude(pk__in=hidden)
+    rows = {buyer.pk: buyer for buyer in buyers}
+    return [rows[buyer_id] for buyer_id in order if buyer_id in rows]
 
 
 def is_pursued(me: User, listing: Listing) -> bool:
-    return Message.objects.filter(sender=me, listing=listing).exists()
+    return (
+        Message.objects.filter(sender=me, listing=listing).exists()
+        or ConnectionRequestLog.objects.filter(user=me, listing=listing).exists()
+    )
 
 
 # ---------------------------------------------------------------- browse

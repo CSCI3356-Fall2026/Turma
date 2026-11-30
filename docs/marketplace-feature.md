@@ -83,13 +83,14 @@ and `{{ listing.seller.name }}` all work.
 - `relation` is you → the seller: `self`, `connected`, `sent`, `received` or `none`. That's
   what **#4** needs to choose between "Message seller" (connected), "Request sent" (sent),
   and "Connect to message" (none).
-- `is_pursued` is true once you've messaged the seller about this listing.
+- `is_pursued` is true once you've sent the seller a direct message or connection request from this listing.
 - **Message seller:** `POST /market/<id>/message` with `text`. Connected: the message goes into
   your one direct chat with the seller, tagged with the listing (the chat shows an "About" card).
   Not connected: a connection request goes to the seller with the message as its note
   (`About “Mini-fridge”: …`), and `relation` becomes `sent`. If the seller already asked to
   connect with you, sending accepts that request and messages them. The profile's
-  Marketplace tab lists these listings under **Messaged sellers**, on your own profile only.
+  Marketplace tab lists these listings under **Contacted sellers**, on your own profile only.
+  Connection requests include the listing in that history as soon as they are sent.
 - `sold_to` is the buyer, only for the seller (`null` for everyone else, and for "Someone not on
   Turma").
 
@@ -128,7 +129,7 @@ re-renders the form with `error`, `error_field`, and what the student typed in `
 | `save_listing(me, listing)` / `unsave_listing(me, listing)` | the Save button | – (raises `ServiceError` for your own, a sold or a blocked listing) |
 | `is_saved(me, listing)`, `saved_ids(me)` | showing the Save button's state | `True` / `False`, a set of ids |
 | `contact_seller(me, listing, text)` | Message seller / Connect to message | `(thread, "sent")` or `(None, "requested")`; raises `ServiceError` for your own, sold or blocked listings, an empty message, or a request still pending |
-| `pursued_by(me)`, `is_pursued(me, listing)` | the profile's **Messaged sellers** list (only ever your own) | listings I messaged the seller about, most recent first; sold ones stay, blocked sellers are left out |
+| `pursued_by(me)`, `is_pursued(me, listing)` | the profile's **Contacted sellers** list (only ever your own) | listings I contacted the seller about, most recent first; sold ones stay, blocked sellers are left out |
 | `saved_by(me)` | the profile's **Saved** list (only ever your own) | listings, most recently saved first; sold ones stay (status `sold`), blocked sellers are left out |
 
 Each listing's seller and photos are loaded in advance, so looping over `listing.photos.all()` or
@@ -152,7 +153,7 @@ look like one family. The Market buttons in `tabbar.html` and `snav.html` are li
 | Page | What's on it |
 |---|---|
 | `/market` | Desktop: a left rail (search, Browse all / Your listings / Saved, Create new listing, then the filters: sort, price range, Free only, categories) beside a photo grid. Phones: tabs, a search bar, a filter sheet, a category chip strip and two compact cards per row. Each filter in use shows as a chip with ✕. |
-| `/market/<id>` | The photos on a dark stage (arrows, thumbnails, ←/→ keys) beside the price tile, title, Save, Share, the message box (quick replies "Still available?", "Make an offer" and "Meet up"; sends a connection request when you aren't connected), details, the meetup spot with safety tips, and the seller. The seller gets Edit, Mark as sold ("Who bought it?" lists the students who messaged about it, plus "Someone not on Turma"), Relist and Delete. |
+| `/market/<id>` | The photos on a dark stage (arrows, thumbnails, ←/→ keys) beside the price tile, title, Save, Share, the message box (quick replies "Still available?", "Make an offer" and "Meet up"; sends a connection request when you aren't connected), details, the meetup spot with safety tips, and the seller. The seller gets Edit, Mark as sold ("Who bought it?" lists the students who contacted the seller about it, plus "Someone not on Turma"), Relist and Delete. |
 | `/market/new`, `/edit` | One form: photos (thumbnails with ✕, the first one is the cover), title, price and price note, category tiles, description, meetup spot. A live preview card sits beside it on desktop. Editing adds and removes photos in place. |
 | `/market/mine` | Active and Sold counts, then two grids. |
 | `/market/saved` | **New page.** Your saved listings, then the ones you messaged a seller about. |
