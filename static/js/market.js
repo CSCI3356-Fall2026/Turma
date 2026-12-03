@@ -171,12 +171,74 @@
         }
       }
     };
+    const maxBytes = Number(input.dataset.maxBytes || 0);
     input.addEventListener("change", () => {
-      const picked = Array.from(input.files || []);
+      let picked = Array.from(input.files || []);
+      const big = maxBytes ? picked.filter((f) => f.size > maxBytes) : [];
+      if (big.length) {
+        picked = picked.filter((f) => !big.includes(f));
+        toast(`Photos can be up to ${Math.round(maxBytes / 2 ** 20)} MB each. Skipped ${big.length === 1 ? big[0].name : big.length + " photos"}.`, { error: true });
+      }
       const room = max - files.length;
       if (picked.length > room) toast(`Up to ${max} photos. Kept the first ${Math.max(room, 0)}.`, { error: true });
       files = files.concat(picked.slice(0, Math.max(room, 0)));
       sync();
+    });
+
+    // Posting with several photos: the hosting service caps each request at about 4.5 MB, so send
+    // the listing with just its cover first, then add the other photos one request at a time.
+    const showError = (msg) => {
+      let box = $(".state.err[role=alert]", form);
+      if (!box) {
+        box = document.createElement("div");
+        box.className = "state err";
+        box.setAttribute("role", "alert");
+        box.innerHTML = "<span></span>";
+        const head = $(".ev-form-head", form);
+        head ? head.after(box) : form.prepend(box);
+      }
+      $("span", box).textContent = msg;
+      box.scrollIntoView({ block: "center", behavior: "smooth" });
+    };
+    const post = async (url, fd) => {
+      try {
+        const res = await fetch(url, { method: "POST", body: fd, credentials: "same-origin", headers: { "X-Requested-With": "fetch" } });
+        try { return await res.json(); } catch (_) {
+          return { ok: false, error: res.status === 413 ? "That photo is too large to upload." : "Something went wrong. Try again." };
+        }
+      } catch (_) {
+        return { ok: false, error: "Couldn’t reach Turma. Check your connection and try again." };
+      }
+    };
+    form.addEventListener("submit", async (e) => {
+      if (files.length < 2) return;  // one photo fits in a normal post
+      e.preventDefault();
+      const btn = e.submitter || $("button[type=submit], button:not([type])", form);
+      const label = btn ? btn.textContent : "";
+      const setLabel = (t) => { if (btn) btn.textContent = t; };
+      if (btn) btn.disabled = true;
+      const token = $("input[name=csrfmiddlewaretoken]", form).value;
+
+      setLabel(`Uploading photo 1 of ${files.length}…`);
+      const fd = new FormData(form);
+      fd.delete("photos");
+      fd.append("photos", files[0]);
+      const made = await post(form.getAttribute("action"), fd);
+      if (!made.ok) {
+        if (btn) { btn.disabled = false; setLabel(label); }
+        showError(made.error || "Couldn’t post the listing. Try again.");
+        return;
+      }
+      let failed = 0;
+      for (let k = 1; k < files.length; k++) {
+        setLabel(`Uploading photo ${k + 1} of ${files.length}…`);
+        const one = new FormData();
+        one.append("csrfmiddlewaretoken", token);
+        one.append("photo", files[k]);
+        const r = await post(`/market/${made.listing}/photos`, one);
+        if (!r.ok) failed++;
+      }
+      window.location.href = failed ? `/market/${made.listing}/edit?photos_failed=${failed}` : made.redirect;
     });
   });
 

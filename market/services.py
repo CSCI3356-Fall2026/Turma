@@ -6,7 +6,7 @@ Who can do what:
     the seller    + edit, delete, add or remove photos, mark sold, relist
 
 Every listing needs a title, a description, a price (0 = Free), a category, a campus safe
-meetup spot and 1 to 6 photos (images, 5 MB or less each). Sold listings leave Browse but stay
+meetup spot and 1 to 6 photos (images, 4 MB or less each). Sold listings leave Browse but stay
 viewable, because profiles link to them. Listings from people with a block either way are hidden.
 """
 
@@ -30,7 +30,7 @@ from .models import AVAILABLE, CATEGORIES, SOLD, Listing, ListingPhoto, SavedLis
 TITLE_MAX, DESCRIPTION_MAX, SUFFIX_MAX = 60, 1000, 20
 PRICE_MAX = Decimal("10000")  # catches typos like $50000; Browse's slider only goes to $500
 PHOTOS_MIN, PHOTOS_MAX = 1, 6
-PHOTO_MAX_BYTES = 5 * 1024 * 1024
+PHOTO_MAX_BYTES = 4 * 1024 * 1024
 PHOTO_EXTENSIONS = (".jpg", ".jpeg", ".png", ".gif", ".webp")  # no .svg: it can carry scripts
 FIELDS = ("title", "description", "price", "price_suffix", "category", "meetup_spot")
 
@@ -134,7 +134,7 @@ def clean_fields(fields: dict) -> dict:
 
 
 def check_photo(f) -> str:
-    """An uploaded file must be a JPG, PNG, GIF or WebP image of 5 MB or less. Returns its extension.
+    """An uploaded file must be a JPG, PNG, GIF or WebP image of 4 MB or less. Returns its extension.
     The project doesn't use Pillow, so this checks the type and extension by hand (like event flyers)."""
     ext = os.path.splitext(getattr(f, "name", "") or "")[1].lower()
     content_type = (getattr(f, "content_type", "") or "").lower()
@@ -144,7 +144,7 @@ def check_photo(f) -> str:
     if size == 0:
         raise ListingError("photos", "That photo is empty. Try another one.")
     if size > PHOTO_MAX_BYTES:
-        raise ListingError("photos", "Photos can be up to 5 MB each.")
+        raise ListingError("photos", "Photos can be up to 4 MB each.")
     return ext
 
 

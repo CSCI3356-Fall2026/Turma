@@ -113,7 +113,7 @@ class CreateTests(MarketBase):
     def test_photo_type_and_size(self):
         bad = [photo("notes.pdf", content_type="application/pdf"), photo("x.svg", b"<svg/>", "image/svg+xml"),
                photo("page.html", b"<script>", "text/html"), photo("fake.png", content_type="text/plain"),
-               photo("empty.png", b""), photo("big.jpg", b"x" * (5 * 1024 * 1024 + 1), "image/jpeg")]
+               photo("empty.png", b""), photo("big.jpg", b"x" * (4 * 1024 * 1024 + 1), "image/jpeg")]
         for f in bad:
             with self.subTest(file=f.name):
                 self.refuses(svc.create_listing, self.sarah, fields(), [f], field="photos")

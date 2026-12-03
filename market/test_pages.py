@@ -114,6 +114,21 @@ class PostAndEditTests(PageBase):
         self.assertEqual(r.json()["redirect"], f"/market/{item.pk}")
         self.assertEqual((item.seller, item.photos.count()), (self.jordan, 2))
 
+    def test_ajax_post_saves_the_toast_for_the_listing_page(self):
+        # market.js posts the cover this way, then adds the other photos one request at a time.
+        r = self.post_new(files=[photo()], title="Desk lamp")
+        item = Listing.objects.get(title="Desk lamp")
+        self.assertEqual((r.json()["listing"], r.json()["redirect"]), (item.pk, f"/market/{item.pk}"))
+        self.assertIsNone(r.json()["toast"])
+        self.assertEqual(self.client.post(f"/market/{item.pk}/photos", {"photo": photo("b.png")}, **AJAX).status_code, 200)
+        self.assertEqual(item.photos.count(), 2)
+        self.assertContains(self.client.get(f"/market/{item.pk}"), "Listing posted")
+
+    def test_edit_page_reports_photos_that_failed(self):
+        self.client.force_login(self.sarah)
+        self.assertContains(self.client.get(f"/market/{self.fridge.pk}/edit?photos_failed=2"), "2 photos couldn’t upload.")
+        self.assertNotContains(self.client.get(f"/market/{self.fridge.pk}/edit?photos_failed=x"), "couldn’t upload")
+
     def test_plain_form_redirects(self):
         r = self.client.post("/market/new", {**fields(title="Lamp"), "photos": [photo()]})
         self.assertRedirects(r, f"/market/{Listing.objects.get(title='Lamp').pk}", fetch_redirect_response=False)

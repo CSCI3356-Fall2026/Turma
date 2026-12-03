@@ -23,7 +23,7 @@
   // Profile photo: choosing a file only shows a preview; the photo changes when they press "Save photo".
   // Delegated, because the photo options are re-rendered after every change.
   (function () {
-    var MAX = 5 * 1024 * 1024, url = null;
+    var MAX = 4 * 1024 * 1024, url = null;
     function parts(form) {
       return { pick: form.querySelector("[data-photo-pick]"), prev: form.querySelector("[data-photo-preview]"), img: form.querySelector("[data-photo-img]"),
                name: form.querySelector("[data-photo-name]"), err: form.querySelector("[data-photo-error]"), input: form.querySelector("[data-photo-input]") };
@@ -41,7 +41,7 @@
       p.err.hidden = true;
       if (!file) { reset(form); return; }
       if (!/^image\//.test(file.type)) { fail(form, "Choose an image file."); return; }
-      if (file.size > MAX) { fail(form, "Images can be up to 5 MB."); return; }
+      if (file.size > MAX) { fail(form, "Images can be up to 4 MB."); return; }
       if (url) URL.revokeObjectURL(url);
       url = URL.createObjectURL(file);
       p.img.src = url; p.name.textContent = file.name;

@@ -36,7 +36,7 @@ All of these checks are in `market/services.py`. Templates and JavaScript never 
   "O’Neill Library lobby" first, the form's default) and every dorm lobby (`DORM_LOBBIES`, like
   "Vanderslice Hall lobby"). The form shows the campus spots as choices plus "A dorm lobby", where
   you type your hall and pick it from the suggestions (sent as `meetup_spot_dorm`).
-- **Photos:** 1 to 6 per listing. Each is a JPG, PNG, GIF or WebP image of 5 MB or less (SVG is
+- **Photos:** 1 to 6 per listing. Each is a JPG, PNG, GIF or WebP image of 4 MB or less (SVG is
   refused). The first photo (`order` 0) is the cover. A listing can't lose its last photo.
 - **Sold:** the seller marks it sold with an optional buyer (a student), or with none for "Someone
   not on Turma". Sold listings leave Browse but stay viewable and stay on profiles. **Relist**

@@ -105,6 +105,14 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+# Uploads go to the database when one is configured (production on Vercel, whose disk is
+# read-only), and to media/ locally. MEDIA_IN_DB=1 tries the database storage locally.
+_media_in_db = bool(os.environ.get("DATABASE_URL")) or os.environ.get("MEDIA_IN_DB") == "1"
+STORAGES = {
+    "default": {"BACKEND": "core.storage.DatabaseStorage" if _media_in_db
+                else "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
 TEST_RUNNER = "core.test_runner.TempMediaRunner"  # tests write files to a temp folder, not media/
 DATA_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024

@@ -28,7 +28,7 @@ from .forms import clean_interests, clean_profile, clean_year_major, interests_e
 from .models import User
 
 YM_FIELDS = ("class_year", "major", "second_major", "minor")
-MAX_PHOTO_BYTES = 5 * 1024 * 1024
+MAX_PHOTO_BYTES = 4 * 1024 * 1024
 
 
 def _interest_chips(selected) -> list[dict]:
@@ -76,7 +76,7 @@ def _photo_fragments(request: HttpRequest, photo_action: str) -> dict:
 
 @require_POST
 def photo(request: HttpRequest) -> HttpResponse:
-    """Upload a new photo (image, ≤ 5 MB), remove it (initials), or go back to the Google photo."""
+    """Upload a new photo (image, ≤ 4 MB), remove it (initials), or go back to the Google photo."""
     me = request.user
     action = request.POST.get("action", "upload")
     if action == "upload":
@@ -86,7 +86,7 @@ def photo(request: HttpRequest) -> HttpResponse:
         if not (getattr(f, "content_type", "") or "").startswith("image/"):
             return done(request, error="Choose an image file.")
         if f.size > MAX_PHOTO_BYTES:
-            return done(request, error="Images can be up to 5 MB.")
+            return done(request, error="Images can be up to 4 MB.")
         if me.photo:
             me.photo.delete(save=False)
         ext = os.path.splitext(f.name)[1].lower()[:6] or ".jpg"

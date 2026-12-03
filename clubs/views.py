@@ -178,8 +178,8 @@ def photo(request: HttpRequest, club_id: str) -> JsonResponse:
         ext = os.path.splitext(f.name)[1].lower()
         if ext not in (".jpg", ".jpeg", ".png", ".gif", ".webp"):
             return JsonResponse({"error": "Upload a JPG, PNG, GIF or WebP image."}, status=400)
-        if f.size > 5 * 1024 * 1024:
-            return JsonResponse({"error": "Photo must be under 5 MB."}, status=400)
+        if f.size > 4 * 1024 * 1024:
+            return JsonResponse({"error": "Photo must be under 4 MB."}, status=400)
         # Delete the old file so storage doesn't fill with orphans.
         if club.photo:
             club.photo.delete(save=False)
