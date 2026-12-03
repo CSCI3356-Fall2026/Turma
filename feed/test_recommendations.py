@@ -53,6 +53,25 @@ class RecommendationsTests(EventTestBase):
         self.assertEqual(response.context["recommended_clubs"], [matching, popular, other])
         self.assertContains(response, f'href="/clubs/{matching.pk}"')
 
+    def test_all_tab_shows_popular_clubs_by_members_events_and_rsvps(self):
+        members = Club.objects.create(name="Members Club", category="Tech & science")
+        busy = Club.objects.create(name="Busy Club", category="Arts & creativity")
+        quiet = Club.objects.create(name="Quiet Club", category="Arts & creativity")
+        joined = Club.objects.create(name="Joined Club", category="Tech & science")
+        for user in (self.host, self.friend):
+            Membership.objects.create(club=members, user=user)
+        event = make(self.host, host_club_id=busy.pk)  # 1 event + 2 RSVPs = 3 beats 2 members
+        for user in (self.friend, self.stranger):
+            RSVP.objects.create(event=event, user=user)
+        for user in (self.host, self.friend, self.stranger):
+            Membership.objects.create(club=joined, user=user)
+        Membership.objects.create(club=joined, user=self.me)
+
+        response = self.client.get("/")
+        self.assertEqual(response.context["popular_clubs"], [busy, members, quiet])
+        self.assertContains(response, "Popular clubs")
+        self.assertEqual(self.client.get("/", {"past": "1"}).context["popular_clubs"], [])
+
     def test_people_reuse_connection_and_interest_privacy_rules(self):
         self.host.privacy_bio_interests = "connections"
         self.host.major = ""

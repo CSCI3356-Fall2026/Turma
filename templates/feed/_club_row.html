@@ -1,0 +1,15 @@
+{% comment %}A row of club cards on Home: clubs, title, slug (for the heading id), p = m | d.{% endcomment %}
+<section class="stack" aria-labelledby="{{ p }}-{{ slug }}">
+  <div class="row between">
+    <h2 id="{{ p }}-{{ slug }}" class="h3">{{ title }}</h2>
+    <a class="link sm" href="/clubs">Browse clubs</a>
+  </div>
+  <div class="ev-grid">
+    {% for club in clubs %}
+      <a class="card pad item" href="{% url 'club' club.pk %}">
+        {% avatar club extra="sq" %}
+        <div class="grow"><b>{{ club.name }}</b><span class="xs muted">{{ club.category }} · {{ club.member_count|plural_of:"member" }}</span></div>
+      </a>
+    {% endfor %}
+  </div>
+</section>

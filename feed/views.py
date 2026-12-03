@@ -14,7 +14,7 @@ from core.fmt import first_name, greeting
 from events import services as ev_svc
 from events.cards import card_views
 
-from .recommendations import RECOMMENDATION_LIMIT, recommended_clubs, recommended_events
+from .recommendations import RECOMMENDATION_LIMIT, popular_clubs, recommended_clubs, recommended_events
 
 TABS = [("all", "All"), ("for_you", "For you"), ("friends", "Friends")]
 EMPTY = {
@@ -63,6 +63,7 @@ def home(request):
         "cards": card_views(me, events), "filters": filters,
         "show_recommendations": show_recommendations,
         "recommended_clubs": recommended_clubs(me) if show_recommendations else [],
+        "popular_clubs": popular_clubs(me) if tab == "all" and not filters.past and not filters.active else [],
         "suggested_people": suggest_people(me, limit=RECOMMENDATION_LIMIT) if show_recommendations else [],
         "past_view": filters.past, "when_links": when_links(request), "keep": "past=1" if filters.past else "",
     })

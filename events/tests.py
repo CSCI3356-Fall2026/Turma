@@ -179,6 +179,11 @@ class VisibilityTests(EventTestBase):
         self.assertEqual(list(svc.visible_events(self.me)), [])
         self.assertFalse(svc.can_see(self.me, public))
 
+    def test_event_page_has_a_back_link_on_desktop_too(self):
+        self.client.force_login(self.me)
+        r = self.client.get(f"/events/{make(self.host).pk}")
+        self.assertContains(r, 'class="btn sm ghost" style="align-self:flex-start" href="/events" data-back')
+
     def test_past_events_drop_out_of_upcoming(self):
         ev = make(self.host, start=later(0, 0) - timedelta(days=2))
         self.assertNotIn(ev, svc.visible_events(self.me))
