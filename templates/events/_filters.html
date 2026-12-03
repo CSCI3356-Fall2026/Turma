@@ -14,7 +14,10 @@
     <option value="free"{% if filters.price == 'free' %} selected{% endif %}>Free</option>
     <option value="paid"{% if filters.price == 'paid' %} selected{% endif %}>Paid</option>
   </select></label>
-  <label><input type="checkbox" name="spots" value="1"{% if filters.has_spots %} checked{% endif %}> Spots available</label>
+  <label class="row sm">
+    <input type="checkbox" name="spots" value="1"{% if filters.has_spots %} checked{% endif %}>
+    <span>Spots available</span>
+  </label>
   <button class="btn sm">Filter</button>
   <a href="/?tab={{ tab }}{% if filters.past %}&amp;past=1{% endif %}">Clear</a>
 </form>

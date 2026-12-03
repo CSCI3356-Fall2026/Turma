@@ -1,0 +1,37 @@
+{% if show_recommendations %}<h2 class="h3">Recommended events</h2>{% endif %}
+{% if show_recommendations and not cards %}
+  <div class="card pad sm muted">No upcoming events to recommend. <a class="link" href="/">Browse all events</a></div>
+{% else %}
+  {% include "events/_grid.html" %}
+{% endif %}
+
+{% if recommended_clubs %}
+<section class="stack" aria-labelledby="{{ p }}-recommended-clubs">
+  <div class="row between">
+    <h2 id="{{ p }}-recommended-clubs" class="h3">Recommended clubs</h2>
+    <a class="link sm" href="/clubs">Browse clubs</a>
+  </div>
+  <div class="ev-grid">
+    {% for club in recommended_clubs %}
+      <a class="card pad item" href="{% url 'club' club.pk %}">
+        {% avatar club extra="sq" %}
+        <div class="grow"><b>{{ club.name }}</b><span class="xs muted">{{ club.category }} · {{ club.member_count|plural_of:"member" }}</span></div>
+      </a>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if suggested_people %}
+<section class="stack" aria-labelledby="{{ p }}-suggested-people">
+  <div class="row between">
+    <h2 id="{{ p }}-suggested-people" class="h3">People you may know</h2>
+    <a class="link sm" href="/connections?tab=sent">Connections</a>
+  </div>
+  <div class="ev-grid">
+    {% for person in suggested_people %}
+      {% include "messaging/_suggest.html" with x=person %}
+    {% endfor %}
+  </div>
+</section>
+{% endif %}

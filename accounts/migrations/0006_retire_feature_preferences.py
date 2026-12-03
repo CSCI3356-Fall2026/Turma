@@ -17,6 +17,10 @@ def preserve_notifications(apps, schema_editor):
     for prefix in ("/market", "/events", "/clubs", "/calendar", "/search"):
         notices.filter(href__startswith=prefix).delete()
 
+    # Flush deferred foreign-key checks before this migration alters Notification.
+    if schema_editor.connection.vendor == "postgresql":
+        schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+
 
 class Migration(migrations.Migration):
     dependencies = [

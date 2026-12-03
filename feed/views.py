@@ -9,10 +9,12 @@ from django.db.models import Q
 from django.shortcuts import render
 from django.urls import path
 
-from accounts.services import connected_ids
+from accounts.services import connected_ids, suggest_people
 from core.fmt import first_name, greeting
 from events import services as ev_svc
 from events.cards import card_views
+
+from .recommendations import RECOMMENDATION_LIMIT, recommended_clubs, recommended_events
 
 TABS = [("all", "All"), ("for_you", "For you"), ("friends", "Friends")]
 EMPTY = {
@@ -53,10 +55,15 @@ def home(request):
     tab = request.GET.get("tab") if request.GET.get("tab") in dict(TABS) else "all"
     filters = ev_svc.EventFilters.from_querydict(request.GET)
     empty = (EMPTY_PAST if filters.past else EMPTY)[tab]
+    show_recommendations = tab == "for_you" and not filters.past and not filters.active
+    events = recommended_events(me) if show_recommendations else home_events(me, tab, filters)
     return render(request, "feed/home.html", {
         "greeting_line": f"{greeting()}, {first_name(me.name)}",
         "tab": tab, "tabs": TABS, "empty": ("No matching events", "Try changing your filters.") if filters.active else empty,
-        "cards": card_views(me, home_events(me, tab, filters)), "filters": filters,
+        "cards": card_views(me, events), "filters": filters,
+        "show_recommendations": show_recommendations,
+        "recommended_clubs": recommended_clubs(me) if show_recommendations else [],
+        "suggested_people": suggest_people(me, limit=RECOMMENDATION_LIMIT) if show_recommendations else [],
         "past_view": filters.past, "when_links": when_links(request), "keep": "past=1" if filters.past else "",
     })
 

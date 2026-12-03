@@ -100,20 +100,20 @@ def friends(me: User) -> QuerySet[User]:
     return student_users().filter(pk__in=connected_ids(me) - blocked_ids(me))
 
 
-def request_connection(me: User, other: User, note: str = "") -> Connection:
+def request_connection(me: User, other: User, note: str = "", *, listing_id: str | None = None) -> Connection:
     # SQLite has no row locks: a deferred transaction that reads before its first
     # write cannot safely upgrade under contention. Validate outside the write
     # transaction there; unordered uniqueness resolves simultaneous pair creation.
     if not connection.features.has_select_for_update:
-        return _request_connection(me, other, note)
+        return _request_connection(me, other, note, listing_id)
     # Lock in a consistent order on databases with row locks; the unordered unique
     # constraint also protects SQLite and callers outside this service.
     with transaction.atomic():
         list(User.objects.select_for_update().filter(pk__in=[me.pk, other.pk]).order_by("pk"))
-        return _request_connection(me, other, note)
+        return _request_connection(me, other, note, listing_id)
 
 
-def _request_connection(me: User, other: User, note: str) -> Connection:
+def _request_connection(me: User, other: User, note: str, listing_id: str | None) -> Connection:
     if student_users().filter(pk__in=[me.pk, other.pk]).count() != 2:
         raise ServiceError("You can’t connect with this person.")
     rel = relation(me, other)
@@ -142,8 +142,8 @@ def _request_connection(me: User, other: User, note: str) -> Connection:
             # A concurrent request won the pair. Re-evaluate its direction/status.
             if _pair(me, other) is None:
                 raise
-            return _request_connection(me, other, note)
-        ConnectionRequestLog.objects.create(user=me)
+            return _request_connection(me, other, note, listing_id)
+        ConnectionRequestLog.objects.create(user=me, listing_id=listing_id)
         if not demo_request:
             notify(
                 other, "connection_request", f"{me.name} sent you a connection request",

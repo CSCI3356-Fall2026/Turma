@@ -508,6 +508,26 @@ class CalendarPageTests(EventTestBase):
         self.assertIn('href="/calendar">Today</a>', html)
         self.assertIn(", 2 events of yours, 1 other", html)  # the day's label in the grid
 
+    def test_rsvp_syncs_calendar_and_profile_and_links_to_the_host(self):
+        event = make(self.host, title="Campus tour", start=datetime(2025, 10, 20, 12, tzinfo=ET))
+        event_url = f"/events/{event.pk}"
+        calendar_url = "/calendar?date=2025-10-20"
+        profile_url = "/profile?tab=upcoming"
+        host_url = f"/u/{self.host.pk}"
+
+        self.assertTrue(self.client.post(f"{event_url}/rsvp", **FETCH).json()["ok"])
+        self.assertContains(self.client.get(profile_url), f'href="{event_url}"')
+        calendar = self.client.get(calendar_url)
+        self.assertEqual([card.event for card in calendar.context["your_cards"]], [event])
+        self.assertContains(calendar, f'class="ev-host" href="{host_url}"', count=2)
+        self.assertContains(self.client.get(host_url), self.host.name)
+
+        self.assertTrue(self.client.post(f"{event_url}/rsvp/cancel", **FETCH).json()["ok"])
+        self.assertNotContains(self.client.get(profile_url), f'href="{event_url}"')
+        calendar = self.client.get(calendar_url)
+        self.assertEqual(calendar.context["your_cards"], [])
+        self.assertEqual([card.event for card in calendar.context["other_cards"]], [event])
+
     def test_past_day_within_30_days_shows_ended_events(self):
         make(self.host, title="Last week's show", start=datetime(2025, 10, 10, 19, tzinfo=ET))
         html = self.page("?date=2025-10-10")

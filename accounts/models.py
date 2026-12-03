@@ -120,9 +120,12 @@ class Connection(models.Model):
 
 
 class ConnectionRequestLog(models.Model):
-    """Every request sent, for the 20/day anti-spam limit (spec §8.13)."""
+    """Request history for rate limiting and tracking marketplace outreach."""
 
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
+    listing = models.ForeignKey(
+        "market.Listing", on_delete=models.SET_NULL, null=True, blank=True, related_name="+",
+    )
     created_at = models.DateTimeField(default=now)
 
 

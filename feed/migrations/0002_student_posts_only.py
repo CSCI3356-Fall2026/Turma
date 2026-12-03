@@ -10,6 +10,10 @@ import django.db.models.deletion
 def discard_club_only_posts(apps, schema_editor):
     apps.get_model("feed", "Post").objects.using(schema_editor.connection.alias).filter(author_user__isnull=True).delete()
 
+    # Flush deferred foreign-key checks before this migration alters Post.
+    if schema_editor.connection.vendor == "postgresql":
+        schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+
 
 class Migration(migrations.Migration):
     dependencies = [

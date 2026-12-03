@@ -29,6 +29,22 @@ events (All / For you / Friends). Student posts were retired from the interface;
 data and models are kept. Messaging supports direct and group chats between accepted
 connections.
 
+## Deploy to Vercel
+
+1. Connect a hosted Postgres database to the Vercel project and set its pooled
+   `DATABASE_URL` in the **Production** environment. Neon can set this
+   automatically. If the integration supplies `DATABASE_URL_UNPOOLED`, the
+   production build uses it for `manage.py migrate --noinput`.
+2. Set `DJANGO_DEBUG=0`, a generated `DJANGO_SECRET_KEY`,
+   `DJANGO_ALLOWED_HOSTS=turma-weld.vercel.app`, and
+   `SITE_URL=https://turma-weld.vercel.app` in **Production**.
+3. Add `https://turma-weld.vercel.app/auth/google/callback` to the OAuth client's
+   authorized redirect URIs in Google Cloud Console. If you use a separate
+   production client, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in Vercel.
+4. Deploy to Production. Vercel runs the database migrations before publishing
+   the deployment and collects static assets automatically. A fresh database is
+   initialized with the schema. Local SQLite data stays on the local machine.
+
 ## Events
 
 - **Home** (`/`) lists upcoming events as cards: banner (the flyer, or Gasson Hall), date
