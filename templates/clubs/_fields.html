@@ -10,12 +10,12 @@ checks everything again and sends the page back with `error` if something is off
       <span class="xs muted">Optional. Shows in the directory and on the club page.</span>
     </div>
   </div>
-  <form method="post" action="/clubs/{{ club.pk }}/photo" enctype="multipart/form-data" data-ajax data-club-photo-form class="row" style="gap:8px;flex-wrap:wrap">
+  <form method="post" action="/clubs/{{ club.pk }}/photo" enctype="multipart/form-data" data-ajax data-reload data-club-photo-form class="row" style="gap:8px;flex-wrap:wrap">
     {% csrf_token %}<input type="hidden" name="action" value="upload"><input type="hidden" name="_err" value="Couldn't save photo. Try again.">
     <label class="btn sm sec" style="cursor:pointer" data-club-photo-pick>{% icon "image" %}{% if club.photo %}Change photo{% else %}Add photo{% endif %}<input type="file" name="photo" accept="image/*" class="sr-only" data-club-photo-input></label>
   </form>
   {% if club.photo %}
-  <form method="post" action="/clubs/{{ club.pk }}/photo" data-ajax>
+  <form method="post" action="/clubs/{{ club.pk }}/photo" data-ajax data-reload>
     {% csrf_token %}<input type="hidden" name="action" value="remove"><input type="hidden" name="_err" value="Couldn't remove photo. Try again.">
     <button class="btn sm ghost">Remove photo</button>
   </form>
@@ -52,29 +52,14 @@ checks everything again and sends the page back with `error` if something is off
 {% endif %}
 {% if club %}
 <script>
-(function () {
-  var input = document.querySelector("[data-club-photo-input]");
-  var form  = document.querySelector("[data-club-photo-form]");
-  if (!input || !form) return;
-  /* Auto-submit the photo form as soon as the user picks a file. */
+/* Auto-submit a photo form as soon as a file is picked. The page renders this form twice (mobile
+   and desktop), so wire every input, once each. data-reload then refreshes the page to show it. */
+document.querySelectorAll("[data-club-photo-input]:not([data-wired])").forEach(function (input) {
+  input.dataset.wired = "";
   input.addEventListener("change", function () {
     if (!input.files || !input.files[0]) return;
-    if (form.requestSubmit) form.requestSubmit(); else form.submit();
+    if (input.form.requestSubmit) input.form.requestSubmit(); else input.form.submit();
   });
-  /* After a successful upload the JSON carries photo_url — swap the avatar live. */
-  document.addEventListener("turma:done", function (e) {
-    if (!e.detail || e.detail.photo_url === undefined) return;
-    var av = document.querySelector("[data-club-photo-av]");
-    if (!av) return;
-    var url = e.detail.photo_url;
-    if (!url) { window.location.reload(); return; }
-    var img = av.querySelector("img");
-    if (img) { img.src = url + "?t=" + Date.now(); }
-    else {
-      var sp = av.querySelector(".av");
-      if (sp) sp.innerHTML = '<img src="' + url + '" alt="Club photo" style="width:100%;height:100%;border-radius:inherit;object-fit:cover">';
-    }
-  });
-})();
+});
 </script>
 {% endif %}
