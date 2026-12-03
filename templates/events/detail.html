@@ -8,5 +8,5 @@
 {% block mobile %}{% include "events/_detail.html" with p="m" %}{% endblock %}
 {% block m_overlays %}{% include "events/_confirms.html" with p="m" kind="sheet" %}{% endblock %}
 {% block d_body_class %}one{% endblock %}
-{% block desktop %}<div class="col">{% include "events/_detail.html" with p="d" %}</div>{% endblock %}
+{% block desktop %}<div class="col"><a class="btn sm ghost" style="align-self:flex-start" href="/events" data-back>{% icon "back" %}Back</a>{% include "events/_detail.html" with p="d" %}</div>{% endblock %}
 {% block d_overlays %}{% include "events/_confirms.html" with p="d" kind="modal" %}{% endblock %}
