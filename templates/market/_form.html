@@ -9,7 +9,7 @@
   <div class="stack">
     <span class="ev-flabel">Photos <span class="muted" style="font-weight:600">· up to {{ limits.photos }}, {{ limits.photo_mb }} MB each. The first one is the cover.</span></span>
     <label class="mk-drop{% if error_field == 'photos' %} is-err{% endif %}">
-      <input type="file" name="photos" accept="image/jpeg,image/png,image/gif,image/webp" multiple data-mk-photos data-max="{{ limits.photos }}"{% if error_field == 'photos' %} aria-invalid="true"{% endif %}>
+      <input type="file" name="photos" accept="image/jpeg,image/png,image/gif,image/webp" multiple data-mk-photos data-max="{{ limits.photos }}" data-max-bytes="{{ limits.photo_bytes }}"{% if error_field == 'photos' %} aria-invalid="true"{% endif %}>
       <span class="mk-drop-ic" aria-hidden="true">{% icon "camera" %}</span>
       <b>Add photos</b><span class="xs muted">JPG, PNG, GIF or WebP</span>
     </label>

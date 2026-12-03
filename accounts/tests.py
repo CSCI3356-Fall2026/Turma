@@ -232,9 +232,9 @@ class PhotoTests(SeededTestCase):
         self.assertFalse(self.jordan.use_google_photo)
 
     def test_rejects_large_and_non_images(self):
-        big = SimpleUploadedFile("big.png", b"0" * (5 * 1024 * 1024 + 1), content_type="image/png")
+        big = SimpleUploadedFile("big.png", b"0" * (4 * 1024 * 1024 + 1), content_type="image/png")
         r = self.client.post("/profile/photo", {"action": "upload", "photo": big}, **AJAX)
-        self.assertEqual(r.json()["error"], "Images can be up to 5 MB.")
+        self.assertEqual(r.json()["error"], "Images can be up to 4 MB.")
         txt = SimpleUploadedFile("a.txt", b"hi", content_type="text/plain")
         r = self.client.post("/profile/photo", {"action": "upload", "photo": txt}, **AJAX)
         self.assertFalse(r.json()["ok"])

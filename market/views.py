@@ -121,7 +121,7 @@ def mine(request: HttpRequest) -> HttpResponse:
 
 def saved(request: HttpRequest) -> HttpResponse:
     """listings: [Listing] I saved, most recently saved first (sold ones stay) · pursued: [Listing]
-    I messaged a seller about."""
+    I contacted a seller about."""
     return _page(request, "market/saved.html", {
         "listings": svc.saved_by(request.user), "pursued": svc.pursued_by(request.user),
     })
@@ -130,7 +130,7 @@ def saved(request: HttpRequest) -> HttpResponse:
 def detail(request: HttpRequest, listing_id: str) -> HttpResponse:
     """listing · is_seller · relation (me → seller: self | connected | sent | received | none) ·
     sold_to (the buyer, seller only; null for "Someone not on Turma") · is_saved (always false
-    for the seller, who can't save their own listing) · is_pursued (I've messaged the seller about
+    for the seller, who can't save their own listing) · is_pursued (I've contacted the seller about
     it)."""
     item = _listing(request, listing_id)
     seller = svc.is_seller(request.user, item)
@@ -164,7 +164,7 @@ def _form_page(request: HttpRequest, item: Listing | None, values: dict, error: 
         "campus_spots": CAMPUS_SPOTS,
         "dorm_lobbies": DORM_LOBBIES,
         "limits": {"title": svc.TITLE_MAX, "description": svc.DESCRIPTION_MAX, "price_suffix": svc.SUFFIX_MAX,
-                   "price": str(svc.PRICE_MAX), "photos": svc.PHOTOS_MAX, "photo_mb": svc.PHOTO_MAX_BYTES // 2**20},
+                   "price": str(svc.PRICE_MAX), "photos": svc.PHOTOS_MAX, "photo_mb": svc.PHOTO_MAX_BYTES // 2**20, "photo_bytes": svc.PHOTO_MAX_BYTES},
     }, status=400 if error else 200)
 
 
@@ -192,6 +192,11 @@ def new(request: HttpRequest) -> HttpResponse:
         item = svc.create_listing(request.user, values, request.FILES.getlist("photos"))
     except ServiceError as e:
         return _form_page(request, None, values, str(e), getattr(e, "field", ""))
+    if is_ajax(request):
+        # market.js posts the cover this way, uploads the other photos one by one, then opens the
+        # listing; the toast waits for that page.
+        messages.success(request, "Listing posted")
+        return done(request, redirect=f"/market/{item.pk}", listing=item.pk)
     return _saved(request, item, "Listing posted")
 
 
@@ -200,6 +205,10 @@ def edit(request: HttpRequest, listing_id: str) -> HttpResponse:
     if not svc.is_seller(request.user, item):
         raise Http404
     if request.method != "POST":
+        failed = request.GET.get("photos_failed", "")
+        if failed.isdigit() and int(failed):
+            n = int(failed)
+            messages.error(request, f"{n} photo{'s' if n > 1 else ''} couldn’t upload. Add {'them' if n > 1 else 'it'} below.")
         return _form_page(request, item, {k: getattr(item, k) for k in svc.FIELDS})
     values = _posted_values(request)
     try:

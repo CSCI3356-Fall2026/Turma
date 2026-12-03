@@ -113,7 +113,7 @@ class CreateTests(MarketBase):
     def test_photo_type_and_size(self):
         bad = [photo("notes.pdf", content_type="application/pdf"), photo("x.svg", b"<svg/>", "image/svg+xml"),
                photo("page.html", b"<script>", "text/html"), photo("fake.png", content_type="text/plain"),
-               photo("empty.png", b""), photo("big.jpg", b"x" * (5 * 1024 * 1024 + 1), "image/jpeg")]
+               photo("empty.png", b""), photo("big.jpg", b"x" * (4 * 1024 * 1024 + 1), "image/jpeg")]
         for f in bad:
             with self.subTest(file=f.name):
                 self.refuses(svc.create_listing, self.sarah, fields(), [f], field="photos")
@@ -384,7 +384,7 @@ class ContactSellerTests(MarketBase):
         self.assertEqual((t, outcome), (None, "requested"))
         c = Connection.objects.get(from_user=self.jordan, to_user=self.sarah)
         self.assertEqual((c.status, c.note), (Connection.PENDING, "About “Mini-fridge”: Is it cold?"))
-        self.assertFalse(svc.is_pursued(self.jordan, self.fridge))
+        self.assertTrue(svc.is_pursued(self.jordan, self.fridge))
         self.refuses(svc.contact_seller, self.jordan, self.fridge, "Again?", contains="still pending")
 
     def test_seller_already_asked_me_so_sending_accepts_and_messages(self):
@@ -408,10 +408,10 @@ class ContactSellerTests(MarketBase):
     def test_pursued_by_newest_first_each_once_sold_stays_blocks_hidden(self):
         from accounts.services import block
         self.connect(self.jordan, self.sarah)
-        self.connect(self.jordan, self.riley)
         bike = self.make(seller=self.riley, title="Bike")
         svc.contact_seller(self.jordan, self.fridge, "fridge?")
         svc.contact_seller(self.jordan, bike, "bike?")
+        self.assertEqual(svc.pursued_by(self.jordan), [bike, self.fridge])
         svc.contact_seller(self.jordan, self.fridge, "fridge again")
         self.assertEqual(svc.pursued_by(self.jordan), [self.fridge, bike])
         self.assertEqual(svc.pursued_by(self.sarah), [])  # the seller's replies don't count
@@ -419,6 +419,15 @@ class ContactSellerTests(MarketBase):
         self.assertEqual([x.status for x in svc.pursued_by(self.jordan)], ["sold", "available"])
         block(self.riley, self.jordan)
         self.assertEqual(svc.pursued_by(self.jordan), [self.fridge])
+
+    def test_deleting_the_listing_keeps_the_request_for_rate_limiting(self):
+        from accounts.models import ConnectionRequestLog
+
+        svc.contact_seller(self.jordan, self.fridge, "hi")
+        svc.delete_listing(self.sarah, self.fridge)
+
+        self.assertEqual(svc.pursued_by(self.jordan), [])
+        self.assertIsNone(ConnectionRequestLog.objects.get(user=self.jordan).listing_id)
 
     def test_deleting_the_listing_keeps_the_message(self):
         self.connect(self.jordan, self.sarah)

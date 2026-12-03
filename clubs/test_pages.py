@@ -373,7 +373,7 @@ class PhotoTests(ClubBase):
     def test_only_images_under_5_mb(self):
         self.client.force_login(self.maya)
         self.assertEqual(self.upload(name="page.html", data=b"<script>").status_code, 400)
-        self.assertEqual(self.upload(data=b"x" * (5 * 1024 * 1024 + 1)).status_code, 400)
+        self.assertEqual(self.upload(data=b"x" * (4 * 1024 * 1024 + 1)).status_code, 400)
         r = self.client.post(f"/clubs/{self.club.pk}/photo", {"action": "upload"})
         self.assertEqual(r.status_code, 400)
 

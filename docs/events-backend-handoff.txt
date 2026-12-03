@@ -54,7 +54,7 @@ Event
   price          Decimal (0 = free), price_note ≤ 60 chars ("Pizza provided", "Bring cash")
   capacity       int or null (null = unlimited)
   visibility     "public" | "connections" | "members"
-  flyer          optional image upload (media/flyers/), ≤ 5 MB
+  flyer          optional image upload (media/flyers/), ≤ 4 MB
   created_by     the student who posted it (always set; deleting them deletes the event)
   host_club_id   string club/group id or null (see section 7)
   created_at, updated_at
@@ -111,7 +111,7 @@ Create / edit / delete
   Validation rules: title and location required; end after start; start in the future (on edit,
   only when start changes); 1–3 valid interest tags; price $0–$9,999; capacity ≥ 1 and not
   below the current going count; "members" visibility requires a host club; host club requires
-  can_post_for; only the creator may remove the host club; flyer must be an image ≤ 5 MB.
+  can_post_for; only the creator may remove the host club; flyer must be an image ≤ 4 MB.
 
 RSVP
   rsvp(me, ev) -> "going" | "waitlist"      safe to repeat; refuses past events, the creator,

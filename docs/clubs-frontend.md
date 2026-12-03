@@ -69,7 +69,7 @@ All templates reside in `templates/clubs/` and extend `base.html`:
 ### C. Club Profile Picture Upload
 - Added `photo` (`FileField` in `club_photos/`) and `photo_url` property to the `Club` model (`clubs/migrations/0004_club_photo.py`).
 - **Endpoint**: `POST /clubs/<id>/photo` (officers only).
-  - `action=upload`: Accepts JPG, PNG, GIF, WebP under 5 MB. Deletes old photo before saving new one.
+  - `action=upload`: Accepts JPG, PNG, GIF, WebP under 4 MB. Deletes old photo before saving new one.
   - `action=remove`: Clears photo and reverts club avatar to color/initials.
 - **Interactive UI**: Located on `/clubs/<id>/edit`. Selecting a file auto-submits via AJAX and immediately updates the avatar preview in-place without losing form input state.
 

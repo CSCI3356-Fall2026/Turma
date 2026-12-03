@@ -21,7 +21,7 @@ from core.interests import INTERESTS
 from .hosting import directory
 from .models import CONNECTIONS, MAX_EVENT_TAGS, MEMBERS, PUBLIC, RSVP, VISIBILITY_CHOICES, Event, WaitlistEntry
 
-MAX_FLYER_BYTES = 5 * 1024 * 1024
+MAX_FLYER_BYTES = 4 * 1024 * 1024
 MAX_PRICE = Decimal("10000")
 LATEST_START = time(22, 30)  # events start by 10:30pm Boston time and end the same day
 # Ended events stay viewable (the "Past" lists) for this long, then purge_expired() deletes them.
@@ -300,7 +300,7 @@ def validate_event(me: User, data: EventInput, existing: Event | None = None) ->
     flyer = data.flyer
     if flyer is not None:
         if getattr(flyer, "size", 0) > MAX_FLYER_BYTES:
-            errors["flyer"] = "Flyers must be 5 MB or smaller."
+            errors["flyer"] = "Flyers must be 4 MB or smaller."
         elif not (getattr(flyer, "content_type", "") or "").startswith("image/"):
             errors["flyer"] = "Flyers must be an image."
     return errors
