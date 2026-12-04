@@ -45,11 +45,15 @@ def visible_users(me: User) -> QuerySet[User]:
 
 def block(me: User, other: User) -> None:
     """Block: removes any connection or request and hides each from the other."""
+    from events.models import Event
+    from events.services import release_inaccessible_rsvps
+
     with transaction.atomic():
         me.blocked.add(other)
         Connection.objects.filter(
             Q(from_user=me, to_user=other) | Q(from_user=other, to_user=me)
         ).delete()
+        release_inaccessible_rsvps(Event.objects.filter(created_by__in=[me, other]), me, other)
 
 
 def unblock(me: User, other: User) -> None:
@@ -189,9 +193,16 @@ def cancel_connection(me: User, c: Connection) -> None:
 
 def remove_connection(me: User, other: User) -> None:
     """Ends the connection. Existing DMs become read-only (enforced in messaging.services)."""
-    Connection.objects.filter(
-        Q(from_user=me, to_user=other) | Q(from_user=other, to_user=me), status=Connection.ACCEPTED
-    ).delete()
+    from events.models import CONNECTIONS, Event
+    from events.services import release_inaccessible_rsvps
+
+    with transaction.atomic():
+        removed, _ = Connection.objects.filter(
+            Q(from_user=me, to_user=other) | Q(from_user=other, to_user=me), status=Connection.ACCEPTED
+        ).delete()
+        if removed:
+            events = Event.objects.filter(created_by__in=[me, other], visibility=CONNECTIONS)
+            release_inaccessible_rsvps(events, me, other)
 
 
 def received_requests(me: User) -> QuerySet[Connection]:

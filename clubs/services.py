@@ -219,7 +219,18 @@ def leave(me: User, club: Club) -> None:
     m = _require_member(me, club)
     if m.role == Membership.PRESIDENT:
         raise ServiceError("Make someone else president before you leave, or delete the club.")
-    m.delete()
+    _remove_membership(m)
+
+
+def _remove_membership(member: Membership) -> None:
+    from events.models import PUBLIC, Event
+    from events.services import release_inaccessible_rsvps
+
+    events = Event.objects.filter(host_club_id=member.club_id).exclude(visibility=PUBLIC)
+    user = member.user
+    with transaction.atomic():
+        member.delete()
+        release_inaccessible_rsvps(events, user)
 
 
 # ---------------------------------------------------------------- officer tools
@@ -257,7 +268,7 @@ def remove_member(me: User, club: Club, user: User) -> None:
         raise ServiceError("The president can’t be removed.")
     if target.role == Membership.OFFICER and mine.role != Membership.PRESIDENT:
         raise ServiceError("Only the president can remove an officer.")
-    target.delete()
+    _remove_membership(target)
 
 
 def set_role(me: User, club: Club, user: User, role: str, title: str = "") -> Membership:
