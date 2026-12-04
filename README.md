@@ -111,6 +111,16 @@ services, pages, or actions.
 .venv/bin/python manage.py check
 .venv/bin/python manage.py makemigrations --check --dry-run
 .venv/bin/python manage.py test --noinput
+node --test tests/js/connections.test.cjs
+```
+
+Browser tests (`turma/test_browser.py`, real Chromium via Playwright) run as part of the suite
+once Playwright is installed, and are skipped otherwise:
+
+```bash
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/python -m playwright install chromium
+HEADED=1 .venv/bin/python manage.py test turma.test_browser  # watch the browser
 ```
 
 - [Architecture](docs/ARCHITECTURE.md)

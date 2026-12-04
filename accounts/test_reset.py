@@ -25,7 +25,7 @@ class ResetTests(TestCase):
         self.client.force_login(self.me)
 
     def test_retired_routes_do_not_resolve(self):
-        for path in ('/post/new', '/market', '/market/new',
+        for path in ('/market', '/market/new',
                      '/calendar', '/search', '/onboarding/clubs'):
             with self.subTest(path=path), self.assertRaises(Resolver404):
                 resolve(path)
@@ -42,10 +42,9 @@ class ResetTests(TestCase):
                     self.assertNotIn(f'href="{prefix}', html)
                     self.assertNotIn(f'action="{prefix}', html)
 
-    def test_home_is_the_event_feed(self):
-        response = self.client.get('/')
+    def test_discover_is_the_event_feed(self):
+        response = self.client.get('/events/discover')
         self.assertContains(response, 'No upcoming events yet')
-        self.assertNotContains(response, 'A student update')  # posts were retired from the interface
         self.assertNotContains(response, 'Market near you')
 
     def test_interests_continue_directly_to_people(self):

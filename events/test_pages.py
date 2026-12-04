@@ -65,7 +65,7 @@ class CardStateTests(EventTestBase):
         super().setUp()
         self.client.force_login(self.me)
 
-    def page(self, url="/"):
+    def page(self, url="/events/discover"):
         return self.client.get(url).content.decode()
 
     def test_card_basics(self):
