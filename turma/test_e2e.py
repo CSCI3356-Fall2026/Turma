@@ -14,14 +14,15 @@ from clubs.models import Club
 from core import clock
 from events.models import RSVP, Event
 from events.tests import form as event_form
-from feed.models import Post
+from market.models import Listing
 from messaging.models import Message, Thread
 
 FETCH = {"HTTP_X_REQUESTED_WITH": "fetch"}
 
 PAGES = [
-    "/", "/?tab=friends", "/?tab=suggested", "/post/new",
-    "/events", "/events/discover", "/events/discover?tab=for_you", "/events/discover?tab=friends", "/events/new",
+    "/", "/?tab=for_you", "/?tab=friends", "/?past=1",
+    "/events", "/events/new", "/calendar",
+    "/market", "/market/mine", "/market/saved", "/market/new",
     "/clubs", "/clubs/new", "/messages", "/messages?new=1", "/connections",
     "/profile", "/profile/edit", "/settings", "/settings/privacy", "/settings/verification",
     "/settings/blocked", "/settings/safety", "/credits",
@@ -56,10 +57,11 @@ class SignedOutTests(SeededE2E):
                 self.assertEqual(self.client.get(path).status_code, 200)
 
     def test_actions_refuse_signed_out(self):
-        for path in ("/post/new", "/posts/p_mateo/like", "/events/create", "/clubs/c_run/join", "/people/u_mateo/dm"):
+        events = Event.objects.count()
+        for path in ("/events/create", "/clubs/c_run/join", "/people/u_mateo/dm", "/market/new"):
             with self.subTest(path=path):
                 self.assertEqual(self.client.post(path).status_code, 302)
-        self.assertFalse(Post.objects.exclude(pk__in=["p_mateo", "p_amara"]).exists())
+        self.assertEqual(Event.objects.count(), events)
 
 
 class SmokeCrawlTests(SeededE2E):
@@ -69,6 +71,7 @@ class SmokeCrawlTests(SeededE2E):
         return ([f"/u/{u.pk}" for u in User.objects.filter(is_superuser=False).exclude(pk=self.jordan.pk)]
                 + [f"/clubs/{c.pk}" for c in Club.objects.all()]
                 + [f"/events/{e.pk}" for e in Event.objects.all()]
+                + [f"/market/{item.pk}" for item in Listing.objects.all()]
                 + [f"/messages/{t.pk}" for t in Thread.objects.filter(participants=self.jordan)])
 
     def test_all_pages_render(self):
@@ -109,7 +112,7 @@ class SmokeCrawlTests(SeededE2E):
 
 
 class NewStudentJourneyTests(SeededE2E):
-    """A brand-new student signs in, onboards, connects, chats, joins a club, RSVPs and posts."""
+    """A brand-new student signs in, onboards, connects, chats, joins a club, RSVPs and saves a listing."""
 
     def test_full_journey(self):
         c = self.client
@@ -132,7 +135,7 @@ class NewStudentJourneyTests(SeededE2E):
         riley.refresh_from_db()
         self.assertFalse(riley.needs_onboarding)
         self.assertTrue(riley.onboarding_complete)
-        self.assertContains(c.get("/"), "Share something with BC")
+        self.assertEqual(c.get("/").status_code, 200)
 
         # 3. Connect with Jordan; Jordan is notified and accepts.
         self.assertEqual(c.post("/people/u_jordan/connect", **FETCH).json()["state"], "sent")
@@ -171,26 +174,20 @@ class NewStudentJourneyTests(SeededE2E):
         self.assertTrue(RSVP.objects.filter(event_id=event_id, user=riley).exists())
         self.assertContains(c.get("/events"), "Hack night")
 
-        # 7. Riley posts; Jordan (a connection) sees it, likes and comments.
-        self.assertRedirects(c.post("/post/new", {"body": "First post from Riley", "tags": ["Coding"]}), "/",
-                             fetch_redirect_response=False)
-        post = Post.objects.get(author_user=riley)
-        self.as_user(self.jordan)
-        self.assertContains(c.get("/?tab=friends"), "First post from Riley")
-        self.assertTrue(c.post(f"/posts/{post.pk}/like", **FETCH).json()["liked"])
-        self.assertTrue(c.post(f"/posts/{post.pk}/comment", {"text": "Welcome!"}, **FETCH).json()["ok"])
-        self.as_user(riley)
-        self.assertContains(c.get("/"), "Welcome!")
+        # 7. Riley saves a marketplace listing and finds it under Saved.
+        listing = Listing.objects.exclude(seller=riley).first()
+        self.assertEqual(c.post(f"/market/{listing.pk}/save", **FETCH).status_code, 200)
+        self.assertContains(c.get("/market/saved"), listing.title)
 
-        # 8. Riley cancels the RSVP, leaves the club, blocks Jordan → Jordan loses access to Riley's content.
+        # 8. Riley cancels the RSVP, leaves the club and blocks Jordan.
         self.assertEqual(c.post(f"/events/{event_id}/rsvp/cancel", **FETCH).status_code, 200)
         self.assertFalse(RSVP.objects.filter(event_id=event_id, user=riley).exists())
         self.assertEqual(c.post("/clubs/c_code/leave", **FETCH).status_code, 200)
         self.assertEqual(c.get(f"/events/{event_id}").status_code, 404)  # members-only, no longer a member
         self.assertEqual(c.post("/people/u_jordan/block", **FETCH).status_code, 200)
+        self.assertEqual(c.get(thread_url).status_code, 404)  # the DM is gone for both sides
         self.as_user(self.jordan)
-        self.assertNotContains(c.get("/?tab=friends"), "First post from Riley")
-        self.assertEqual(c.post(f"/posts/{post.pk}/like").status_code, 404)
+        self.assertEqual(c.get(f"/u/{riley.pk}").status_code, 404)
 
         # 9. Riley signs out → gated again.
         self.as_user(riley)
@@ -209,9 +206,9 @@ class FailModeMutationTests(SeededE2E):
     def test_no_writes_in_fail_mode(self):
         self.as_user(self.jordan)
         self.client.get("/?fail=1")
-        counts = (Post.objects.count(), Message.objects.count(), RSVP.objects.count(), Event.objects.count())
-        for path, data in (("/post/new", {"body": "x"}), ("/messages/t_mateo/send", {"text": "x"}),
+        counts = (Listing.objects.count(), Message.objects.count(), RSVP.objects.count(), Event.objects.count())
+        for path, data in (("/clubs/c_chess/join", {}), ("/messages/t_mateo/send", {"text": "x"}),
                            ("/events/e_mini_hack/rsvp", {}), ("/events/create", event_form())):
             with self.subTest(path=path):
                 self.assertEqual(self.client.post(path, data, **FETCH).status_code, 503)
-        self.assertEqual(counts, (Post.objects.count(), Message.objects.count(), RSVP.objects.count(), Event.objects.count()))
+        self.assertEqual(counts, (Listing.objects.count(), Message.objects.count(), RSVP.objects.count(), Event.objects.count()))

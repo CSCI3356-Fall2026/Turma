@@ -3,10 +3,9 @@ Actions come first so /events/create etc. never reach the event page route."""
 
 from django.urls import path
 
-from . import actions, views, discover
+from . import actions, views
 
 urlpatterns = [
-    path("events/discover", discover.discover_events, name="event_discover"),
     path("events/create", actions.create, name="event_create"),
     path("events/<str:event_id>/edit", views.edit_event, name="event_edit"),  # GET form, POST actions.edit
     path("events/<str:event_id>/delete", actions.delete, name="event_delete"),

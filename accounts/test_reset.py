@@ -25,7 +25,7 @@ class ResetTests(TestCase):
         self.client.force_login(self.me)
 
     def test_retired_routes_do_not_resolve(self):
-        for path in ('/search', '/onboarding/clubs'):  # /calendar and /market came back; posts are on Home again
+        for path in ('/post/new', '/search', '/onboarding/clubs'):  # /calendar came back in the Calendar page
             with self.subTest(path=path), self.assertRaises(Resolver404):
                 resolve(path)
 
@@ -45,9 +45,10 @@ class ResetTests(TestCase):
         self.assertEqual(resolve('/calendar').url_name, 'calendar')
         self.assertIn('href="/calendar"', self.client.get('/').content.decode())
 
-    def test_discover_is_the_event_feed(self):
-        response = self.client.get('/events/discover')
+    def test_home_is_the_event_feed(self):
+        response = self.client.get('/')
         self.assertContains(response, 'No upcoming events yet')
+        self.assertNotContains(response, 'A student update')  # posts were retired from the interface
         self.assertNotContains(response, 'Market near you')
 
     def test_interests_continue_directly_to_people(self):

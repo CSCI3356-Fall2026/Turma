@@ -67,7 +67,7 @@ class CardStateTests(EventTestBase):
         super().setUp()
         self.client.force_login(self.me)
 
-    def page(self, url="/events/discover"):
+    def page(self, url="/"):
         return self.client.get(url).content.decode()
 
     def test_card_basics(self):
@@ -357,7 +357,7 @@ class ClubHostingTests(EventTestBase):
         self.assertTrue(r.json()["ok"])
         ev = Event.objects.get(pk=r.json()["event_id"])
         self.assertEqual(ev.host_club_id, "c_test")
-        html = self.client.get("/events/discover").content.decode()
+        html = self.client.get("/").content.decode()
         self.assertIn('href="/clubs/c_test"', html)
         self.assertIn(">Test Running Club<", html)
 
@@ -382,7 +382,7 @@ class ClubHostingTests(EventTestBase):
 
 
 class PastViewTests(EventTestBase):
-    """A fresh account's Past views: Discover ?past=1, the My Events Past tab and the profile switch."""
+    """A fresh account's Past views: Home ?past=1, the My Events Past tab and the profile switch."""
 
     def setUp(self):
         super().setUp()
@@ -391,35 +391,35 @@ class PastViewTests(EventTestBase):
         self.upcoming = make(self.host, title="Upcoming trivia")
         self.expired = make(self.host, title="Long gone", start=ago(40))
 
-    def test_discover_switches_between_upcoming_and_past(self):
-        html = self.client.get("/events/discover").content.decode()
+    def test_home_switches_between_upcoming_and_past(self):
+        html = self.client.get("/").content.decode()
         self.assertIn('title="Upcoming trivia"', html)
         self.assertNotIn('title="Recent concert"', html)
-        self.assertIn('href="/events/discover?past=1"', html)
-        html = self.client.get("/events/discover?past=1").content.decode()
+        self.assertIn('href="/?past=1"', html)
+        html = self.client.get("/?past=1").content.decode()
         self.assertIn('title="Recent concert"', html)
         self.assertNotIn('title="Upcoming trivia"', html)
         self.assertNotIn("Long gone", html)
         self.assertIn('class="ev-card is-past"', html)
         self.assertIn("Ended", html)
-        self.assertIn('<a href="/events/discover?past=1" class="on" aria-current="page">Past 30 days</a>', html)
-        self.assertIn('href="/events/discover?tab=for_you&amp;past=1"', html)  # tabs keep the Past view
+        self.assertIn('<a href="/?past=1" class="on" aria-current="page">Past 30 days</a>', html)
+        self.assertIn('href="/?tab=for_you&amp;past=1"', html)  # tabs keep the Past view
         self.assertIn('<input type="hidden" name="past" value="1">', html)  # and so does the filter form
 
-    def test_discover_past_keeps_tab_and_filters_and_has_its_own_empty_state(self):
-        html = self.client.get("/events/discover?tab=all&q=nothing-matches&past=1").content.decode()
+    def test_home_past_keeps_tab_and_filters_and_has_its_own_empty_state(self):
+        html = self.client.get("/?tab=all&q=nothing-matches&past=1").content.decode()
         self.assertIn("No matching events", html)
-        self.assertIn('href="/events/discover?tab=all&amp;q=nothing-matches"', html)  # back to Upcoming, same filters
+        self.assertIn('href="/?tab=all&amp;q=nothing-matches"', html)  # back to Upcoming, same filters
         Event.objects.all().delete()
-        html = self.client.get("/events/discover?past=1").content.decode()
+        html = self.client.get("/?past=1").content.decode()
         self.assertIn("No past events", html)
         self.assertIn("See upcoming events", html)
         self.assertNotIn("Create an event</a>", html)
 
-    def test_discover_friends_tab_includes_past_events(self):
+    def test_home_friends_tab_includes_past_events(self):
         RSVP.objects.create(event=self.recent, user=self.friend)
         Connection.objects.create(from_user=self.me, to_user=self.friend, status="accepted")
-        self.assertIn('title="Recent concert"', self.client.get("/events/discover?tab=friends&past=1").content.decode())
+        self.assertIn('title="Recent concert"', self.client.get("/?tab=friends&past=1").content.decode())
 
     def test_my_events_past_tab(self):
         hosted = make(self.me, title="My workshop", start=ago(5))

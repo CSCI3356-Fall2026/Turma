@@ -1,9 +1,5 @@
-from django.urls import path
+"""Home ("/"). Student posts were retired from the interface; see feed/views.py."""
 
-from . import actions, views
+from . import views
 
-urlpatterns = [
-    path("posts/<str:post_id>/like", actions.like, name="like"),
-    path("posts/<str:post_id>/comment", actions.comment, name="comment"),
-    *views.urlpatterns,
-]
+urlpatterns = [*views.urlpatterns]

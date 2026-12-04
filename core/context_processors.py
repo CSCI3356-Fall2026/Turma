@@ -19,8 +19,6 @@ def _active(path: str) -> tuple[str, str]:
         return "connections", "connections"
     if path.startswith("/messages"):
         return "messages", "messages"
-    if path.startswith("/events/discover"):
-        return "events", "discover"
     if path.startswith("/events"):
         return "events", "events"
     if path.startswith("/calendar"):  # no tab bar slot: reached from My Events on mobile

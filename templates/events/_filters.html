@@ -1,17 +1,15 @@
-<details>
-<summary class="btn sm ghost">{% icon "filter" %}Filters</summary>
-<form method="get" action="/events/discover" class="card pad stack">
+<form method="get" action="/" class="card pad row wrap">
   <input type="hidden" name="tab" value="{{ tab }}">
   {% if filters.past %}<input type="hidden" name="past" value="1">{% endif %}
-  <label class="f">Search <input type="search" name="q" value="{{ filters.q }}" placeholder="Search events"></label>
-  <label class="f">When <select name="when">
+  <label>Search <input type="search" name="q" value="{{ filters.q }}" placeholder="Search events"></label>
+  <label>When <select name="when">
     <option value="">Any time</option>
     <option value="today"{% if filters.when == 'today' %} selected{% endif %}>Today</option>
     <option value="this_week"{% if filters.when == 'this_week' %} selected{% endif %}>This week</option>
     <option value="weekend"{% if filters.when == 'weekend' %} selected{% endif %}>This weekend</option>
     <option value="next_week"{% if filters.when == 'next_week' %} selected{% endif %}>Next week</option>
   </select></label>
-  <label class="f">Price <select name="price">
+  <label>Price <select name="price">
     <option value="">Any price</option>
     <option value="free"{% if filters.price == 'free' %} selected{% endif %}>Free</option>
     <option value="paid"{% if filters.price == 'paid' %} selected{% endif %}>Paid</option>
@@ -20,6 +18,6 @@
     <input type="checkbox" name="spots" value="1"{% if filters.has_spots %} checked{% endif %}>
     <span>Spots available</span>
   </label>
-  <div class="row"><button class="btn sm">Apply filters</button><a class="link sm" href="/events/discover?tab={{ tab }}{% if filters.past %}&amp;past=1{% endif %}">Clear</a></div>
+  <button class="btn sm">Filter</button>
+  <a href="/?tab={{ tab }}{% if filters.past %}&amp;past=1{% endif %}">Clear</a>
 </form>
-</details>

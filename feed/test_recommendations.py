@@ -12,7 +12,7 @@ class RecommendationsTests(EventTestBase):
         self.client.force_login(self.me)
 
     def page(self, **filters):
-        return self.client.get("/events/discover", {"tab": "for_you", **filters})
+        return self.client.get("/", {"tab": "for_you", **filters})
 
     def test_events_rank_exact_then_related_and_skip_ineligible_events(self):
         related = make(self.host, interest_tags=["Robotics"], start=later(1))
@@ -67,10 +67,10 @@ class RecommendationsTests(EventTestBase):
             Membership.objects.create(club=joined, user=user)
         Membership.objects.create(club=joined, user=self.me)
 
-        response = self.client.get("/events/discover")
+        response = self.client.get("/")
         self.assertEqual(response.context["popular_clubs"], [busy, members, quiet])
         self.assertContains(response, "Popular clubs")
-        self.assertEqual(self.client.get("/events/discover", {"past": "1"}).context["popular_clubs"], [])
+        self.assertEqual(self.client.get("/", {"past": "1"}).context["popular_clubs"], [])
 
     def test_people_reuse_connection_and_interest_privacy_rules(self):
         self.host.privacy_bio_interests = "connections"

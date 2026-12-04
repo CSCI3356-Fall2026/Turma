@@ -1,7 +1,7 @@
 """Browser end-to-end tests: real Chromium (Playwright) against a live Django server.
 
-Covers what the test client can't: the JavaScript in static/js (ajax forms, optimistic likes,
-tabs, overlays, confirm sheets, chat sending) and console errors on every main page.
+Covers what the test client can't: the JavaScript in static/js (ajax forms, confirm sheets,
+the marketplace save toggle, chat sending) and console errors on every main page.
 
 Setup (once):  .venv/bin/pip install -r requirements-dev.txt && .venv/bin/python -m playwright install chromium
 Run:           .venv/bin/python manage.py test turma.test_browser
@@ -22,7 +22,7 @@ from clubs.models import Membership
 from core import clock
 from events.models import RSVP
 from events.tests import make
-from feed.models import Post, PostComment
+from market.models import Listing, SavedListing
 from messaging.models import Message
 
 try:
@@ -87,7 +87,7 @@ class BrowserTestCase(StaticLiveServerTestCase):
 
 class PageLoadTests(BrowserTestCase):
     def test_main_pages_load_without_js_errors(self):
-        for path in ("/", "/events", "/events/discover", "/clubs", "/clubs/c_run", "/messages", "/messages/t_mateo",
+        for path in ("/", "/events", "/calendar", "/market", "/clubs", "/clubs/c_run", "/messages", "/messages/t_mateo",
                      "/connections", "/profile", "/settings", "/events/e_tempo_run", "/u/u_mateo"):
             with self.subTest(path=path):
                 response = self.page.goto(self.live_server_url + path)
@@ -100,54 +100,10 @@ class PageLoadTests(BrowserTestCase):
         self.assertIn("/welcome", self.page.url)
 
 
-class HomeFeedTests(BrowserTestCase):
-    def test_like_updates_instantly_and_saves(self):
-        self.go("/")
-        like = self.page.locator("#d-post-p_mateo button[aria-label=Like]")
-        before = int(like.locator("b").inner_text())
-        like.click()
-        expect(like).to_have_attribute("aria-pressed", "true")
-        expect(like.locator("b")).to_have_text(str(before + 1))
-        self.wait_for(lambda: Post.objects.get(pk="p_mateo").liked_by.filter(pk="u_jordan").exists(), "like saved")
-        like.click()
-        expect(like).to_have_attribute("aria-pressed", "false")
-        self.wait_for(lambda: not Post.objects.get(pk="p_mateo").liked_by.exists(), "unlike saved")
-
-    def test_comment_appends_without_reload(self):
-        self.go("/")
-        self.page.locator("#d-post-p_mateo [data-toggle='d-cmts-p_mateo']").click()
-        box = self.page.locator("#d-cmts-p_mateo")
-        expect(box).to_be_visible()
-        box.locator("input[name=text]").fill("See you at 7")
-        box.locator("button[aria-label='Send comment']").click()
-        expect(box.get_by_text("See you at 7")).to_be_visible()
-        expect(box.locator("input[name=text]")).to_have_value("")  # data-reset
-        expect(self.page.locator("#d-post-p_mateo .cmt-count-p_mateo")).to_have_text("2")
-        self.assertTrue(PostComment.objects.filter(author=self.jordan, text="See you at 7").exists())
-
-    def test_compose_shows_error_then_posts(self):
-        self.go("/")
-        self.page.locator(".composer button[data-open='d-newpost']").click()
-        modal = self.page.locator("#d-newpost")
-        expect(modal).to_be_visible()
-        modal.get_by_role("button", name="Post", exact=True).click()
-        expect(modal.get_by_text("Write something or paste a link.")).to_be_visible()
-        modal.locator("#d-post-body").fill("Browser-made post")
-        modal.get_by_role("button", name="Post", exact=True).click()
-        expect(self.page.locator("#d-feed-all").get_by_text("Browser-made post")).to_be_visible()
-        self.assertTrue(Post.objects.filter(author_user=self.jordan, body="Browser-made post").exists())
-
-    def test_tabs_switch_panels(self):
-        self.go("/")
-        self.page.locator("[data-home-tabs] [data-tab='d-feed-friends']").first.click()
-        expect(self.page.locator("#d-feed-friends")).to_be_visible()
-        expect(self.page.locator("#d-feed-all")).to_be_hidden()
-
-
 class EventTests(BrowserTestCase):
     def test_rsvp_then_cancel_through_confirm(self):
         ev = make(User.objects.get(pk="u_maya"), title="Browser RSVP night", capacity=10)
-        self.go("/events/discover")
+        self.go("/")
         card = self.page.locator(f"#d-ev-{ev.pk}")
         card.get_by_role("button", name="RSVP to Browser RSVP night").click()
         self.wait_for(lambda: RSVP.objects.filter(event=ev, user=self.jordan).exists(), "RSVP saved")
@@ -166,6 +122,19 @@ class ClubTests(BrowserTestCase):
         self.go("/clubs/c_chess")
         self.page.locator("form[action='/clubs/c_chess/join'] button:visible").click()
         self.wait_for(lambda: Membership.objects.filter(club_id="c_chess", user=self.jordan).exists(), "membership")
+
+
+class MarketplaceTests(BrowserTestCase):
+    def test_save_toggles_in_place(self):
+        listing = Listing.objects.exclude(seller=self.jordan).filter(sold_at__isnull=True).first()
+        self.go(f"/market/{listing.pk}")
+        save = self.page.locator(f"form[data-id='{listing.pk}'] button:visible")
+        save.click()
+        expect(save).to_have_attribute("aria-pressed", "true")
+        self.wait_for(lambda: SavedListing.objects.filter(listing=listing, user=self.jordan).exists(), "saved")
+        save.click()
+        expect(save).to_have_attribute("aria-pressed", "false")
+        self.wait_for(lambda: not SavedListing.objects.filter(listing=listing, user=self.jordan).exists(), "unsaved")
 
 
 class MessagingTests(BrowserTestCase):

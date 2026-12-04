@@ -7,7 +7,6 @@
 {% endblock %}
 
 {% block mobile %}
-<a href="/events/discover">Discover events</a>
 {% include "events/_tabs.html" with base="/events" %}
 {% include "events/_grid.html" with p="m" %}
 {% endblock %}
@@ -15,7 +14,6 @@
 
 {% block d_body_class %}one{% endblock %}
 {% block desktop %}
-<a href="/events/discover">Discover events</a>
 <div class="col">
   <div class="row between" style="align-items:flex-end"><h1 class="h1" style="margin:0">My Events</h1><a class="btn sm" href="/events/new" data-ev-overlay>{% icon "plus" %}New event</a></div>
   {% include "events/_tabs.html" with base="/events" %}
