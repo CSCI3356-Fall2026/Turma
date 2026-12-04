@@ -45,11 +45,15 @@ def visible_users(me: User) -> QuerySet[User]:
 
 def block(me: User, other: User) -> None:
     """Block: removes any connection or request and hides each from the other."""
+    from events.models import Event
+    from events.services import release_inaccessible_rsvps
+
     with transaction.atomic():
         me.blocked.add(other)
         Connection.objects.filter(
             Q(from_user=me, to_user=other) | Q(from_user=other, to_user=me)
         ).delete()
+        release_inaccessible_rsvps(Event.objects.filter(created_by__in=[me, other]), me, other)
 
 
 def unblock(me: User, other: User) -> None:
@@ -189,9 +193,16 @@ def cancel_connection(me: User, c: Connection) -> None:
 
 def remove_connection(me: User, other: User) -> None:
     """Ends the connection. Existing DMs become read-only (enforced in messaging.services)."""
-    Connection.objects.filter(
-        Q(from_user=me, to_user=other) | Q(from_user=other, to_user=me), status=Connection.ACCEPTED
-    ).delete()
+    from events.models import CONNECTIONS, Event
+    from events.services import release_inaccessible_rsvps
+
+    with transaction.atomic():
+        removed, _ = Connection.objects.filter(
+            Q(from_user=me, to_user=other) | Q(from_user=other, to_user=me), status=Connection.ACCEPTED
+        ).delete()
+        if removed:
+            events = Event.objects.filter(created_by__in=[me, other], visibility=CONNECTIONS)
+            release_inaccessible_rsvps(events, me, other)
 
 
 def received_requests(me: User) -> QuerySet[Connection]:
@@ -355,6 +366,10 @@ NOTIFICATION_TYPES = {
         "notify_clubs", "Clubs", "Announcements from your clubs, requests to join clubs you run, and answers to yours",
         "users", "c3", "Clubs", immediate_email=True,
     ),
+    "events": NotificationType(
+        "notify_events", "Events", "A spot opens up for you on an event waitlist",
+        "cal", "c2", "Events", immediate_email=True,
+    ),
 }
 TYPE_FOR_KIND = {
     "connection_request": "connection_requests",
@@ -363,6 +378,7 @@ TYPE_FOR_KIND = {
     "club_announcement": "clubs",
     "club_request": "clubs",
     "club_approved": "clubs",
+    "event_promoted": "events",
 }
 CHANNELS = {"in_app": "In-app", "email": "Email", "both": "Both"}
 CHANNEL_FIELDS = [t.field for t in NOTIFICATION_TYPES.values()]
@@ -652,12 +668,14 @@ def delete_user_account(user: User) -> None:
     - Cleans up uploaded photo.
     - Cascades deletion of the User record (posts, comments, notifications).
     """
+    from clubs.models import Membership
     from clubs.services import hand_off_clubs
+    from events.models import Event
     from events.services import release_user
     from messaging.models import Thread
 
     with transaction.atomic():
-        # 0. Give up event seats so waitlisted students move up (their own events cascade).
+        # 0. Give up event seats so waitlisted students move up.
         release_user(user)
 
         # 1. Group chats created by the user
@@ -676,8 +694,15 @@ def delete_user_account(user: User) -> None:
             if t.participants.count() < 2:
                 t.delete()
 
-        # 4. Clubs the user leads pass to another officer or member
+        # 4. Pass clubs and their events to the current president after any handoff.
         hand_off_clubs(user)
+        hosted = Event.objects.filter(created_by=user, host_club_id__isnull=False)
+        presidents = Membership.objects.filter(
+            role=Membership.PRESIDENT,
+            club_id__in=hosted.order_by().values("host_club_id"),
+        )
+        for club_id, president_id in presidents.values_list("club_id", "user_id"):
+            hosted.filter(host_club_id=club_id).update(created_by_id=president_id)
 
         # 5. Connections
         Connection.objects.filter(Q(from_user=user) | Q(to_user=user)).delete()

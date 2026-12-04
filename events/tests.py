@@ -220,6 +220,9 @@ class RsvpTests(EventTestBase):
         promoted = svc.cancel_rsvp(self.me, ev)
         self.assertEqual(promoted, self.friend)
         self.assertTrue(svc.is_going(self.friend, ev))
+        notice = self.friend.notifications.get(kind="event_promoted")
+        self.assertEqual(notice.href, f"/events/{ev.pk}")
+        self.assertFalse(self.stranger.notifications.exists())
         self.assertEqual(svc.waitlist_position(self.stranger, ev), 1)
         self.assertIsNone(svc.cancel_rsvp(self.stranger, ev))  # leaving the waitlist promotes nobody
         self.assertFalse(WaitlistEntry.objects.filter(event=ev).exists())
@@ -232,6 +235,7 @@ class RsvpTests(EventTestBase):
         data.capacity = 3
         _, promoted = svc.update_event(self.host, ev, data)
         self.assertEqual(promoted, [self.friend])
+        self.assertTrue(self.friend.notifications.filter(kind="event_promoted").exists())
         svc.rsvp(self.stranger, ev)
         data.capacity = 2
         with self.assertRaises(svc.EventValidationError) as cm:
@@ -265,6 +269,7 @@ class RsvpTests(EventTestBase):
         svc.rsvp(self.friend, ev)
         accounts.delete_user_account(self.me)
         self.assertTrue(svc.is_going(self.friend, ev))
+        self.assertTrue(self.friend.notifications.filter(kind="event_promoted").exists())
 
     def test_deleting_creator_removes_their_events(self):
         ev = make(self.host)

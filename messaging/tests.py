@@ -191,6 +191,39 @@ class NewChatTests(Base):
         r = self.client.get(f"/messages/{t.pk}")
         self.assertContains(r, "3 members")
 
+    def test_group_members_can_send_with_one_connection_in_the_chat(self):
+        amara = self.user("u_amara")
+        priya = self.user("u_priya_s")
+        remove_connection(amara, priya)
+        response = self.client.post(
+            "/messages/new", {"kind": "group", "users": [amara.pk, priya.pk], "name": "Study crew"}, **AJAX,
+        )
+        self.assertTrue(response.json()["ok"])
+        chat = response.json()["redirect"]
+
+        for member in (amara, priya):
+            self.client.force_login(member)
+            self.assertTrue(self.client.get(chat).context["can_send"])
+            sent = self.client.post(f"{chat}/send", {"text": f"Hi from {member.name}"}, **AJAX)
+            self.assertEqual(sent.status_code, 200)
+
+        self.client.force_login(amara)
+        remove_connection(amara, self.jordan)
+        denied = self.client.post(f"{chat}/send", {"text": "No connection"}, **AJAX)
+        self.assertEqual(denied.status_code, 400)
+        self.assertEqual(denied.json()["error"], "Connect with at least one group member to send messages.")
+
+    def test_block_between_group_members_still_prevents_sending(self):
+        amara = self.user("u_amara")
+        priya = self.user("u_priya_s")
+        thread = svc.start_chat(self.jordan, "group", [amara.pk, priya.pk], "Study crew")
+        priya.blocked.add(amara)
+        self.client.force_login(amara)
+
+        denied = self.client.post(f"/messages/{thread.pk}/send", {"text": "Blocked"}, **AJAX)
+        self.assertEqual(denied.status_code, 400)
+        self.assertFalse(thread.messages.exists())
+
     def test_connections_only(self):
         r = self.client.post("/messages/new", {"kind": "dm", "users": ["u_dana"]}, **AJAX)
         self.assertEqual(r.json()["error"], "You can only message accepted connections.")

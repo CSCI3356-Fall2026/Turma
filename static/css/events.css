@@ -78,6 +78,8 @@
 .ev-host-name{font-size:13.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ev-host:hover .ev-host-name{text-decoration:underline}
 
+.ev-empty .btn{align-self:flex-start}
+
 /* Event page: same pieces, no fixed height, no hover-grow. */
 .ev-page{height:auto;max-width:720px;width:100%}
 .ev-page .ev-banner{position:relative;height:260px}
@@ -222,4 +224,14 @@ html.ev-ov-open{overflow:hidden}
   .ev-page .ev-banner{height:190px}
   .ev-two{grid-template-columns:minmax(0,1fr)}
   .ev-flyer-preview{width:120px}
+}
+
+
+@media(min-width:1200px){
+  .d-shell .ev-tabs-row>.ev-when{flex-direction:row}
+  .d-shell .ev-page{max-width:none}
+  .d-shell .ev-page .ev-banner{height:clamp(280px,24vw,400px)}
+  .d-shell .ev-full-desc{max-width:72ch;font-size:16px}
+  .d-shell :is(.ev-card,.mk-card) .ev-name{font-size:21px}
+  .d-shell :is(.ev-card,.mk-card) .ev-desc{height:44px;font-size:15px}
 }

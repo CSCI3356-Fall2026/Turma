@@ -7,7 +7,7 @@ from django.conf import settings
 from django.db import IntegrityError, transaction
 
 from accounts.models import User
-from accounts.services import ServiceError, are_connected, blocked_ids, notify, queue_notification_email, student_users
+from accounts.services import ServiceError, are_connected, blocked_ids, connected_ids, notify, queue_notification_email, student_users
 from core.clock import now
 from core.fmt import plural
 
@@ -190,7 +190,7 @@ def member_count(t: Thread) -> int:
 # ---------------------------------------------------------------- permissions
 
 def can_send(me: User, t: Thread) -> tuple[bool, str]:
-    """Only participants who remain connected may send messages."""
+    """DMs require a connection to the other student. Groups require one connection in the chat."""
     if not is_participant(me, t):
         return False, "You’re not part of this conversation."
     others = list(t.participants.exclude(pk=me.pk))
@@ -203,8 +203,8 @@ def can_send(me: User, t: Thread) -> tuple[bool, str]:
         if not t.connection_established:
             return False, "You’re not connected. Connect to start messaging."
         return False, "You’re no longer connected. Connect again to message."
-    if t.kind == "group" and not all(are_connected(me, o) for o in others):
-        return False, "You’re no longer connected. Connect again to message."
+    if t.kind == "group" and connected_ids(me).isdisjoint(o.pk for o in others):
+        return False, "Connect with at least one group member to send messages."
     return True, ""
 
 

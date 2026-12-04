@@ -47,6 +47,85 @@ class ClubEventIntegrationTests(EventTestBase):
         self.assertEqual(self.client.get(f"/events/{event.pk}").status_code, 404)
 
 
+class AccessLossRsvpTests(EventTestBase):
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.me)
+
+    def test_hidden_event_can_only_be_cancelled_by_its_own_attendee(self):
+        going = make(self.host, visibility="connections", capacity=1)
+        waiting = make(self.host, visibility="connections", capacity=1)
+        RSVP.objects.create(event=going, user=self.me)
+        WaitlistEntry.objects.create(event=going, user=self.friend)
+        RSVP.objects.create(event=waiting, user=self.friend)
+        WaitlistEntry.objects.create(event=waiting, user=self.me)
+
+        for event in (going, waiting):
+            self.assertEqual(self.client.get(f"/events/{event.pk}").status_code, 404)
+            response = self.client.post(f"/events/{event.pk}/rsvp/cancel", **FETCH)
+            self.assertEqual(response.status_code, 200)
+            self.assertNotIn("going", response.json())
+            self.assertNotIn("waitlist_position", response.json())
+            self.assertEqual(self.client.post(f"/events/{event.pk}/rsvp/cancel", **FETCH).status_code, 404)
+        self.assertFalse(RSVP.objects.filter(user=self.me).exists())
+        self.assertFalse(WaitlistEntry.objects.filter(user=self.me).exists())
+        self.assertTrue(RSVP.objects.filter(event=going, user=self.friend).exists())
+
+    def test_block_releases_seats_in_both_directions(self):
+        for host, attendee in ((self.host, self.me), (self.me, self.host)):
+            event = make(host, capacity=1)
+            RSVP.objects.create(event=event, user=attendee)
+            WaitlistEntry.objects.create(event=event, user=self.friend)
+
+        response = self.client.post(f"/people/{self.host.pk}/block", **FETCH)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(RSVP.objects.exclude(user=self.friend).exists())
+        self.assertEqual(RSVP.objects.filter(user=self.friend).count(), 2)
+
+    def test_disconnect_promotes_the_first_eligible_student(self):
+        Connection.objects.create(from_user=self.host, to_user=self.me, status=Connection.ACCEPTED)
+        restricted = make(self.host, visibility="connections", capacity=1)
+        public = make(self.host)
+        RSVP.objects.create(event=restricted, user=self.friend)
+        RSVP.objects.create(event=public, user=self.friend)
+        WaitlistEntry.objects.create(event=restricted, user=self.stranger)
+        WaitlistEntry.objects.create(event=restricted, user=self.me)
+        self.client.force_login(self.friend)
+
+        response = self.client.post(f"/people/{self.host.pk}/remove", **FETCH)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(list(restricted.rsvps.values_list("user_id", flat=True)), [self.me.pk])
+        self.assertFalse(restricted.waitlist.exists())
+        self.assertFalse(self.stranger.notifications.exists())
+        self.assertTrue(public.rsvps.filter(user=self.friend).exists())
+
+    def test_leaving_or_being_removed_from_a_club_releases_restricted_rsvps(self):
+        from clubs import services as clubs
+
+        for action in ("leave", "remove"):
+            with self.subTest(action=action):
+                club = clubs.create_club(self.host, name=f"Films {action}", category="Arts & creativity",
+                                         description="Films.")
+                clubs.join(self.me, club)
+                clubs.join(self.friend, club)
+                restricted = make(self.host, host_club_id=club.pk, visibility="members", capacity=1)
+                public = make(self.host, host_club_id=club.pk)
+                waiting = make(self.host, host_club_id=club.pk, visibility="members", capacity=1)
+                RSVP.objects.create(event=restricted, user=self.me)
+                RSVP.objects.create(event=public, user=self.me)
+                RSVP.objects.create(event=waiting, user=self.friend)
+                WaitlistEntry.objects.create(event=restricted, user=self.friend)
+                WaitlistEntry.objects.create(event=waiting, user=self.me)
+                self.client.force_login(self.me if action == "leave" else self.host)
+                path = "leave" if action == "leave" else f"members/{self.me.pk}/remove"
+
+                response = self.client.post(f"/clubs/{club.pk}/{path}", **FETCH)
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(list(restricted.rsvps.values_list("user_id", flat=True)), [self.friend.pk])
+                self.assertTrue(public.rsvps.filter(user=self.me).exists())
+                self.assertFalse(waiting.waitlist.filter(user=self.me).exists())
+
+
 class BlurbTests(EventTestBase):
     def test_cuts_after_the_first_sentence(self):
         self.assertEqual(blurb("Free coffee. Bring a friend."), ("Free coffee…", True))

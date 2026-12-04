@@ -7,7 +7,9 @@ forms get a redirect + toast. There are no GET pages yet; the events frontend ad
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
+from django.db.models import Q
 from django.http import Http404, HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404
 from django.views.decorators.http import require_POST
 
 from accounts.services import ServiceError
@@ -78,7 +80,9 @@ def _fail(request: HttpRequest, errors: dict[str, str]) -> HttpResponse:
 
 
 def _seat_info(me, ev: Event) -> dict:
-    ev = svc.get_visible(me, ev.pk) or ev  # re-read the annotated count
+    ev = svc.get_visible(me, ev.pk)  # re-read visibility and the annotated count
+    if ev is None:
+        return {}
     return {"state": svc.rsvp_state(me, ev), "going": ev.going, "spots_left": ev.spots_left,
             "waitlist_position": svc.waitlist_position(me, ev)}
 
@@ -133,6 +137,11 @@ def rsvp(request: HttpRequest, event_id: str) -> HttpResponse:
 
 @require_POST
 def cancel_rsvp(request: HttpRequest, event_id: str) -> HttpResponse:
-    ev = _event_or_404(request, event_id)
-    svc.cancel_rsvp(request.user, ev)
-    return done(request, toast="RSVP cancelled", **_seat_info(request.user, ev))
+    me = request.user
+    ev = svc.get_visible(me, event_id)
+    if ev is None:
+        enrolled = Event.objects.filter(Q(rsvps__user=me) | Q(waitlist__user=me)).distinct()
+        ev = get_object_or_404(enrolled, pk=event_id)
+    svc.cancel_rsvp(me, ev)
+    seat_info = _seat_info(me, ev)
+    return done(request, toast="RSVP cancelled", redirect=None if seat_info else "/events", **seat_info)

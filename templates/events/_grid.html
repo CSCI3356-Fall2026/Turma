@@ -3,9 +3,15 @@
   {% for c in cards %}{% include "events/_card.html" %}{% endfor %}
 </div>
 {% else %}
-<div class="card pad stack">
+<div class="card pad stack ev-empty">
   <div class="h2">{{ empty.0 }}</div>
   <p class="sm muted" style="margin:0">{{ empty.1 }}</p>
-  {% if past_view %}<a class="btn sm sec" href="/" style="align-self:flex-start">See upcoming events</a>{% else %}<a class="btn sm sec" href="/events/new" data-ev-overlay style="align-self:flex-start">Create an event</a>{% endif %}
+  {% if past_view %}
+    <a class="btn sm sec" href="/">See upcoming events</a>
+  {% elif tab == "waitlist" %}
+    <a class="btn sm sec" href="/">Browse events</a>
+  {% else %}
+    <a class="btn sm sec" href="/events/new" data-ev-overlay>Create an event</a>
+  {% endif %}
 </div>
 {% endif %}

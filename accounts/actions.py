@@ -210,8 +210,8 @@ def google_callback(request: HttpRequest) -> HttpResponse:
     from django.contrib import messages
 
     messages.success(request, f"Verified {result.user.email}")
-    if result.is_new or result.user.needs_onboarding:
-        return HttpResponseRedirect("/onboarding/year-major")
+    if resume := result.user.onboarding_path:
+        return HttpResponseRedirect(resume)
     return HttpResponseRedirect(safe_next(request, nxt, "/"))
 
 

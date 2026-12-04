@@ -13,7 +13,7 @@ from django.db import transaction
 from django.db.models import Count, F, Q, QuerySet
 
 from accounts.models import User
-from accounts.services import ServiceError, blocked_ids, connected_ids
+from accounts.services import ServiceError, blocked_ids, connected_ids, notify
 from core.clock import now
 from core.fmt import et, price_text, start_of_day, today, week_bounds
 from core.interests import INTERESTS
@@ -362,19 +362,23 @@ def _fill_seats(ev: Event) -> list[User]:
     for entry in ev.waitlist.select_related("user"):
         if ev.capacity is not None and going >= ev.capacity:
             break
+        if not can_see(entry.user, ev):
+            entry.delete()
+            continue
         RSVP.objects.get_or_create(event=ev, user=entry.user)
         entry.delete()
         promoted.append(entry.user)
+        notify(entry.user, "event_promoted", f"A spot opened up: you’re going to {ev.title}", href=f"/events/{ev.pk}")
         going += 1
     return promoted
 
 
 def rsvp(me: User, ev: Event) -> str:
     """RSVP `me`. Returns "going", or "waitlist" when the event is at capacity. Repeating is harmless."""
-    if not can_see(me, ev):
-        raise ServiceError("This event isn’t available.")
     with transaction.atomic():
-        ev = Event.objects.select_for_update().get(pk=ev.pk)
+        ev = Event.objects.select_for_update().filter(pk=ev.pk).first()
+        if ev is None or not can_see(me, ev):
+            raise ServiceError("This event isn’t available.")
         if ev.is_past:
             raise ServiceError("This event has already ended.")
         if ev.created_by_id == me.pk:
@@ -393,7 +397,9 @@ def rsvp(me: User, ev: Event) -> str:
 def cancel_rsvp(me: User, ev: Event) -> User | None:
     """Leave the guest list or the waitlist. Returns the student promoted into the freed seat, if any."""
     with transaction.atomic():
-        ev = Event.objects.select_for_update().get(pk=ev.pk)
+        ev = Event.objects.select_for_update().filter(pk=ev.pk).first()
+        if ev is None:
+            return None
         removed, _ = RSVP.objects.filter(event=ev, user=me).delete()
         if removed:
             promoted = _fill_seats(ev)
@@ -433,6 +439,18 @@ def reset_purge_timer() -> None:
     """Tests only: make the next purge_if_due() run."""
     global _last_purge
     _last_purge = None
+
+
+def release_inaccessible_rsvps(events: QuerySet[Event], *students: User) -> None:
+    """Release upcoming RSVPs and waitlist entries after an access change, in its transaction."""
+    # Lock affected events even if no RSVP exists yet, so a concurrent RSVP rechecks access.
+    for event in events.filter(end__gt=now()).order_by("pk").select_for_update():
+        for student in students:
+            if student.pk == event.created_by_id:
+                continue
+            enrolled = event.rsvps.filter(user=student).exists() or event.waitlist.filter(user=student).exists()
+            if enrolled and not can_see(student, event):
+                cancel_rsvp(student, event)
 
 
 def release_user(user: User) -> None:

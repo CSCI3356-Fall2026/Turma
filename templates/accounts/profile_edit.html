@@ -41,7 +41,7 @@
 {% include "components/confirm.html" with id="m-discard" kind="sheet" title="Discard changes?" keep="Keep editing" go="Discard" danger=True %}
 {% endblock %}
 
-{% block d_body_attrs %}style="grid-template-columns:minmax(0,1fr) 300px"{% endblock %}
+{% block d_body_class %}with-right-rail{% endblock %}
 {% block desktop %}{% include "accounts/_profile_desktop.html" %}{% endblock %}
 {% block d_overlays %}{% include "accounts/_profile_d_overlays.html" %}{% endblock %}
 {% block scripts %}{% include "accounts/_scripts.html" %}{% endblock %}
