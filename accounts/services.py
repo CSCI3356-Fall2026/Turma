@@ -355,6 +355,10 @@ NOTIFICATION_TYPES = {
         "notify_clubs", "Clubs", "Announcements from your clubs, requests to join clubs you run, and answers to yours",
         "users", "c3", "Clubs", immediate_email=True,
     ),
+    "events": NotificationType(
+        "notify_events", "Events", "A spot opens up for you on an event waitlist",
+        "cal", "c2", "Events", immediate_email=True,
+    ),
 }
 TYPE_FOR_KIND = {
     "connection_request": "connection_requests",
@@ -363,6 +367,7 @@ TYPE_FOR_KIND = {
     "club_announcement": "clubs",
     "club_request": "clubs",
     "club_approved": "clubs",
+    "event_promoted": "events",
 }
 CHANNELS = {"in_app": "In-app", "email": "Email", "both": "Both"}
 CHANNEL_FIELDS = [t.field for t in NOTIFICATION_TYPES.values()]

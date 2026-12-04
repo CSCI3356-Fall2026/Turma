@@ -46,6 +46,7 @@ class User(AbstractUser):
     notify_connection_requests = models.CharField(max_length=6, choices=CHANNEL_CHOICES, default=BOTH)
     notify_messages = models.CharField(max_length=6, choices=CHANNEL_CHOICES, default=IN_APP)
     notify_clubs = models.CharField(max_length=6, choices=CHANNEL_CHOICES, default=IN_APP)
+    notify_events = models.CharField(max_length=6, choices=CHANNEL_CHOICES, default=IN_APP)
 
     blocked = models.ManyToManyField("self", symmetrical=False, related_name="blocked_by", blank=True)
     onboarding_complete = models.BooleanField(default=False)
@@ -137,6 +138,7 @@ class Notification(models.Model):
         ("club_announcement", "Clubs"),
         ("club_request", "Clubs"),
         ("club_approved", "Clubs"),
+        ("event_promoted", "Events"),
     ]
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="notifications")
     kind = models.CharField(max_length=24, choices=KIND_CHOICES)

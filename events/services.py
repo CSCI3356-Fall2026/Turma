@@ -13,7 +13,7 @@ from django.db import transaction
 from django.db.models import Count, F, Q, QuerySet
 
 from accounts.models import User
-from accounts.services import ServiceError, blocked_ids, connected_ids
+from accounts.services import ServiceError, blocked_ids, connected_ids, notify
 from core.clock import now
 from core.fmt import et, price_text, start_of_day, today, week_bounds
 from core.interests import INTERESTS
@@ -365,6 +365,11 @@ def _fill_seats(ev: Event) -> list[User]:
         RSVP.objects.get_or_create(event=ev, user=entry.user)
         entry.delete()
         promoted.append(entry.user)
+        if can_see(entry.user, ev):
+            notify(entry.user, "event_promoted", f"A spot opened up: you’re going to {ev.title}",
+                   href=f"/events/{ev.pk}")
+        else:
+            notify(entry.user, "event_promoted", "A spot opened up on your event waitlist", href="/events")
         going += 1
     return promoted
 
