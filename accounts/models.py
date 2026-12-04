@@ -91,6 +91,14 @@ class User(AbstractUser):
     def needs_onboarding(self) -> bool:
         return not (self.class_year and self.major)
 
+    @property
+    def onboarding_path(self) -> str | None:
+        if self.needs_onboarding:
+            return "/onboarding/year-major"
+        if not self.onboarding_complete:
+            return "/onboarding/people" if self.interests else "/onboarding/interests"
+        return None
+
 
 
 class Connection(models.Model):

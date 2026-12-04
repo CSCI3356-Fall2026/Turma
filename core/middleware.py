@@ -38,9 +38,7 @@ class DemoModesMiddleware:
 
 
 class AuthGateMiddleware:
-    """Not signed in → /welcome (remembering the intended URL). Signed in without class year + major
-    → onboarding step 2 (Home and every app route stay locked). Signed in and done → /welcome and
-    /onboarding/* go to Home."""
+    """Send signed-out visitors to Welcome and resume onboarding for unfinished profiles."""
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -57,14 +55,17 @@ class AuthGateMiddleware:
 
         if path.startswith(("/static/", "/media/", "/admin", "/signout", "/dev/")):
             return self.get_response(request)
-        needs = user.needs_onboarding  # type: ignore[attr-defined]
-        if needs and not path.startswith("/onboarding/year-major"):
-            if path.startswith("/onboarding/photo"):
+        resume = user.onboarding_path
+        if resume:
+            if path in ("/onboarding/year-major", "/onboarding/photo", resume):
                 return self.get_response(request)
-            return HttpResponseRedirect("/onboarding/year-major")
-        if path.startswith("/welcome"):
-            return HttpResponseRedirect("/")
-        if path.startswith("/onboarding") and user.onboarding_complete:  # type: ignore[attr-defined]
+            if resume == "/onboarding/people":
+                if path in ("/onboarding/interests", "/onboarding/done"):
+                    return self.get_response(request)
+                if request.method == "POST" and path.startswith("/people/") and path.endswith(("/connect", "/cancel")):
+                    return self.get_response(request)
+            return HttpResponseRedirect(resume)
+        if path.startswith(("/welcome", "/onboarding")):
             return HttpResponseRedirect("/")
 
         return self.get_response(request)

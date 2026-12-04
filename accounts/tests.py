@@ -516,6 +516,25 @@ class OnboardingTests(SeededTestCase):
     def _complete_step2(self):
         self.client.post("/onboarding/year-major", {"class_year": "2029", "major": "Computer Science"})
 
+    @override_settings(**FAKE_GOOGLE)
+    def test_returning_student_resumes_at_the_next_unfinished_step(self):
+        self._complete_step2()
+        self.assertRedirects(self.client.get("/"), "/onboarding/interests", fetch_redirect_response=False)
+        self.assertRedirects(self.client.post("/onboarding/done"), "/onboarding/interests",
+                             fetch_redirect_response=False)
+
+        self.client.logout()
+        response = google_sign_in(self.client, self.me.email, next_url="/events")
+        self.assertRedirects(response, "/onboarding/interests", fetch_redirect_response=False)
+
+        self.client.post("/onboarding/interests", {"interests": ["Music", "Running", "Coding"]})
+        self.client.logout()
+        response = google_sign_in(self.client, self.me.email)
+        self.assertRedirects(response, "/onboarding/people", fetch_redirect_response=False)
+        self.assertRedirects(self.client.post("/onboarding/done"), "/", fetch_redirect_response=False)
+        self.me.refresh_from_db()
+        self.assertTrue(self.me.onboarding_complete)
+
     def test_step3_interests(self):
         self._complete_step2()
         html = self.text(self.client.get("/onboarding/interests"))
@@ -551,6 +570,7 @@ class OnboardingTests(SeededTestCase):
 
     def test_step4_people_connect_and_done(self):
         self._complete_step2()
+        self.client.post("/onboarding/interests", {"interests": ["Running", "Music", "Coding"]})
         r = self.client.get("/onboarding/people")
         html = self.text(r)
         for s in ["You’re in, Casey.", "People at BC who match you.", "By year", "By interest",
