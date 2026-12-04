@@ -179,6 +179,11 @@ class VisibilityTests(EventTestBase):
         self.assertEqual(list(svc.visible_events(self.me)), [])
         self.assertFalse(svc.can_see(self.me, public))
 
+    def test_event_page_has_a_back_link_on_desktop_too(self):
+        self.client.force_login(self.me)
+        r = self.client.get(f"/events/{make(self.host).pk}")
+        self.assertContains(r, 'class="btn sm ghost" style="align-self:flex-start" href="/events" data-back')
+
     def test_past_events_drop_out_of_upcoming(self):
         ev = make(self.host, start=later(0, 0) - timedelta(days=2))
         self.assertNotIn(ev, svc.visible_events(self.me))
@@ -324,6 +329,102 @@ class ProfileTests(EventTestBase):
         self.assertEqual(list(r.context["upcoming_events"]), [public])
 
 
+def ago(days, hour=19):
+    """`days` before now at `hour`:00 Boston time (the event then lasts 2 hours via make())."""
+    base = clock.now().astimezone(ET) - timedelta(days=days)
+    return base.replace(hour=hour, minute=0, second=0, microsecond=0)
+
+
+class PastEventTests(EventTestBase):
+    """The 30-day "Past" window and the purge that deletes older events."""
+
+    def setUp(self):
+        super().setUp()
+        svc.reset_purge_timer()
+        self.recent = make(self.host, title="Recent", start=ago(2))
+        self.older = make(self.host, title="Older", start=ago(20))
+        self.expired = make(self.host, title="Expired", start=ago(40))
+        self.upcoming = make(self.host, title="Upcoming")
+
+    def test_window_is_the_last_30_days_newest_first(self):
+        self.assertEqual(list(svc.past_events(self.me)), [self.recent, self.older])
+        edge = make(self.host, title="Edge", start=clock.now() - svc.PAST_WINDOW - timedelta(hours=1),
+                    end=clock.now() - svc.PAST_WINDOW)  # ended exactly 30 days ago: out
+        self.assertNotIn(edge, svc.past_events(self.me))
+        clock.advance(timedelta(days=11))  # "Older" is now 31 days past
+        self.assertEqual([e.title for e in svc.past_events(self.me)], ["Upcoming", "Recent"])
+
+    def test_event_in_progress_is_not_past(self):
+        live = make(self.host, title="Live", start=clock.now() - timedelta(hours=1))
+        self.assertNotIn(live, svc.past_events(self.me))
+        self.assertIn(live, svc.visible_events(self.me))
+
+    def test_visibility_and_blocks_still_apply(self):
+        private = make(self.host, title="Private", visibility="connections", start=ago(3))
+        self.assertIn(private, svc.past_events(self.friend))
+        self.assertNotIn(private, svc.past_events(self.me))
+        accounts.block(self.me, self.host)
+        self.assertEqual(list(svc.past_events(self.me)), [])
+
+    def test_past_filter_and_mine_past(self):
+        def titles(me, **params):
+            return [e.title for e in svc.filter_events(me, svc.EventFilters.from_querydict(params))]
+
+        self.assertEqual(titles(self.me, past="1"), ["Recent", "Older"])
+        self.assertEqual(titles(self.me, past="1", q="old"), ["Older"])
+        self.assertNotIn("Recent", titles(self.me))  # the default list stays upcoming-only
+        f = svc.EventFilters.from_querydict({"past": "1"})
+        self.assertFalse(f.active)
+        self.assertEqual(svc.EventFilters.from_querydict(f.as_dict()), f)
+        RSVP.objects.create(event=self.older, user=self.me)
+        self.assertEqual(titles(self.me, mine="past"), ["Older"])  # went to it
+        self.assertEqual(titles(self.host, mine="past"), ["Recent", "Older"])  # hosted them
+
+    def test_past_for_user_lists_rsvps_and_hosted_events_the_viewer_can_see(self):
+        private = make(self.host, title="Private", visibility="connections", start=ago(3))
+        for ev in (self.recent, private, self.expired, self.upcoming):
+            RSVP.objects.create(event=ev, user=self.friend)
+        self.assertEqual(svc.past_for_user(self.friend, self.friend), [self.recent, private])
+        self.assertEqual(svc.past_for_user(self.me, self.friend), [self.recent])
+        # Hosts get what they posted, newest first; other viewers only what they're allowed to see.
+        self.assertEqual(svc.past_for_user(self.host, self.host), [self.recent, private, self.older])
+        self.assertEqual(svc.past_for_user(self.me, self.host), [self.recent, self.older])
+
+    @override_settings(MEDIA_ROOT=__import__("tempfile").mkdtemp())
+    def test_purge_deletes_old_events_with_rsvps_waitlist_and_flyer(self):
+        self.expired.flyer = SimpleUploadedFile("f.png", b"png", content_type="image/png")
+        self.expired.save()
+        flyer = self.expired.flyer
+        RSVP.objects.create(event=self.expired, user=self.me)
+        WaitlistEntry.objects.create(event=self.expired, user=self.friend)
+        self.assertTrue(flyer.storage.exists(flyer.name))
+        self.assertEqual(svc.purge_expired(), 1)
+        self.assertFalse(Event.objects.filter(pk=self.expired.pk).exists())
+        self.assertFalse(RSVP.objects.filter(event_id=self.expired.pk).exists())
+        self.assertFalse(WaitlistEntry.objects.filter(event_id=self.expired.pk).exists())
+        self.assertFalse(flyer.storage.exists(flyer.name))
+        self.assertEqual(set(Event.objects.all()), {self.recent, self.older, self.upcoming})
+
+    def test_purge_runs_at_most_hourly_and_from_requests(self):
+        self.assertEqual(svc.purge_if_due(), 1)
+        make(self.host, title="Also expired", start=ago(45))
+        self.assertEqual(svc.purge_if_due(), 0)  # not due yet
+        clock.advance(svc.PURGE_EVERY)
+        self.client.force_login(self.me)
+        self.client.get("/events")  # the middleware purges on the next due request
+        self.assertFalse(Event.objects.filter(title="Also expired").exists())
+
+    def test_management_command(self):
+        from io import StringIO
+
+        from django.core.management import call_command
+
+        out = StringIO()
+        call_command("purge_past_events", stdout=out)
+        self.assertIn("Deleted 1 past event.", out.getvalue())
+        self.assertFalse(Event.objects.filter(pk=self.expired.pk).exists())
+
+
 class ActionTests(EventTestBase):
     def setUp(self):
         super().setUp()
@@ -382,3 +483,132 @@ class ActionTests(EventTestBase):
     def test_plain_form_post_redirects(self):
         r = self.client.post("/events/create", form(next="/profile"))
         self.assertRedirects(r, "/profile", fetch_redirect_response=False)
+
+
+class CalendarTests(EventTestBase):
+    """events.calendar on the demo clock: Friday Oct 17, 2025, 5:30pm ET."""
+
+    def at(self, month, day, hour):
+        return datetime(2025, month, day, hour, tzinfo=ET)
+
+    def test_grid_is_whole_sunday_weeks(self):
+        from datetime import date
+
+        from events.calendar import month_grid
+
+        oct_ = month_grid(self.me, date(2025, 10, 9), selected=date(2025, 10, 20))
+        self.assertEqual(oct_.title, "October 2025")
+        self.assertEqual(len(oct_.weeks), 5)
+        self.assertTrue(all(len(w) == 7 for w in oct_.weeks))
+        self.assertEqual(oct_.weeks[0][0].date, date(2025, 9, 28))  # a Sunday
+        self.assertEqual(oct_.weeks[-1][-1].date, date(2025, 11, 1))  # a Saturday
+        self.assertFalse(oct_.weeks[0][0].in_month)
+        days = [d for w in oct_.weeks for d in w]
+        self.assertEqual([d.date.day for d in days if d.is_today], [17])
+        self.assertEqual([d.date.day for d in days if d.is_selected], [20])
+        self.assertEqual((oct_.prev_first, oct_.next_first), (date(2025, 9, 1), date(2025, 11, 1)))
+        self.assertEqual(len(month_grid(self.me, date(2026, 2, 1)).weeks), 4)  # Feb 2026 starts on a Sunday
+        self.assertEqual(len(month_grid(self.me, date(2026, 8, 1)).weeks), 6)  # Aug 2026 starts on a Saturday
+        self.assertEqual(month_grid(self.me, date(2025, 12, 1)).next_first, date(2026, 1, 1))
+
+    @override_settings(EVENTS_CLUB_DIRECTORY=FAKE_DIRECTORY)
+    def test_counts_split_mine_and_others_with_visibility(self):
+        from datetime import date
+
+        from events.calendar import month_grid
+
+        officer = student("officer")
+        make(self.me, title="Mine", start=self.at(10, 20, 18))
+        going = make(self.host, title="Going", start=self.at(10, 20, 12))
+        RSVP.objects.create(event=going, user=self.me)
+        full = make(self.host, title="Waiting", start=self.at(10, 21, 18), capacity=1)
+        RSVP.objects.create(event=full, user=self.friend)
+        WaitlistEntry.objects.create(event=full, user=self.me)
+        make(self.host, title="Open", start=self.at(10, 20, 9))
+        make(self.stranger, title="Hidden", start=self.at(10, 20, 10), visibility="connections")
+        make(self.host, title="Recent", start=self.at(10, 10, 19))  # in the past, within 30 days
+        make(self.host, title="Too old", start=self.at(9, 15, 19))  # past the 30-day window
+        make(self.host, title="Club run", start=self.at(10, 22, 7), host_club_id="c_run")
+        grid = {d.date: d for w in month_grid(self.me, date(2025, 10, 1)).weeks for d in w}
+        self.assertEqual((grid[date(2025, 10, 20)].mine_count, grid[date(2025, 10, 20)].other_count), (2, 1))
+        self.assertEqual(grid[date(2025, 10, 21)].mine_count, 1)  # waitlisted counts as yours
+        self.assertEqual(grid[date(2025, 10, 10)].other_count, 1)
+        self.assertEqual(grid[date(2025, 10, 22)].other_count, 1)
+        sept = {d.date: d for w in month_grid(self.me, date(2025, 9, 1)).weeks for d in w}
+        self.assertEqual(sept[date(2025, 9, 15)].other_count, 0)
+        officer_grid = {d.date: d for w in month_grid(officer, date(2025, 10, 1)).weeks for d in w}
+        self.assertEqual(officer_grid[date(2025, 10, 22)].mine_count, 1)  # managed through the club
+        accounts.block(self.me, self.host)
+        grid = {d.date: d for w in month_grid(self.me, date(2025, 10, 1)).weeks for d in w}
+        self.assertEqual((grid[date(2025, 10, 20)].mine_count, grid[date(2025, 10, 20)].other_count), (1, 0))
+
+    def test_day_agenda_lists_mine_first_then_also_happening(self):
+        from datetime import date
+
+        from events.calendar import day_agenda
+
+        late = make(self.host, title="Late show", start=self.at(10, 20, 21))
+        early = make(self.host, title="Breakfast", start=self.at(10, 20, 8))
+        mine = make(self.me, title="My talk", start=self.at(10, 20, 15))
+        going = make(self.host, title="Lunch", start=self.at(10, 20, 12))
+        RSVP.objects.create(event=going, user=self.me)
+        make(self.host, title="Next day", start=self.at(10, 21, 9))
+        make(self.stranger, title="Hidden", start=self.at(10, 20, 10), visibility="connections")
+        yours, others = day_agenda(self.me, date(2025, 10, 20))
+        self.assertEqual(yours, [going, mine])
+        self.assertEqual(others, [early, late])
+        self.assertEqual(day_agenda(self.me, date(2025, 10, 19)), ([], []))
+
+    def test_today_includes_events_already_over(self):
+        from events.calendar import day_agenda
+
+        earlier = make(self.host, title="This morning", start=self.at(10, 17, 9))  # ended at 11am
+        self.assertEqual(day_agenda(self.me, clock.now().astimezone(ET).date()), ([], [earlier]))
+
+    def test_parse_day(self):
+        from datetime import date
+
+        from events.calendar import parse_day
+
+        self.assertEqual(parse_day("2025-12-25"), date(2025, 12, 25))
+        for bad in (None, "", "2025-13-01", "tomorrow", "9999-01-01"):
+            self.assertEqual(parse_day(bad), date(2025, 10, 17), bad)
+
+
+class CalendarLookbackTests(EventTestBase):
+    """The calendar only reaches back the 30 days events are kept (today is Oct 17, 2025)."""
+
+    def test_earliest_day_and_clamping(self):
+        from datetime import date
+
+        from events.calendar import earliest_day, parse_day
+
+        self.assertEqual(earliest_day(), date(2025, 9, 17))
+        self.assertEqual(parse_day("2025-09-01"), date(2025, 9, 17))
+        self.assertEqual(parse_day("2025-09-17"), date(2025, 9, 17))
+        self.assertEqual(parse_day("2024-01-01"), date(2025, 9, 17))
+
+    def test_grid_marks_days_out_of_range_and_stops_going_back(self):
+        from datetime import date
+
+        from events.calendar import month_grid
+
+        sept = month_grid(self.me, date(2025, 9, 17))
+        days = {d.date: d for w in sept.weeks for d in w}
+        self.assertTrue(days[date(2025, 9, 16)].out_of_range)
+        self.assertFalse(days[date(2025, 9, 17)].out_of_range)
+        self.assertFalse(sept.has_prev)  # all of August is past the window
+        oct_ = month_grid(self.me, date(2025, 10, 1))
+        self.assertTrue(oct_.has_prev)
+        self.assertEqual(oct_.prev_day, date(2025, 9, 17))  # not Sept 1, which can't be shown
+
+    def test_agenda_before_the_window_is_empty_even_before_the_purge(self):
+        from datetime import date
+
+        from events.calendar import day_agenda, month_grid
+
+        old = make(self.host, title="Too old", start=datetime(2025, 9, 10, 19, tzinfo=ET))
+        self.assertEqual(day_agenda(self.me, date(2025, 9, 10)), ([], []))
+        days = {d.date: d for w in month_grid(self.me, date(2025, 9, 1)).weeks for d in w}
+        self.assertEqual(days[date(2025, 9, 10)].other_count, 0)
+        self.assertTrue(Event.objects.filter(pk=old.pk).exists())  # not deleted, just never shown

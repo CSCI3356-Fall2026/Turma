@@ -183,3 +183,13 @@ label.f input,label.f select,label.f textarea{font-weight:400}
 .post-card{border-radius:20px}.post-card .cp-meta{margin-top:-6px}
 .cp-react .chip.react{min-height:44px}.cp-react .chip.liked{background:var(--gold-soft);color:var(--maroon);border-color:var(--gold)}
 .cp-react .iconbtn{width:44px;min-width:44px;min-height:44px}.post-card .btn.sm{min-height:44px}
+
+/* Profile activity tabs: club rows and marketplace listings. */
+.profile-club{align-items:center}
+.profile-club .badge{flex:none}
+.mk-row{cursor:pointer}.mk-row:hover{border-color:#CFC6BC}
+.mk-row .grow{display:flex;flex-direction:column;gap:2px}.mk-row .grow>b a{color:inherit;text-decoration:none}
+.mk-thumb{width:56px;height:56px;flex:none;border-radius:10px;overflow:hidden;background:var(--line);display:grid;place-items:center;font-size:20px;color:var(--muted)}
+.mk-thumb img{width:100%;height:100%;object-fit:cover}
+.mk-row.is-sold .mk-thumb img{filter:grayscale(.7);opacity:.75}
+.mk-saved-head{margin-top:12px}

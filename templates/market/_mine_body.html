@@ -1,0 +1,26 @@
+{# Your listings body. p = "m" / "d". Splits `listings` (available first, then sold) into two grids. #}
+<div class="row between wrap mk-head">
+  <div><h2 class="h1 mk-h">Your listings</h2><p class="sm muted mk-sub">Only you see sold listings here and on your profile.</p></div>
+  {% if p == "d" %}<a class="btn sm" href="/market/new">{% icon "plus" %}Create new listing</a>{% endif %}
+</div>
+<div class="mk-stats">
+  <div class="card pad"><span class="mk-stat-n">{{ active_count }}</span><span class="sm muted">Active</span></div>
+  <div class="card pad"><span class="mk-stat-n">{{ sold_count }}</span><span class="sm muted">Sold</span></div>
+</div>
+{% if listings %}
+  {% if active_count %}
+  <div class="h3">Active · {{ active_count }}</div>
+  <div class="mk-grid">{% for listing in listings %}{% if not listing.is_sold %}{% include "market/_card.html" %}{% endif %}{% endfor %}</div>
+  {% endif %}
+  {% if sold_count %}
+  <div class="h3 mk-section">Sold · {{ sold_count }}</div>
+  <div class="mk-grid">{% for listing in listings %}{% if listing.is_sold %}{% include "market/_card.html" %}{% endif %}{% endfor %}</div>
+  {% endif %}
+{% else %}
+<div class="card pad stack mk-empty">
+  <span class="mk-empty-ic" aria-hidden="true">{% icon "bag" %}</span>
+  <div class="h2">You’re not selling anything yet</div>
+  <p class="sm muted">Textbooks, a bike, extra game tickets: list it in a minute and meet at a campus safe spot.</p>
+  <a class="btn sm" href="/market/new">{% icon "plus" %}Create a listing</a>
+</div>
+{% endif %}

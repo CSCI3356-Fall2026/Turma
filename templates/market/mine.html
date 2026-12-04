@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Your listings{% endblock %}
+{# /market/mine: what I'm selling (available first), then what sold. Context: market.views.mine. #}
+
+{% block m_header %}
+<div class="mhdr"><a class="iconbtn plain" href="/market" aria-label="Back to Marketplace" data-back>{% icon "back" %}</a><span class="ttl sp">Your listings</span><a class="iconbtn" href="/market/new" aria-label="Create a listing">{% icon "plus" %}</a></div>
+{% endblock %}
+
+{% block mobile %}
+{% include "market/_mtabs.html" with here="mine" %}
+{% include "market/_mine_body.html" with p="m" %}
+{% endblock %}
+
+{% block d_body_class %}mk-layout{% endblock %}
+{% block desktop %}
+{% include "market/_rail.html" with here="mine" %}
+<div class="col">{% include "market/_mine_body.html" with p="d" %}</div>
+{% endblock %}

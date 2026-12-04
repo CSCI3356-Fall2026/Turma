@@ -54,7 +54,7 @@ Event
   price          Decimal (0 = free), price_note ≤ 60 chars ("Pizza provided", "Bring cash")
   capacity       int or null (null = unlimited)
   visibility     "public" | "connections" | "members"
-  flyer          optional image upload (media/flyers/), ≤ 5 MB
+  flyer          optional image upload (media/flyers/), ≤ 4 MB
   created_by     the student who posted it (always set; deleting them deletes the event)
   host_club_id   string club/group id or null (see section 7)
   created_at, updated_at
@@ -77,8 +77,10 @@ Visibility & permissions
   host_name(ev) -> str              club/group name if hosted and known, else creator's name
 
 Page queries
-  filter_events(me, EventFilters) -> list[Event]      upcoming only, soonest first
-  upcoming_for_user(viewer, user) -> list[Event]      profile tab
+  filter_events(me, EventFilters) -> list[Event]      upcoming, soonest first (past=1: see below)
+  upcoming_for_user(viewer, user) -> list[Event]      profile tab: RSVPs + events they posted
+  past_events(me) -> QuerySet[Event]                  ended in the last 30 days, newest first
+  past_for_user(viewer, user) -> list[Event]          profile "Past": RSVPs + events they posted, newest first
   hosted_events(me, upcoming_only=True) -> list[Event]
   events_for_club(me, club_id, upcoming_only=True) -> list[Event]   for the club page
   attendees(me, ev) -> list[User]        going list minus blocked users
@@ -109,7 +111,7 @@ Create / edit / delete
   Validation rules: title and location required; end after start; start in the future (on edit,
   only when start changes); 1–3 valid interest tags; price $0–$9,999; capacity ≥ 1 and not
   below the current going count; "members" visibility requires a host club; host club requires
-  can_post_for; only the creator may remove the host club; flyer must be an image ≤ 5 MB.
+  can_post_for; only the creator may remove the host club; flyer must be an image ≤ 4 MB.
 
 RSVP
   rsvp(me, ev) -> "going" | "waitlist"      safe to repeat; refuses past events, the creator,
@@ -161,8 +163,11 @@ nav-href checks) and feed/tests.py (asserts no href="/events" on Home), and enab
   price=free|paid
   q=text                                    title / description / location contains
   host=<club id>
-  mine=going|waitlist|hosting
+  mine=going|waitlist|hosting|past          past = went to or hosted, last 30 days
   spots=1                                   only events with seats left
+  past=1                                    events that ended in the last 30 days, newest first,
+                                            instead of upcoming ones (the other filters still apply;
+                                            it doesn't count toward EventFilters.active)
 Bad values are ignored. EventFilters.active tells you whether to show "Clear filters".
 as_dict() is JSON/session-safe, and from_querydict(as_dict()) round-trips (the same pattern as
 Home's session filters in feed/views.py).
@@ -174,9 +179,43 @@ accounts/views.py now puts `upcoming_events` (list[Event], soonest first) in the
   /profile        your own RSVPs
   /u/<id>         that student's RSVPs, limited to events YOU are allowed to see
                   (a connections-only event stays hidden from non-connections)
-Not rendered yet: templates/accounts/_activity_panels.html still shows the "once Events
-launches" placeholder in the "upcoming" panel. Replace it with a loop over upcoming_events.
-Hosted events are not included (use hosted_events(me) if you want a "Hosting" list).
+Rendered as the profile's "Events" tab (templates/events/_profile_upcoming.html), with the
+student's hosted events included (see upcoming_for_user / past_for_user above).
+
+
+6b. PAST EVENTS AND THE 30-DAY CLEANUP
+--------------------------------------
+Ended events leave every upcoming list right away (visible_events filters end > now). They stay
+on the "Past" lists (past_events, past_for_user, filter_events with past=1 or mine=past) and on
+their own page for 30 days (services.PAST_WINDOW). After that they are deleted for good, with
+their flyer file, RSVPs and waitlist entries:
+  services.purge_expired() -> int        deletes them now, returns the count
+  services.purge_if_due() -> int         the same, at most once an hour per process
+  events.middleware.PurgePastEventsMiddleware   calls purge_if_due() on requests, so no cron is
+                                         needed; a failed purge is logged, never shown
+  manage.py purge_past_events            for a scheduled job, if you want one
+Where students see them: Home's "Upcoming / Past 30 days" switch (?past=1, keeps the tab and
+filters), the My Events "Past" tab (?tab=past: went to or hosted) and the profile "Events" tab's
+Upcoming / Past switch (?events=past: that student's RSVPs and the events they posted). Past cards show "Ended".
+
+
+6c. CALENDAR DATA (events/calendar.py)
+--------------------------------------
+  The page: /calendar?date=YYYY-MM-DD (views.calendar_page, templates/events/calendar.html), linked
+  from the sidebar and the My Events header on phones.
+  earliest_day() -> date                       today minus 30 days: the calendar never looks further
+                                               back, since older events are deleted
+  parse_day(request.GET.get("date")) -> date   ?date=YYYY-MM-DD, or today when missing/bad; a day
+                                               before earliest_day() becomes earliest_day()
+  month_grid(me, month, selected=None) -> Month
+      .title ("October 2025"), .first, .prev_first, .next_first, .weeks: whole Sunday-to-Saturday
+      weeks of CalendarDay(date, iso, in_month, is_today, is_selected, is_past,
+                           mine_count, other_count, out_of_range)   counts by start day;
+      .has_prev is False once the previous month is entirely before earliest_day(), and
+      .prev_day is where "previous month" lands (its 1st, or earliest_day() if later)
+  day_agenda(me, day) -> (yours, also_happening)   each soonest first; empty before earliest_day()
+  "Yours" = going, waitlisted, hosting, or managed through a club (calendar.mine_q). Same
+  visibility rules as everywhere else; past days show events until the 30-day window ends.
 
 
 7. CLUB / GROUP RELATIONSHIP: FOR THE CLUBS TEAMMATE

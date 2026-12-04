@@ -1,6 +1,6 @@
 {% extends "base.html" %}
-{% block title %}Home{% endblock %}
-{# Home: the feed of upcoming events (posts were retired). #}
+{% block title %}Discover events{% endblock %}
+{# Discover: upcoming events, or events that ended in the last 30 days (?past=1). #}
 
 {% block m_header %}
 <div class="mhdr">
@@ -14,8 +14,9 @@
 {% block mobile %}
 <div class="h2">{{ greeting_line }}</div>
 {% include "events/_tabs.html" with base="/events/discover" %}
+{% include "events/_when_toggle.html" %}
 {% include "events/_filters.html" %}
-{% include "events/_grid.html" with p="m" %}
+{% include "feed/_results.html" with p="m" %}
 {% endblock %}
 {% block m_overlays %}{% include "events/_confirms.html" with p="m" kind="sheet" %}{% endblock %}
 
@@ -26,9 +27,9 @@
     <h1 class="h1" style="margin:0">{{ greeting_line }}</h1>
     <a class="btn sm" href="/events/new" data-ev-overlay>{% icon "plus" %}New event</a>
   </div>
-  {% include "events/_tabs.html" with base="/events/discover" %}
+  <div class="row between wrap ev-tabs-row">{% include "events/_tabs.html" with base="/events/discover" %}{% include "events/_when_toggle.html" %}</div>
   {% include "events/_filters.html" %}
-  {% include "events/_grid.html" with p="d" %}
+  {% include "feed/_results.html" with p="d" %}
 </div>
 {% endblock %}
 {% block d_overlays %}{% include "events/_confirms.html" with p="d" kind="modal" %}{% endblock %}

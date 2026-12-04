@@ -1,0 +1,9 @@
+{# One club on a profile's Clubs tab. m = a Membership with `member_count` (accounts.views._club_rows). #}
+<div class="card pad item club-row profile-club" data-href="/clubs/{{ m.club.pk }}" tabindex="-1">
+  {% avatar m.club extra="sq" %}
+  <div class="grow">
+    <b><a href="/clubs/{{ m.club.pk }}">{{ m.club.name }}</a></b>
+    <span class="xs muted">{{ m.club.category }} · {{ m.member_count|plural_of:"member" }}</span>
+  </div>
+  {% if m.role == "president" %}<span class="badge gold">President</span>{% elif m.role == "officer" %}<span class="badge">{{ m.title|default:"Officer" }}</span>{% endif %}
+</div>

@@ -2,6 +2,7 @@
 <summary class="btn sm ghost">{% icon "filter" %}Filters</summary>
 <form method="get" action="/events/discover" class="card pad stack">
   <input type="hidden" name="tab" value="{{ tab }}">
+  {% if filters.past %}<input type="hidden" name="past" value="1">{% endif %}
   <label class="f">Search <input type="search" name="q" value="{{ filters.q }}" placeholder="Search events"></label>
   <label class="f">When <select name="when">
     <option value="">Any time</option>
@@ -15,7 +16,10 @@
     <option value="free"{% if filters.price == 'free' %} selected{% endif %}>Free</option>
     <option value="paid"{% if filters.price == 'paid' %} selected{% endif %}>Paid</option>
   </select></label>
-  <label class="row"><input type="checkbox" name="spots" value="1"{% if filters.has_spots %} checked{% endif %}> Spots available</label>
-  <div class="row"><button class="btn sm">Apply filters</button><a class="link sm" href="/?tab={{ tab }}">Clear</a></div>
+  <label class="row sm">
+    <input type="checkbox" name="spots" value="1"{% if filters.has_spots %} checked{% endif %}>
+    <span>Spots available</span>
+  </label>
+  <div class="row"><button class="btn sm">Apply filters</button><a class="link sm" href="/events/discover?tab={{ tab }}{% if filters.past %}&amp;past=1{% endif %}">Clear</a></div>
 </form>
 </details>

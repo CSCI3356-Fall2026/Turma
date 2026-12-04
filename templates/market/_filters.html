@@ -1,0 +1,28 @@
+{% load market_tags %}{# Browse filters (one GET form): sort, price range, free only, categories. p = "m" (filter sheet) / "d" (left rail). Every value maps 1:1 to market.services.Filters.from_query. #}
+<form method="get" action="/market" class="mk-filters stack" data-autosubmit aria-label="Filters">
+  {% if filters.q %}<input type="hidden" name="q" value="{{ filters.q }}">{% endif %}
+  <label class="f">Sort by
+    <select name="sort">{% for value, label in sorts.items %}<option value="{{ value }}"{% if filters.sort == value %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+  </label>
+  <fieldset class="mk-fs">
+    <legend>Price</legend>
+    <div class="mk-price-range">
+      <label><span class="sr-only">Minimum price</span><span class="mk-cur" aria-hidden="true">$</span><input type="number" name="min" min="0" max="{{ price_filter_max }}" step="1" inputmode="numeric" placeholder="Min" value="{% if filters.price_min %}{{ filters.price_min }}{% endif %}"{% if filters.free %} disabled{% endif %}></label>
+      <span class="muted" aria-hidden="true">to</span>
+      <label><span class="sr-only">Maximum price</span><span class="mk-cur" aria-hidden="true">$</span><input type="number" name="max" min="0" max="{{ price_filter_max }}" step="1" inputmode="numeric" placeholder="Max" value="{% if filters.price_max < price_filter_max %}{{ filters.price_max }}{% endif %}"{% if filters.free %} disabled{% endif %}></label>
+    </div>
+    <label class="mk-check"><input type="checkbox" name="free" value="1"{% if filters.free %} checked{% endif %}><span>Free stuff only</span></label>
+  </fieldset>
+  <fieldset class="mk-fs">
+    <legend>Categories</legend>
+    <div class="mk-cats">
+      {% for c in categories %}
+      <label class="mk-cat"><input type="checkbox" name="category" value="{{ c }}"{% if c in filters.categories %} checked{% endif %}><span class="mk-cat-ic" aria-hidden="true">{% icon c|cat_icon %}</span><span>{{ c }}</span></label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <div class="row mk-filter-actions">
+    <button class="btn sm">Show results</button>
+    {% if filters.active or filters.sort != "newest" %}<a class="link sm" href="/market">Clear all</a>{% endif %}
+  </div>
+</form>

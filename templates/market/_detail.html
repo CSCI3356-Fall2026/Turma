@@ -1,0 +1,104 @@
+{% load market_tags %}{# Listing page body. p = "m" / "d". Facebook-style: photo gallery on a dark stage, then (beside it on desktop) title + price, actions, the message box, details, meetup spot and the seller. Context: market.views.detail. #}
+{% with photos=listing.photos.all pp=listing|price_parts saved=is_saved %}
+<div class="mk-page{% if listing.is_sold %} is-sold{% endif %}">
+  <section class="mk-stage" aria-label="Photos" data-mk-gallery>
+    <div class="mk-stage-main{% if not photos %} art {{ listing.category|cat_art }}{% endif %}">
+      {% if photos %}
+        {% for ph in photos %}<img src="{{ ph.image.url }}" alt="{{ listing.title }}, photo {{ forloop.counter }} of {{ photos|length }}" data-mk-slide="{{ forloop.counter0 }}"{% if not forloop.first %} hidden{% endif %}>{% endfor %}
+        {% if photos|length > 1 %}
+        <button type="button" class="mk-nav-btn prev" data-mk-step="-1" aria-label="Previous photo">{% icon "back" %}</button>
+        <button type="button" class="mk-nav-btn next" data-mk-step="1" aria-label="Next photo">{% icon "next" %}</button>
+        <span class="mk-stage-count" aria-live="polite"><span data-mk-at>1</span> / {{ photos|length }}</span>
+        {% endif %}
+      {% else %}{% icon listing.category|cat_icon %}{% endif %}
+      {% if listing.is_sold %}<span class="mk-sold-flag lg">Sold</span>{% endif %}
+    </div>
+    {% if photos|length > 1 %}
+    <div class="mk-thumbs">
+      {% for ph in photos %}<a href="{{ ph.image.url }}" class="mk-thumb-btn{% if forloop.first %} on{% endif %}" data-mk-thumb="{{ forloop.counter0 }}" aria-label="Show photo {{ forloop.counter }}"><img src="{{ ph.image.url }}" alt=""></a>{% endfor %}
+    </div>
+    {% endif %}
+  </section>
+
+  <section class="mk-info card">
+    <div class="mk-info-top">
+      <div class="mk-price mk-price-lg{% if listing.is_free %} is-free{% endif %}" aria-label="{{ listing.price|money }}{% if listing.price_suffix %} {{ listing.price_suffix }}{% endif %}">
+        <span class="mk-price-top" aria-hidden="true">{{ pp.top }}</span><span class="mk-price-big" aria-hidden="true">{{ pp.big }}</span>
+      </div>
+      <div class="mk-info-head">
+        <h1 class="ev-title mk-title">{{ listing.title }}</h1>
+        <p class="sm muted mk-listed">Listed {{ listing.created_at|rel_ago }} in <a class="link" href="/market?category={{ listing.category|urlencode }}">{{ listing.category }}</a>{% if listing.is_sold %} · <b class="mk-sold-txt">Sold {{ listing.sold_at|rel_ago }}</b>{% endif %}</p>
+      </div>
+    </div>
+
+    {% if is_seller %}
+      {# ---------- seller tools ---------- #}
+      <div class="state info mk-seller-note">{% icon "user" %}<span>This is your listing.{% if listing.is_sold %} {% if sold_to %}You sold it to {{ sold_to.name }}.{% else %}You sold it to someone not on Turma.{% endif %}{% endif %}</span></div>
+      <div class="mk-acts">
+        <a class="btn sm sec" href="/market/{{ listing.pk }}/edit">Edit listing</a>
+        {% if listing.is_sold %}
+          <form method="post" action="/market/{{ listing.pk }}/relist" data-ajax data-reload>{% csrf_token %}<button class="btn sm">{% icon "repeat" %}Relist</button></form>
+        {% else %}
+          <button type="button" class="btn sm" data-open="{{ p }}-mk-sold" aria-haspopup="dialog" aria-expanded="false">{% icon "check" %}Mark as sold</button>
+        {% endif %}
+        <button type="button" class="btn sm ghost" data-share data-title="{{ listing.title }}" data-url="/market/{{ listing.pk }}">{% icon "share" %}Share</button>
+        <form method="post" action="/market/{{ listing.pk }}/delete" data-confirm="{{ p }}-mk-delete">{% csrf_token %}<button class="btn sm danger">Delete</button></form>
+      </div>
+    {% else %}
+      {# ---------- buyer: message box + save ---------- #}
+      <div class="mk-acts">
+        {% if not listing.is_sold %}{% include "market/_save.html" with big=True %}{% endif %}
+        <button type="button" class="ev-btn ev-btn-line mk-save-lg" data-share data-title="{{ listing.title }}" data-url="/market/{{ listing.pk }}">{% icon "share" %}Share</button>
+      </div>
+      {% if listing.is_sold %}
+        <div class="state warn">{% icon "clock" %}<span>This one’s gone. <a class="link" href="/market?category={{ listing.category|urlencode }}">See more {{ listing.category|lower }}</a></span></div>
+      {% elif relation == "sent" %}
+        <div class="mk-msg card pad">
+          <div class="row">{% icon "send" %}<b>Connection request sent</b></div>
+          <p class="sm muted">You can message {{ listing.seller.name|first_name }} once they accept your connection request.</p>
+        </div>
+      {% else %}
+        <form method="post" action="/market/{{ listing.pk }}/message" class="mk-msg card pad" data-ajax data-reset id="{{ p }}-mk-msg">{% csrf_token %}
+          <div class="row">{% icon "chat" %}<b>{% if relation == "connected" or relation == "received" %}Send {{ listing.seller.name|first_name }} a message{% else %}Connect to message {{ listing.seller.name|first_name }}{% endif %}</b></div>
+          {% if is_pursued %}<p class="xs muted">You’ve already contacted this seller about this listing.</p>{% endif %}
+          <div class="chips mk-quick" aria-label="Quick messages">
+            <button type="button" class="chip" data-insert="Hi! Is this still available?" data-target="{{ p }}-mk-text">Still available?</button>
+            <button type="button" class="chip" data-insert="Would you take {% if listing.is_free %}it for free{% else %}a little less{% endif %}?" data-target="{{ p }}-mk-text">Make an offer</button>
+            <button type="button" class="chip" data-insert="Can we meet at {{ listing.meetup_spot }} this week?" data-target="{{ p }}-mk-text">Meet up</button>
+          </div>
+          <label class="sr-only" for="{{ p }}-mk-text">Message</label>
+          <textarea id="{{ p }}-mk-text" name="text" maxlength="1000" rows="2" required>Hi! Is this still available?</textarea>
+          <input type="hidden" name="_err" value="Couldn’t send that. Try again.">
+          <button class="btn block">{% icon "send" %}{% if relation == "connected" or relation == "received" %}Send{% else %}Send with connection request{% endif %}</button>
+          {% if relation != "connected" and relation != "received" %}<p class="xs muted">Only connections can chat on Turma. {{ listing.seller.name|first_name }} sees your note with the request.</p>{% endif %}
+        </form>
+      {% endif %}
+    {% endif %}
+
+    <div class="mk-sec">
+      <div class="h3">Details</div>
+      <div class="kv mk-kv">
+        <span>{% icon "bag" %}Category</span><span>{{ listing.category }}</span>
+        <span>{% icon "ticket" %}Price</span><span>{{ listing.price|money }}{% if listing.price_suffix %} {{ listing.price_suffix }}{% endif %}</span>
+        <span>{% icon "image" %}Photos</span><span>{{ photos|length }}</span>
+      </div>
+      <p class="ev-full-desc mk-full-desc">{{ listing.description|linebreaksbr }}</p>
+    </div>
+
+    <div class="mk-sec">
+      <div class="h3">Meetup spot</div>
+      <div class="safe mk-spot-box">{% icon "shield" %}<span><b>{{ listing.meetup_spot }}</b><br><span class="mk-spot-note">A busy, well-lit campus safe spot. Look at the item before you pay, and never pay ahead.</span> <button type="button" class="link sm" data-safety>Safety tips</button></span></div>
+    </div>
+
+    <div class="mk-sec">
+      <div class="h3">Seller</div>
+      <a class="mk-seller" href="/u/{{ listing.seller_id }}">
+        {% avatar listing.seller %}
+        <span class="grow"><b>{{ listing.seller.name_year }}</b><span class="xs muted">{% if relation == "connected" %}Connected{% elif relation == "self" %}You{% elif relation == "sent" %}Request sent{% elif relation == "received" %}Wants to connect with you{% else %}Not connected yet{% endif %}</span></span>
+        <span class="link sm">View profile</span>
+      </a>
+    </div>
+  </section>
+</div>
+
+{% endwith %}

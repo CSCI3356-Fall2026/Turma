@@ -63,6 +63,27 @@ CATEGORY_INTERESTS = {
     "Social": ["Social Events", "Parties"],
 }
 
+# Campus safe meetup spots (spec §9 rule 10). Every marketplace listing must name one; the first is the default.
+CAMPUS_SPOTS = [
+    "O’Neill Library lobby",
+    "Walsh lobby",
+    "Lower lobby (Corcoran Commons)",
+    "Mods gate",
+    "Fulton Hall lobby",
+    "Stokes lobby",
+    "Newton Campus Trinity Chapel lot",
+    "The Rat",
+]
+# Residence hall lobbies also count as safe spots (staffed front desks, busy, well lit).
+DORM_LOBBIES = [f"{hall} lobby" for hall in [
+    "2150 Commonwealth Ave", "66 Commonwealth Ave", "90 St. Thomas More", "Cheverus Hall", "Claver Hall",
+    "Cushing Hall", "Duchesne Hall", "Edmonds Hall", "Fenwick Hall", "Fitzpatrick Hall", "Gabelli Hall",
+    "Gonzaga Hall", "Greycliff Hall", "Hardey Hall", "Ignacio Hall", "Keyes Hall", "Kostka Hall", "Loyola Hall",
+    "Medeiros Hall", "Roncalli Hall", "Rubenstein Hall", "Shaw House", "Stayer Hall", "Vanderslice Hall",
+    "Voute Hall", "Welch Hall", "Williams Hall", "Xavier Hall",
+]]
+SAFE_SPOTS = CAMPUS_SPOTS + DORM_LOBBIES
+
 REPORT_REASONS = ["Scam or fraud", "Harassment", "Inappropriate content", "Spam", "Something else"]
 
 SAFETY_TIPS = [

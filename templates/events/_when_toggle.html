@@ -1,0 +1,5 @@
+{# Upcoming / Past switch for an events list (links). when_links = {"upcoming": url, "past": url}; past_view = showing past. #}
+<nav class="seg ev-when" aria-label="Upcoming or past events">
+  <a href="{{ when_links.upcoming }}" class="{% if not past_view %}on{% endif %}"{% if not past_view %} aria-current="page"{% endif %}>Upcoming</a>
+  <a href="{{ when_links.past }}" class="{% if past_view %}on{% endif %}"{% if past_view %} aria-current="page"{% endif %}>Past 30 days</a>
+</nav>

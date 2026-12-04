@@ -8,6 +8,7 @@ from environment variables (see .env).
 import os
 from pathlib import Path
 
+import dj_database_url
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -22,6 +23,11 @@ SECRET_KEY = os.environ.get(
 DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
 ALLOWED_HOSTS = os.environ.get("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1,[::1],testserver").split(",")
 
+if os.environ.get("VERCEL") == "1":
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SESSION_COOKIE_SECURE = not DEBUG
+    CSRF_COOKIE_SECURE = not DEBUG
+
 INSTALLED_APPS = [
     "django.contrib.admin",
     "django.contrib.auth",
@@ -34,7 +40,7 @@ INSTALLED_APPS = [
     "clubs",  # Clubs, memberships, join requests and announcements.
     "events",  # Events, RSVPs and waitlists (see docs/events-backend-handoff.txt).
     "feed",
-    "market",  # Historical migrations only.
+    "market",  # Marketplace listings and their photos.
     "messaging",
 ]
 
@@ -48,6 +54,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "core.middleware.DemoModesMiddleware",
     "core.middleware.AuthGateMiddleware",
+    "events.middleware.PurgePastEventsMiddleware",  # deletes events 30 days after they end
 ]
 
 ROOT_URLCONF = "turma.urls"
@@ -77,6 +84,10 @@ DATABASES = {
         "NAME": BASE_DIR / "db.sqlite3",
     }
 }
+if database_url := os.environ.get("DATABASE_URL"):
+    DATABASES["default"] = dj_database_url.parse(database_url, conn_max_age=0)
+    # Managed Postgres URLs can use transaction pooling (for example, Neon).
+    DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
 
 AUTH_USER_MODEL = "accounts.User"
 LOGIN_URL = "/welcome"
@@ -94,6 +105,15 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 
 MEDIA_URL = "/media/"
 MEDIA_ROOT = BASE_DIR / "media"
+# Uploads go to the database when one is configured (production on Vercel, whose disk is
+# read-only), and to media/ locally. MEDIA_IN_DB=1 tries the database storage locally.
+_media_in_db = bool(os.environ.get("DATABASE_URL")) or os.environ.get("MEDIA_IN_DB") == "1"
+STORAGES = {
+    "default": {"BACKEND": "core.storage.DatabaseStorage" if _media_in_db
+                else "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
+TEST_RUNNER = "core.test_runner.TempMediaRunner"  # tests write files to a temp folder, not media/
 DATA_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 12 * 1024 * 1024
 
@@ -130,10 +150,10 @@ LOGGING = {
     "loggers": {"turma.notifications": {"handlers": ["console"], "level": "INFO", "propagate": False}},
 }
 
-# Demo clock: unless DEMO_CLOCK=off, "now" is Fri Oct 17, 2025, 5:30pm ET,
-# advancing in real time from server start (spec §3.1).
-DEMO_CLOCK = os.environ.get("DEMO_CLOCK", "on") != "off"
+# Real clock by default. With DEMO_CLOCK=on, "now" is Fri Oct 17, 2025, 5:30pm ET, advancing in
+# real time from server start (spec §3.1). Tests always use the demo clock (core/test_runner.py).
+DEMO_CLOCK = os.environ.get("DEMO_CLOCK", "off").strip().lower() in ("on", "1", "true")
 
-# Dotted path to the clubs feature's events.hosting.ClubDirectory implementation.
-# None = clubs not built yet: nobody can post events under a club or group.
+# Dotted path to the clubs feature's events.hosting.ClubDirectory implementation: club officers and
+# presidents can post events as their club. None = nobody can post events under a club.
 EVENTS_CLUB_DIRECTORY = "clubs.event_directory.ClubDirectory"

@@ -29,6 +29,22 @@ events (All / For you / Friends). Student posts were retired from the interface;
 data and models are kept. Messaging supports direct and group chats between accepted
 connections.
 
+## Deploy to Vercel
+
+1. Connect a hosted Postgres database to the Vercel project and set its pooled
+   `DATABASE_URL` in the **Production** environment. Neon can set this
+   automatically. If the integration supplies `DATABASE_URL_UNPOOLED`, the
+   production build uses it for `manage.py migrate --noinput`.
+2. Set `DJANGO_DEBUG=0`, a generated `DJANGO_SECRET_KEY`,
+   `DJANGO_ALLOWED_HOSTS=turma-weld.vercel.app`, and
+   `SITE_URL=https://turma-weld.vercel.app` in **Production**.
+3. Add `https://turma-weld.vercel.app/auth/google/callback` to the OAuth client's
+   authorized redirect URIs in Google Cloud Console. If you use a separate
+   production client, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in Vercel.
+4. Deploy to Production. Vercel runs the database migrations before publishing
+   the deployment and collects static assets automatically. A fresh database is
+   initialized with the schema. Local SQLite data stays on the local machine.
+
 ## Events
 
 - **Home** (`/`) lists upcoming events as cards: banner (the flyer, or Gasson Hall), date
@@ -76,8 +92,9 @@ Optional demo data:
 
 `seed` resets existing demo data. Skip it to start with an empty project database.
 It now creates only student profiles, connections, student posts, and one direct
-conversation. The demo clock starts on October 17, 2025 at 5:30pm ET; set
-`DEMO_CLOCK=off` to use real time. Session flags `?fail=1` and `?offline=1` still
+conversation. Seeded dates are relative to when you run it, so there are always upcoming
+and recently past events. The app uses the real clock (`DEMO_CLOCK=off` in `.env`); set
+`DEMO_CLOCK=on` for the demo clock (October 17, 2025 at 5:30pm ET), and reseed after switching. Session flags `?fail=1` and `?offline=1` still
 exercise error/offline states; set either to `0` to clear it.
 
 To add a separate, persistent **Demo Student** for local connections and messaging, run:

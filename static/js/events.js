@@ -299,6 +299,15 @@
 
   document.addEventListener("change", function (e) {
     var t = e.target;
+    if (t.matches('[data-post-as] input[name="host"]')) {
+      // "Club members" only makes sense when posting as a club.
+      var form = t.form, asClub = !!t.value;
+      $$("[data-members-only]", form).forEach(function (row) {
+        row.hidden = !asClub;
+        var radio = $("input", row);
+        if (!asClub && radio.checked) $('input[name="visibility"][value="public"]', form).checked = true;
+      });
+    }
     if (t.matches("[data-flyer-input]") && t.files && t.files[0]) {
       var img = $("[data-flyer-preview]", t.closest(".ev-flyer"));
       if (img) img.src = URL.createObjectURL(t.files[0]);

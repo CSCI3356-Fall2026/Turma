@@ -1,0 +1,21 @@
+{# The selected day's events: yours (going, waitlisted, hosting) first, then everything else you can see. p = "m" / "d". #}
+<section class="stack cal-agenda" aria-labelledby="{{ p }}-cal-day">
+  <div class="row between">
+    <h2 class="h2" id="{{ p }}-cal-day" style="margin:0">{{ day_label }}{% if is_today %} <span class="badge gold">Today</span>{% endif %}</h2>
+    {% if not is_today %}<a class="btn sm ghost" href="/calendar">Today</a>{% endif %}
+  </div>
+
+  <div class="h3">Your events{% if your_cards %} · {{ your_cards|length }}{% endif %}</div>
+  {% if your_cards %}
+    <div class="ev-grid cal-cards">{% for c in your_cards %}{% include "events/_card.html" %}{% endfor %}</div>
+  {% else %}
+    <div class="card pad sm muted">{% if is_past_day %}You didn’t have anything on this day.{% else %}Nothing on your calendar this day. Events you RSVP to or host show up here.{% endif %}</div>
+  {% endif %}
+
+  <div class="h3">Also happening{% if other_cards %} · {{ other_cards|length }}{% endif %}</div>
+  {% if other_cards %}
+    <div class="ev-grid cal-cards">{% for c in other_cards %}{% include "events/_card.html" %}{% endfor %}</div>
+  {% else %}
+    <div class="card pad sm muted">{% if is_past_day %}Nothing else happened this day.{% else %}Nothing else is happening this day.{% endif %}</div>
+  {% endif %}
+</section>
