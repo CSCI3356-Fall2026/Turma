@@ -17,13 +17,18 @@ body{background:var(--bg)}
 .m-shell .scrim,.m-shell .sheet{position:fixed}
 .m-shell .sheet{max-width:100%}
 /* Desktop shell: replaces the .desk mockup frame */
-.d-shell{min-height:100vh;display:grid;grid-template-columns:200px minmax(0,1fr);grid-template-rows:auto 1fr;background:var(--bg);color:var(--text)}
+.d-shell{
+  --desktop-width:1600px;
+  --desktop-gutter:20px;
+  --sidebar-width:200px;
+  --desktop-edge:max(var(--desktop-gutter),calc((100vw - var(--sidebar-width) - var(--desktop-width)) / 2 + var(--desktop-gutter)));
+  min-height:100vh;display:grid;grid-template-columns:var(--sidebar-width) minmax(0,1fr);grid-template-rows:auto 1fr;background:var(--bg);color:var(--text)}
 .d-shell>.snav{grid-row:1/3;position:sticky;top:0;height:100vh;border-right:1px solid var(--line);background:var(--card);padding:16px 12px;display:flex;flex-direction:column;gap:2px}
-.d-shell>.dnav{position:sticky;top:0;z-index:15}
-.d-shell>.dbody{max-width:1080px;width:100%;padding-bottom:76px}
+.d-shell>.dnav{position:sticky;top:0;z-index:15;padding-inline:var(--desktop-edge)}
+.d-shell>.dbody{max-width:var(--desktop-width);width:100%;margin-inline:auto;padding-inline:var(--desktop-gutter);padding-bottom:76px}
 .d-shell .dock,.d-shell .modal-scrim{position:fixed}
-.d-shell .ndrop{position:fixed;top:64px}
-@media(max-width:1000px){.d-shell{grid-template-columns:64px minmax(0,1fr)}}
+.d-shell .ndrop{position:fixed;top:64px;right:var(--desktop-edge)}
+@media(max-width:1000px){.d-shell{--sidebar-width:64px}}
 /* Toasts as a global layer */
 .toast{position:fixed}
 .toast.d{left:50%;right:auto;bottom:24px;transform:translateX(-50%);width:min(440px,calc(100vw - 32px))}
@@ -112,7 +117,6 @@ label.row input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;acce
 /* Messages on desktop: use the full width beside the sidebar. From 1001px the page is exactly one screen
    tall, so the thread list and the messages scroll inside their panes and the composer stays at the bottom.
    Bubbles fit their text up to a readable width. */
-.d-shell>.dbody.msg-wide{max-width:none}
 @media(min-width:1001px){
   .d-shell:has(>.dbody.msg-fit){height:100vh;grid-template-rows:auto minmax(0,1fr)}
   .d-shell>.dbody.msg-fit{min-height:0;overflow:hidden;padding-bottom:0;grid-template-rows:minmax(0,1fr)}
@@ -172,8 +176,8 @@ label.row input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;acce
 .club-mine{color:inherit;text-decoration:none;padding:6px 0;border-top:1px solid var(--line)}
 .club-mine:first-of-type{border-top:0}
 .club-mine:hover .b{text-decoration:underline}
-.d-shell>.dbody.club-two{grid-template-columns:minmax(0,1fr) 300px}
-@media(max-width:1000px){.d-shell>.dbody.club-two{grid-template-columns:1fr}}
+.d-shell>.dbody.with-right-rail{grid-template-columns:minmax(0,1fr) 300px}
+@media(max-width:1000px){.d-shell>.dbody.with-right-rail{grid-template-columns:1fr}}
 .club-back{display:inline-flex;align-items:center;gap:4px;text-decoration:none;align-self:flex-start}
 .club-head{border-top:2px solid var(--gold)}
 .club-head-top{display:flex;gap:16px;align-items:center;padding:18px 18px 0}
@@ -189,7 +193,7 @@ label.row input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;acce
 .club-person{color:inherit;text-decoration:none}
 .club-person .grow{display:flex;flex-direction:column}
 .club-person:hover b,.club-person:hover .sm{text-decoration:underline}
-.d-shell>.dbody.club-narrow{max-width:640px}
+.d-shell>.dbody.club-narrow{max-width:800px}
 .club-form{gap:16px}
 .club-form select{width:100%}
 .club-privacy{border:0;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
@@ -219,7 +223,6 @@ label.row input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;acce
 .club-ann-del:hover{color:var(--danger)}
 
 /* Club conversations use the same header, bubbles and composer as Messages. */
-.d-shell>.dbody.club-chat-wide{max-width:none}
 .club-chat{display:flex;flex-direction:column;min-height:min(70vh,650px);overflow:hidden}
 .club-chat-header{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
 .club-chat-header h1{margin:0}
@@ -234,3 +237,24 @@ label.row input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;acce
 .club-chat-input textarea{flex:1;min-width:0;resize:vertical}
 .club-chat-input .btn{flex:none}
 @media(max-width:600px){.club-chat-header,.club-chat-messages,.club-chat-compose{padding-left:14px;padding-right:14px}.club-chat-input .btn{padding-left:12px;padding-right:12px}}
+
+
+/* Size desktop reading text and empty states without changing the mobile shell. */
+@media(min-width:1200px){
+  .d-shell{--desktop-gutter:24px;font-size:16px}
+  .d-shell .dbody .h1{font-size:30px}
+  .d-shell .dbody .h2{font-size:20px}
+  .d-shell .dbody :is(.sm:not(.btn),.club-desc,.club-ann p){font-size:15px}
+  .d-shell .col{gap:16px}
+  .d-shell .club-cats{flex-wrap:wrap}
+  .d-shell .club-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+  .d-shell .club-empty{grid-column:1/-1}
+  .d-shell .dbody :is(.ev-empty,.mk-empty,.club-empty){
+    min-block-size:clamp(280px,42vh,440px);
+    justify-content:center;
+    align-items:center;
+    text-align:center;
+    gap:10px;
+  }
+  .d-shell .ev-empty .btn{align-self:center}
+}

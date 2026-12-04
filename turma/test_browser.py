@@ -94,6 +94,46 @@ class PageLoadTests(BrowserTestCase):
                 self.assertEqual(response.status, 200)
         self.assertEqual(self.errors, [])
 
+    def test_wide_pages_use_the_available_space(self):
+        for number in range(3):
+            event = make(User.objects.get(pk="u_maya"), title=f"Layout event {number}")
+            RSVP.objects.create(event=event, user=self.jordan)
+            Listing.objects.create(
+                seller=self.jordan, title=f"Layout listing {number}", description="For the layout test",
+                price=5, category="Textbooks", meetup_spot="O'Neill Library",
+            )
+        pages = {
+            "/": ".ev-grid:has(.ev-card)", "/events": ".ev-grid",
+            "/clubs": ".club-list", "/market": ".mk-grid",
+        }
+        details = ("/settings", "/connections", "/messages", "/profile", "/clubs/c_run", "/events/e_tempo_run")
+        for width in (960, 1024, 1280, 1440, 1920):
+            self.page.set_viewport_size({"width": width, "height": 900})
+            for path in (*pages, *details):
+                with self.subTest(width=width, path=path):
+                    self.go(path)
+                    body = self.page.locator(".d-shell > .dbody").bounding_box()
+                    self.assertLess(width - body["x"] - body["width"], width / 10)
+                    self.assertLessEqual(self.page.locator("html").evaluate("el => el.scrollWidth"), width)
+                    if width >= 1440 and path in pages:
+                        grid = self.page.locator(f".d-shell {pages[path]}").first
+                        first, second = [grid.locator(":scope > *").nth(i).bounding_box() for i in (0, 1)]
+                        self.assertGreater(second["x"], first["x"])
+                        self.assertAlmostEqual(second["y"], first["y"], delta=1)
+
+    def test_events_empty_state_and_mobile_list(self):
+        self.page.set_viewport_size({"width": 1440, "height": 900})
+        self.go("/events?tab=waitlist")
+        empty = self.page.locator(".d-shell .ev-empty")
+        expect(empty.get_by_role("link", name="Browse events")).to_have_attribute("href", "/")
+        self.assertGreaterEqual(empty.bounding_box()["height"], 280)
+
+        self.page.set_viewport_size({"width": 390, "height": 844})
+        self.go("/")
+        expect(self.page.locator(".d-shell")).to_be_hidden()
+        expect(self.page.locator(".m-shell .ev-card").first).to_be_visible()
+        self.assertLessEqual(self.page.locator("html").evaluate("el => el.scrollWidth"), 390)
+
     def test_signed_out_lands_on_welcome(self):
         self.ctx.clear_cookies()
         self.go("/clubs")

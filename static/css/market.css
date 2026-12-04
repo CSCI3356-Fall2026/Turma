@@ -5,8 +5,7 @@
    event cards; editorial.css squares only the classes it lists. */
 
 /* ---------- page layout: rail + results ---------- */
-.d-shell>.dbody.mk-layout{grid-template-columns:300px minmax(0,1fr);max-width:1600px}
-.d-shell>.dbody.mk-wide{max-width:1400px}
+.d-shell>.dbody.mk-layout{grid-template-columns:300px minmax(0,1fr)}
 @media (max-width:1000px){.d-shell>.dbody.mk-layout{grid-template-columns:minmax(0,1fr)}}
 
 .mk-rail{position:sticky;top:16px;display:flex;flex-direction:column;gap:12px;max-height:calc(100vh - 96px);overflow-y:auto;overscroll-behavior:contain}
