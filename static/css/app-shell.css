@@ -217,3 +217,20 @@ label.row input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;acce
 .club-compose textarea{width:100%;resize:vertical}
 .club-ann-del{color:var(--muted);font-weight:600}
 .club-ann-del:hover{color:var(--danger)}
+
+/* Club conversations use the same header, bubbles and composer as Messages. */
+.d-shell>.dbody.club-chat-wide{max-width:none}
+.club-chat{display:flex;flex-direction:column;min-height:min(70vh,650px);overflow:hidden}
+.club-chat-header{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.club-chat-header h1{margin:0}
+.club-chat-messages{display:flex;flex:1;flex-direction:column;gap:14px;padding:20px;overflow-y:auto;max-height:60vh}
+.club-chat-entry{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.club-chat-entry.own{align-items:flex-end}
+.club-chat-meta{padding:0 4px}
+.club-chat-empty{margin:auto;text-align:center}
+.club-chat-empty p{margin:6px 0 0}
+.club-chat-compose{display:flex;flex-direction:column;gap:6px;padding:14px 20px;border-top:1px solid var(--line)}
+.club-chat-input{display:flex;align-items:flex-end;gap:10px}
+.club-chat-input textarea{flex:1;min-width:0;resize:vertical}
+.club-chat-input .btn{flex:none}
+@media(max-width:600px){.club-chat-header,.club-chat-messages,.club-chat-compose{padding-left:14px;padding-right:14px}.club-chat-input .btn{padding-left:12px;padding-right:12px}}

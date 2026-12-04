@@ -1,0 +1,13 @@
+{% if failed %}{% include "feed/_feed_error.html" %}{% else %}
+<div id="{{ p }}-feed-all" role="tabpanel" class="stack"{% if tab != "all" %} hidden{% endif %}>{% if tab != "all" %}<template data-parked>{% endif %}
+{% for c in posts_all %}{% include "components/post.html" %}{% empty %}{% include "feed/_feed_empty.html" %}{% endfor %}
+{% if tab != "all" %}</template>{% endif %}</div>
+<div id="{{ p }}-feed-friends" role="tabpanel" class="stack"{% if tab != "friends" %} hidden{% endif %}>{% if tab != "friends" %}<template data-parked>{% endif %}
+<div class="state info">{% icon "users" %}Posts from your connections.</div>
+{% for c in posts_friends %}{% include "components/post.html" %}{% empty %}{% include "feed/_friends_empty.html" %}{% endfor %}
+{% if tab != "friends" %}</template>{% endif %}</div>
+<div id="{{ p }}-feed-suggested" role="tabpanel" class="stack"{% if tab != "suggested" %} hidden{% endif %}>{% if tab != "suggested" %}<template data-parked>{% endif %}
+<div class="state ok">{% icon "spark" %}Posts matching your interests.</div>
+{% for c in posts_suggested %}{% include "components/post.html" %}{% empty %}{% include "feed/_feed_empty.html" %}{% endfor %}
+{% if tab != "suggested" %}</template>{% endif %}</div>
+{% endif %}

@@ -1,0 +1,16 @@
+{% comment %}
+Home filters (spec §11.2): mobile sheet (p="m") or desktop dropdown fields (p="d").
+GET /?f=1 saves them in the session. Clear resets the controls and keeps the panel open.
+{% endcomment %}
+<form method="get" action="/" class="stack" {% if p == "m" %}style="gap:14px"{% else %}style="padding:14px"{% endif %} data-home-filters>
+  <input type="hidden" name="f" value="1"><input type="hidden" name="tab" value="{{ tab }}">
+  <div class="between row"><div class="h2" id="{{ p }}-filters-t">Filters</div><button type="button" class="link{% if p == 'd' %} sm{% endif %}" data-close>Close</button></div>
+  <div class="stack"><div class="h3" id="{{ p }}-fint-l">Interests</div>
+    <div class="chips wrap" data-chips="multi" data-name="interest" role="group" aria-labelledby="{{ p }}-fint-l">{% for name in interest_chips %}<button type="button" class="chip{% if name in filters.interests %} on{% endif %}" data-value="{{ name }}">{{ name }}</button>{% endfor %}</div>
+  </div>
+  {% if p == "m" %}
+  <div class="row"><button type="button" class="btn ghost" data-home-clear>Clear</button><button class="btn sp">Show results</button></div>
+  {% else %}
+  <div class="row" style="margin-top:4px"><button type="button" class="btn ghost sm" data-home-clear>Clear</button><button class="btn sm sp">Apply</button></div>
+  {% endif %}
+</form>

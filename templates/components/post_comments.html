@@ -1,0 +1,9 @@
+{# Comments list + add-comment form for a post (inside post.html). #}
+<div class="stack post-cmts-{{ post.pk }}" style="gap:8px">
+  {% for cm in post.comments.all %}{% include "components/post_comment.html" %}{% empty %}<p class="sm muted post-nocmts-{{ post.pk }}" style="margin:0">No comments yet.</p>{% endfor %}
+</div>
+<form method="post" action="/posts/{{ post.pk }}/comment" class="row" data-ajax data-reset>
+  {% csrf_token %}<input type="hidden" name="_err" value="Comment not posted. Try again.">
+  <input name="text" placeholder="Add a comment" aria-label="Add a comment" maxlength="500" required>
+  <button class="iconbtn" aria-label="Send comment">{% icon "send" %}</button>
+</form>
