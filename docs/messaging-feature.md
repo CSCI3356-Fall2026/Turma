@@ -2,9 +2,9 @@
 
 ## Scope and behavior
 
-This builds on the Connections MVP (see `connections-mvp.md`). Students can only
-message people they are connected with. That rule was already in place; this work
-makes chats reliable, shows new messages without a reload, and adds leaving group chats.
+This builds on the Connections MVP (see `connections-mvp.md`). Direct messages require an accepted connection. In groups, a student can send while
+connected to at least one other member, provided there are no blocks between that student
+and any member.
 Marketplace "Message seller" reuses these chats (see below).
 
 **One chat per pair.** Each direct chat stores a `dm_key` made from the two
@@ -50,9 +50,9 @@ the account-deletion rules.
 | Connected, direct chat | Yes | Yes | Yes |
 | Connection removed after chatting | Yes (read-only) | No: "Connect again to message" | Yes |
 | Never connected | No | No | Nothing returned |
-| Blocked either way | No (404) | No | 404 |
+| Blocked either way in a direct chat | No (404) | No | 404 |
 | Not in the chat / left the group | No (404) | No | 404 |
-| Group chat | Yes | Only if connected to every member | Yes |
+| Group chat | Yes | With at least one connection in the group and no blocks between the sender and any member | Yes |
 
 Every check runs on the server. `send()` checks permission inside the same
 database transaction that saves the message, so a connection removed or a block
