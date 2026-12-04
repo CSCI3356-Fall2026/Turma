@@ -186,6 +186,27 @@ class AnnouncementTests(ClubBase):
 
 
 class AccountDeletionTests(ClubBase):
+    def test_club_events_keep_attendees_when_an_officer_or_president_is_deleted(self):
+        from events import services as events
+        from events.tests import make
+
+        officer_event = make(self.maya, host_club_id=self.club.pk, capacity=1)
+        president_event = make(self.ava, host_club_id=self.club.pk)
+        events.rsvp(self.sam, officer_event)
+        events.rsvp(self.riley, officer_event)
+
+        delete_user_account(self.maya)
+        officer_event.refresh_from_db()
+        self.assertEqual(officer_event.created_by, self.ava)
+
+        delete_user_account(self.ava)
+        for event in (officer_event, president_event):
+            event.refresh_from_db()
+            self.assertEqual(event.created_by, self.sam)
+            self.assertEqual(event.host_club_id, self.club.pk)
+        self.assertTrue(events.is_going(self.sam, officer_event))
+        self.assertEqual(events.waitlist_position(self.riley, officer_event), 1)
+
     def test_club_passes_to_officer_then_member_then_is_removed(self):
         delete_user_account(self.ava)
         self.assertEqual(svc.role_of(self.maya, self.club), "president")

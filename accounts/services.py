@@ -652,12 +652,14 @@ def delete_user_account(user: User) -> None:
     - Cleans up uploaded photo.
     - Cascades deletion of the User record (posts, comments, notifications).
     """
+    from clubs.models import Membership
     from clubs.services import hand_off_clubs
+    from events.models import Event
     from events.services import release_user
     from messaging.models import Thread
 
     with transaction.atomic():
-        # 0. Give up event seats so waitlisted students move up (their own events cascade).
+        # 0. Give up event seats so waitlisted students move up.
         release_user(user)
 
         # 1. Group chats created by the user
@@ -676,8 +678,15 @@ def delete_user_account(user: User) -> None:
             if t.participants.count() < 2:
                 t.delete()
 
-        # 4. Clubs the user leads pass to another officer or member
+        # 4. Pass clubs and their events to the current president after any handoff.
         hand_off_clubs(user)
+        hosted = Event.objects.filter(created_by=user, host_club_id__isnull=False)
+        presidents = Membership.objects.filter(
+            role=Membership.PRESIDENT,
+            club_id__in=hosted.order_by().values("host_club_id"),
+        )
+        for club_id, president_id in presidents.values_list("club_id", "user_id"):
+            hosted.filter(host_club_id=club_id).update(created_by_id=president_id)
 
         # 5. Connections
         Connection.objects.filter(Q(from_user=user) | Q(to_user=user)).delete()
