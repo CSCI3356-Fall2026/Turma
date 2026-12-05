@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "feed",
     "market",  # Marketplace listings and their photos.
     "messaging",
+    "analytics",  # Dashboards: yours (/dashboard) and club insights for officers. No models.
 ]
 
 MIDDLEWARE = [

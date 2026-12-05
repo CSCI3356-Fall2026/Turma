@@ -10,6 +10,7 @@ urlpatterns = [
     path("media/<path:name>", media, name="media"),  # uploads, in production and locally
     path("", include("accounts.urls")),
     path("", include("messaging.urls")),
+    path("", include("analytics.urls")),  # before clubs: /clubs/<id>/insights
     path("", include("clubs.urls")),
     path("", include("market.urls")),
     path("", include("core.urls")),
