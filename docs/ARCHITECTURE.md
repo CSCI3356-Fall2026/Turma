@@ -12,6 +12,7 @@ There is no frontend framework or build step. See [local setup](../README.md).
 | `feed` | Student posts, links, interest tags/filters, feed suggestions, likes and comments |
 | `messaging` | Direct/group conversations, connection permissions, message history, read state, muting, inbox and Connections page |
 | `events` | Backend only (no pages yet): event CRUD, RSVP with capacity waitlist, visibility, filters, profile upcoming events, and the club/group hosting hook. See [events handoff](events-backend-handoff.txt) |
+| `analytics` | Dashboards, no models: `/dashboard` (yours) and `/clubs/<id>/insights` (officers). See [Analytics](#analytics) |
 | `core` | Clock, shared formatting/icons/profile choices, request gates, shell context, photo credits, 404 and optional demo seed command |
 
 Models hold persisted state; services implement rules; views/actions handle HTTP.
@@ -88,6 +89,42 @@ Clubs came back in Delivery 4 as a fresh app (see `clubs-feature.md`). Migration
 `clubs/0003_clubs_return` creates new tables after `0002` dropped the old ones, so
 no retired club data returns. Every role check lives in `clubs/services.py`; Events
 can use `is_officer(user, club)` to decide who posts for a club.
+
+## Analytics
+
+Two read-only dashboards built on the other apps' data (no models of their own):
+
+- **`/dashboard`**: what you went to (RSVPs to events that have started) and what you hosted
+  (every event you posted, split into personal and club-posted). Filters: club, interest tag and
+  one of your events. Picking a club adds "You and <club>": events it held, how many you went to
+  or posted, and the share you went to.
+- **`/clubs/<id>/insights`**, officers and the president only (404 otherwise): members over
+  time, who the members are, event attendance, who comes (members vs. non-members, class years,
+  interests) and "Where to branch out" (interests members and attendees have that no event in
+  the period was tagged with). Filters: one event, a class year, an interest.
+
+Layers: `periods.py` (ranges, comparisons, chart buckets), `filters.py` (filter options),
+`event_stats.py` / `user_stats.py` / `club_stats.py` (the numbers), `charts.py` (chart
+geometry and number formatting), `templatetags/dashboard.py` + `templates/analytics/_*.html`
+(stat, bar list, trend and range components). Charts are server-rendered (no chart library);
+`static/js/analytics.js` only adds hover readouts and instant filter changes.
+
+**Data kept for it.** Past events and their RSVPs are no longer deleted (only their flyers are,
+30 days after the event; the Past lists and calendar still look back 30 days). Leaving a club
+deletes the `Membership` row, so `clubs.MembershipSpell` keeps who was in a club when, written
+by signals on `Membership`. A deleted account's spells keep their dates with no user, so past
+headcounts stay right. History from before December 2026 only has what existed then: events
+older than 30 days were already deleted and earlier departures were never recorded.
+
+**Rules.**
+- RSVPs stand in for attendance; there is no check-in. An event counts in the period its start
+  falls in (Boston time), once it has started.
+- Staff and the demo account are never counted; on your own dashboard, people blocked either
+  way are left out of your guest counts.
+- Class year is public. Interests count only for people who show them to everyone, majors
+  likewise. No group under 3 people is shown by name (`club_stats.MIN_GROUP`). Breakdowns where
+  one person has several values (interests, majors, tags) never sum the hidden ones into "Other".
+- Club memberships are private, so club insights never break attendees down by their other clubs.
 
 ## Marketplace
 

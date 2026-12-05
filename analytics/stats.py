@@ -125,7 +125,8 @@ class TrendBuckets:
         return Trend([b.label for b in self.current], totals, prev, self.unit, self.compare_label, layers)
 
     def weighted(self, pairs: Iterable, prev_pairs: Iterable | None = None) -> Trend:
-        """Like trend(), but each (datetime, amount) pair adds its amount (e.g. an event's RSVPs)."""
+        """Like trend(), but each (datetime, amount) pair adds its amount (e.g. an event's RSVPs).
+        prev_pairs=None means no comparison series even if the selection has one."""
         def fill(bucket_list, items):
             out = [0] * len(bucket_list)
             for dt, amount in items:
@@ -134,8 +135,9 @@ class TrendBuckets:
                     out[i] += amount
             return out
 
-        prev = fill(self.compare, prev_pairs or []) if self.compare is not None else None
-        return Trend([b.label for b in self.current], fill(self.current, pairs), prev, self.unit, self.compare_label)
+        prev = fill(self.compare, prev_pairs) if self.compare is not None and prev_pairs is not None else None
+        return Trend([b.label for b in self.current], fill(self.current, pairs), prev, self.unit,
+                     self.compare_label if prev is not None else "")
 
 
     def sampled(self, level, prev_level=None) -> Trend:

@@ -10,6 +10,8 @@ kind is "count", "avg" (one decimal) or "pct"; good is the welcome direction ("u
 "none"). Templates live in templates/analytics/_*.html; geometry and formatting in analytics/charts.py.
 """
 
+from urllib.parse import urlencode
+
 from django import template
 
 from analytics import charts, periods
@@ -21,13 +23,21 @@ ARROWS = {"up": "▲", "down": "▼", "flat": "–"}
 
 
 @register.inclusion_tag("analytics/_range.html")
-def range_form(sel, keep=None, today=None):
+def range_form(sel, keep=None, today=None, filters=None):
+    """`filters`: analytics.filters.Filter selects shown under the period (they submit at once)."""
+    keep = keep or {}
+    filters = filters or []
+    on = [f for f in filters if f.active]
     return {
+        "filters": filters,
+        "filtering": [f.value_text for f in on],
+        "notes": [f.note for f in on if f.note],
+        "clear": urlencode({**sel.params, **keep}),
         "sel": sel,
         "shown_preset": "custom" if sel.error else sel.preset,
         "presets": PRESETS,
         "compare_modes": COMPARE_MODES,
-        "keep": keep or {},
+        "keep": keep,
         "today": today,
     }
 

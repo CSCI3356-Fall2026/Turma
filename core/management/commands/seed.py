@@ -2,13 +2,14 @@
 
 This command resets demo data. Never run it against a database you want to keep.
 """
+import random
 from datetime import datetime, time, timedelta
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
 from django.core.files.base import ContentFile
 from django.db import transaction
 from accounts.models import User, Connection, ConnectionRequestLog, EmailLog, Notification, Report
-from clubs.models import Announcement, Club, JoinRequest, Membership
+from clubs.models import Announcement, Club, JoinRequest, Membership, MembershipSpell
 from clubs.services import color_for, initials_for
 from core.clock import DEMO_START, ET, now
 from events.models import RSVP, Event, WaitlistEntry
@@ -232,6 +233,7 @@ class Command(BaseCommand):
         Message.objects.create(thread=thread, sender=users["u_mateo"], text="Running tomorrow before class?", created_at=mins_ago(25))
         ThreadState.objects.create(thread=thread, user=users["u_jordan"], last_read_at=mins_ago(60))
         self.seed_clubs(users)
+        self.seed_history(users)
         self.seed_listings(users)
         jordan = users["u_jordan"]
         Notification.objects.create(user=jordan, kind="connection_request", text="Dana L. sent you a connection request",
@@ -263,6 +265,83 @@ class Command(BaseCommand):
                 JoinRequest.objects.create(club=club, user=users[uid], created_at=hours_ago(3 + i))
             for author, text, when in news:
                 Announcement.objects.create(club=club, author=users[author], text=text, created_at=when)
+
+    def seed_history(self, users):
+        """A year of past activity for the dashboards (/dashboard, /clubs/<id>/insights): club and
+        personal events with RSVPs, and former members who have since left. Everything ended at
+        least 35 days before T0, so the Past lists and the calendar (30 days) never show it, and the
+        rest of the seed reads as before. Deterministic: the same data every time."""
+        rng = random.Random(3356)
+        everyone = list(users)
+        members = {cid: set(Membership.objects.filter(club_id=cid).values_list("user_id", flat=True))
+                   for cid in Club.objects.values_list("pk", flat=True)}
+        # club, who posts, location, every how many days, (title, tags) to cycle through
+        plans = [
+            ("c_code", ["u_jordan", "u_priya_s"], "245 Beacon St, room 105", 24, [
+                ("Intro to Python night", ["Coding"]), ("Build a personal site", ["Coding", "Art"]),
+                ("AI study group", ["AI", "Coding"]), ("Hack night", ["Coding", "Social Events"]),
+                ("Resume and GitHub review", ["Coding", "Entrepreneurship"])]),
+            ("c_run", ["u_mateo", "u_jordan"], "Plex steps", 14, [
+                ("Reservoir loop", ["Running"]), ("Track workout", ["Running", "Fitness"]),
+                ("Long run and brunch", ["Running", "Food & Cooking"]), ("Trail run trip", ["Running", "Outdoors"])]),
+            ("c_film", ["u_maya", "u_sam"], "Devlin 008", 21, [
+                ("Classics night", ["Art", "Social Events"]), ("Short film workshop", ["Art", "Photography"]),
+                ("Horror marathon", ["Social Events"])]),
+            ("c_service", ["u_ana"], "Corcoran Commons", 30, [
+                ("Food pantry shift", ["Volunteering"]), ("Park cleanup", ["Volunteering", "Environment"])]),
+            ("c_chess", ["u_leo"], "O’Neill Library lobby", 28, [
+                ("Rapid tournament", ["Board Games"]), ("Openings workshop", ["Board Games", "Education"])]),
+        ]
+        n = 0
+        for cid, hosts, where, every, ideas in plans:
+            day, k = -360 + rng.randrange(every), 0
+            while day <= -35:
+                title, tags = ideas[k % len(ideas)]
+                host = hosts[k % len(hosts)]
+                start = on_day(day, rng.choice([12, 16, 18, 19]))
+                capacity = rng.choice([None, None, 12, 20])
+                ev = Event.objects.create(
+                    id=f"e_hist_{n}", created_by=users[host], host_club_id=cid, title=title, start=start,
+                    end=start + timedelta(hours=2), location=where, interest_tags=tags, capacity=capacity,
+                    created_at=start - timedelta(days=10))
+                inner = [u for u in members[cid] if u != host]
+                outer = [u for u in everyone if u not in members[cid] and u != host]
+                guests = set(rng.sample(inner, k=min(len(inner), rng.randint(1, len(inner) or 1))))
+                guests |= set(rng.sample(outer, k=rng.randint(0, 1 + (360 + day) // 90)))  # more new faces lately
+                if capacity:
+                    guests = set(list(guests)[:capacity])
+                for uid in guests:
+                    RSVP.objects.create(event=ev, user=users[uid],
+                                        created_at=start - timedelta(days=rng.randint(0, 9), hours=rng.randint(1, 20)))
+                day, k, n = day + every + rng.randrange(-3, 4), k + 1, n + 1
+        # Personal events Jordan hosted, and a few by others that Jordan went to.
+        personal = [("u_jordan", "Econ study group", ["Education"], [-300, -210, -150, -95, -50]),
+                    ("u_sam", "Rooftop party", ["Parties", "Social Events"], [-280, -180, -70]),
+                    ("u_dana", "Cooking night", ["Food & Cooking"], [-240, -120, -45])]
+        for host, title, tags, days in personal:
+            for day in days:
+                start = on_day(day, 19)
+                ev = Event.objects.create(id=f"e_hist_{n}", created_by=users[host], title=title, start=start,
+                                          end=start + timedelta(hours=2), location="O’Neill Library, room 211",
+                                          interest_tags=tags, created_at=start - timedelta(days=6))
+                pool = [u for u in everyone if u != host]
+                guests = set(rng.sample(pool, k=rng.randint(2, 7))) | ({"u_jordan"} if host != "u_jordan" else set())
+                for uid in guests:
+                    RSVP.objects.create(event=ev, user=users[uid], created_at=start - timedelta(days=rng.randint(0, 5)))
+                n += 1
+        # Current members' history reaches back across the year (leaders first), so the growth chart
+        # climbs and their past RSVPs count as members'. Only the history moves: Membership rows (and
+        # the "joined" dates the club pages show) keep the dates set in seed_clubs.
+        for m in Membership.objects.select_related("club").order_by("club_id", "pk"):
+            back = rng.randint(300, 360) if m.role != "member" else rng.randint(40, 330)
+            MembershipSpell.objects.filter(club_id=m.club_id, user_id=m.user_id, left_at=None).update(
+                joined_at=days_ago(back))
+        # Former members: joined and left within the year, so growth shows departures too.
+        for cid, uid, joined, left in [("c_code", "u_dev", -320, -130), ("c_code", "u_lp", -250, -60),
+                                       ("c_run", "u_mk", -330, -150), ("c_run", "u_sarah", -210, -95),
+                                       ("c_run", "u_kai", -190, -40), ("c_film", "u_nora", -280, -100)]:
+            MembershipSpell.objects.create(club_id=cid, user=users[uid], joined_at=days_ago(-joined),
+                                           left_at=days_ago(-left))
 
     def seed_listings(self, users):
         """Jordan sells a textbook and notes and has sold a speaker (so the seller view can be demoed),

@@ -1,6 +1,6 @@
 /* Dashboard behaviors (templates/analytics). Plain JavaScript; every page works without it.
  *
- *  RANGE FORM  <form data-range-form>: choosing a period or comparison reloads at once, except
+ *  RANGE FORM  <form data-range-form>: choosing a period, comparison or filter reloads at once, except
  *              "Custom", which reveals the date fields and waits for Apply.
  *  TREND       <figure data-trend>: a crosshair snaps to the nearest bucket and a readout lists
  *              the value (and the comparison's). Values come from the hit columns' data-* and are
@@ -30,6 +30,11 @@
       var keep = form.querySelector("input[type=hidden][name=tab]");
       var now = new URL(window.location.href).searchParams.get("tab");
       if (keep && now) keep.value = now;
+    });
+    form.querySelectorAll("select[data-filter]").forEach(function (sel) {
+      sel.addEventListener("change", function () {
+        if (range.value !== "custom") form.requestSubmit ? form.requestSubmit() : form.submit();
+      });
     });
     var compare = form.querySelector("select[name=compare]");
     if (compare) compare.addEventListener("change", function () {

@@ -20,10 +20,11 @@ from .user_stats import earliest_day, user_dashboard
 
 
 def student(key: str, **extra) -> User:
+    fields = {"class_year": "2027", "major": "Computer Science", "interests": ["Coding", "Running", "Music"],
+              "onboarding_complete": True}
     return User.objects.create_user(
         username=f"{key}@bc.edu", email=f"{key}@bc.edu", name=key.title(), initials=key[0].upper(),
-        class_year="2027", major="Computer Science", interests=["Coding", "Running", "Music"],
-        onboarding_complete=True, **extra,
+        **(fields | extra),
     )
 
 

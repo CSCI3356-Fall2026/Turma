@@ -63,6 +63,18 @@ connections.
   `docs/events-backend-handoff.txt`. Clubs can host events once the clubs feature registers
   `EVENTS_CLUB_DIRECTORY` (handoff section 7).
 
+## Dashboards
+
+- **Your dashboard** (sidebar, or the account menu on mobile) shows the events you went to and
+  the ones you hosted, for a period you pick (past 30/90 days, this semester, 12 months, all
+  time or custom), compared with the period before or the same dates last year. Filter by club,
+  interest or one of your events.
+- **Club insights** (the Insights button on a club page, officers only) shows membership over
+  time, who the members are, who comes to events and where the club could branch out. Filter by
+  event, class year or interest. Privacy rules are in `docs/ARCHITECTURE.md` (Analytics).
+- `manage.py seed` includes a year of past club events, RSVPs and former members, so the charts
+  have something to show; sign in with `/dev/login` (Jordan) and pick **Past 12 months**.
+
 ## Notifications
 
 Students are notified of connection requests (and accepted requests) and new messages. In

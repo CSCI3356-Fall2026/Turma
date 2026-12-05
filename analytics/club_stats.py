@@ -27,6 +27,7 @@ from core.fmt import et
 from events.models import RSVP, Event
 
 from .event_stats import EventTotals, TopEvent, event_rows, top_events, window
+from .filters import NO_YEAR
 from .periods import Change, Period, Selection, change
 from .stats import TOP_ROWS, Breakdown, Row, Trend, TrendBuckets, breakdown
 
@@ -182,6 +183,34 @@ def member_mix(spells: list[Spell], sel: Selection) -> MemberMix:
     )
 
 
+# ---------------------------------------------------------------- filters on people
+
+@dataclass(frozen=True)
+class PeopleFilter:
+    """Narrow to people by class year (NO_YEAR = not listed) and/or a public interest."""
+    year: str = ""
+    interest: str = ""
+
+    def __bool__(self) -> bool:
+        return bool(self.year or self.interest)
+
+    def matches(self, class_year: str, interests, privacy: str) -> bool:
+        if self.year and (class_year or NO_YEAR) != self.year:
+            return False
+        # Interests only count when shown to everyone, as everywhere else on this page.
+        return not self.interest or (privacy in PUBLIC and self.interest in (interests or []))
+
+
+def filter_spells(spells: list[Spell], people: PeopleFilter) -> list[Spell]:
+    """Only the history of people matching the filter (deleted accounts have no profile: out)."""
+    if not people:
+        return spells
+    ids = {s.user_id for s in spells if s.user_id}
+    keep = {u["pk"] for u in User.objects.filter(pk__in=ids).values("pk", "class_year", "interests", "privacy_bio_interests")
+            if people.matches(u["class_year"], u["interests"], u["privacy_bio_interests"])}
+    return [s for s in spells if s.user_id in keep]
+
+
 # ---------------------------------------------------------------- events and who comes
 
 @dataclass
@@ -189,6 +218,7 @@ class ClubEvents(EventTotals):
     trend: Trend | None = None  # RSVPs per bucket, by event start
     top: list[TopEvent] | None = None
     by_tag: Breakdown | None = None  # RSVPs by event tag: which topics draw people
+    people_filtered: bool = False  # RSVP numbers are only the filtered people's; seat numbers don't apply
 
 
 def _rsvps_by_tag(rows: list[dict]) -> Counter:
@@ -199,16 +229,50 @@ def _rsvps_by_tag(rows: list[dict]) -> Counter:
     return out
 
 
-def club_events(club: Club, sel: Selection, tb: TrendBuckets) -> ClubEvents:
+def club_event_rows(club: Club, period: Period | None, event_id: str = "") -> list[dict]:
+    """The club's events that started in the period (just one with `event_id`), with RSVP counts."""
     events = Event.objects.filter(host_club_id=club.pk)
-    cur, prev = event_rows(events, sel.period), event_rows(events, sel.compare)
-    compared = sel.compare is not None
-    base = EventTotals.compare(cur, prev if compared else None)
+    if event_id:
+        events = events.filter(pk=event_id)
+    return event_rows(events, period)
+
+
+def _rsvp_rows(club: Club, period: Period | None, event_id: str, people: PeopleFilter) -> list[dict]:
+    """Counted RSVPs to the club's events in the period, with what the filters and the mix need."""
+    if period is None:
+        return []
+    a, b = window(period)
+    qs = RSVP.objects.filter(event__host_club_id=club.pk, event__start__gte=a, event__start__lt=b,
+                             user__is_staff=False, user__is_demo=False)
+    if event_id:
+        qs = qs.filter(event_id=event_id)
+    rows = qs.values("user_id", "event_id", "event__start", "user__class_year", "user__interests",
+                     "user__privacy_bio_interests")
+    return [r for r in rows if not people or people.matches(
+        r["user__class_year"], r["user__interests"], r["user__privacy_bio_interests"])]
+
+
+def _with_filtered_counts(events: list[dict], rsvps: list[dict]) -> list[dict]:
+    per_event = Counter(r["event_id"] for r in rsvps)
+    return [dict(e, going_n=per_event[e["id"]], waiting_n=0) for e in events]
+
+
+def club_events(cur_events, prev_events, cur_rsvps, prev_rsvps, people: PeopleFilter, tb: TrendBuckets,
+                compared: bool) -> ClubEvents:
+    if people:  # count only the matching people's RSVPs
+        cur_events = _with_filtered_counts(cur_events, cur_rsvps)
+        prev_events = _with_filtered_counts(prev_events, prev_rsvps)
+    base = EventTotals.compare(cur_events, prev_events if compared else None)
+    if people:
+        base.fill_rate = base.full_events = base.waitlisted = None
     return ClubEvents(
         **vars(base),
-        trend=tb.weighted([(e["start"], e["going_n"]) for e in cur], [(e["start"], e["going_n"]) for e in prev]),
-        top=top_events(cur),
-        by_tag=breakdown(_rsvps_by_tag(cur), _rsvps_by_tag(prev) if compared else None, base.rsvps.value, multi=True),
+        trend=tb.weighted([(e["start"], e["going_n"]) for e in cur_events],
+                          [(e["start"], e["going_n"]) for e in prev_events] if compared else None),
+        top=top_events(cur_events),
+        by_tag=breakdown(_rsvps_by_tag(cur_events), _rsvps_by_tag(prev_events) if compared else None,
+                         base.rsvps.value, multi=True),
+        people_filtered=bool(people),
     )
 
 
@@ -218,6 +282,9 @@ class Audience:
     guest_rsvps: Change  # ...and from everyone else
     attendees: Change  # different people who RSVP'd to at least one event
     repeat: Change  # of them, people who came to two or more
+    class_year: Breakdown | None = None  # of the different people (None: too few to show)
+    interests: Breakdown | None = None  # of those who show interests to everyone
+    interests_shared: int = 0
 
     @property
     def member_share(self) -> float | None:
@@ -225,36 +292,70 @@ class Audience:
         return self.member_rsvps.value / total * 100 if total else None
 
 
-def _audience(club: Club, spells: list[Spell], period: Period | None) -> dict | None:
-    if period is None:
-        return None
-    a, b = window(period)
-    rsvps = (RSVP.objects.filter(event__host_club_id=club.pk, event__start__gte=a, event__start__lt=b)
-             .filter(user__is_staff=False, user__is_demo=False)
-             .values_list("user_id", "event__start"))
+def _audience(rsvps: list[dict], spells: list[Spell]) -> dict:
     by_user = defaultdict(list)
     for s in spells:
         if s.user_id:
             by_user[s.user_id].append(s)
     members = guests = 0
     per_person = Counter()
-    for user_id, start in rsvps:
-        per_person[user_id] += 1
-        if any(s.active_at(start) for s in by_user.get(user_id, ())):
+    profile = {}
+    for r in rsvps:
+        per_person[r["user_id"]] += 1
+        profile[r["user_id"]] = r
+        if any(s.active_at(r["event__start"]) for s in by_user.get(r["user_id"], ())):
             members += 1
         else:
             guests += 1
+    public = [p for p in profile.values() if p["user__privacy_bio_interests"] in PUBLIC]
     return {"members": members, "guests": guests, "people": len(per_person),
-            "repeat": sum(1 for n in per_person.values() if n >= 2)}
+            "repeat": sum(1 for n in per_person.values() if n >= 2),
+            "years": Counter(p["user__class_year"] or "" for p in profile.values()),
+            "interests": Counter(i for p in public for i in set(p["user__interests"] or [])),
+            "n_interests": len(public)}
 
 
-def audience(club: Club, spells: list[Spell], sel: Selection) -> Audience:
-    cur, prev = _audience(club, spells, sel.period), _audience(club, spells, sel.compare) or {}
+def audience(cur_rsvps, prev_rsvps, spells: list[Spell], compared: bool) -> Audience:
+    cur = _audience(cur_rsvps, spells)
+    prev = _audience(prev_rsvps, spells) if compared else {}
     return Audience(
         member_rsvps=change(cur["members"], prev.get("members")),
         guest_rsvps=change(cur["guests"], prev.get("guests")),
         attendees=change(cur["people"], prev.get("people")),
         repeat=change(cur["repeat"], prev.get("repeat")),
+        class_year=private_breakdown(cur["years"], prev.get("years"), cur["people"], label=year_label, order=YEAR_ORDER),
+        interests=private_breakdown(cur["interests"], prev.get("interests"), cur["n_interests"], multi=True),
+        interests_shared=cur["n_interests"],
+    )
+
+
+# ---------------------------------------------------------------- where to branch out
+
+@dataclass
+class BranchOut:
+    """Interests people already have that none of the club's events in the period were tagged
+    with: ideas for what to host next. Same privacy rules (public interests, groups of 3+)."""
+    covered: list[str]  # tags the club's events used in the period
+    members: Breakdown | None  # current members' interests not covered
+    attendees: Breakdown | None  # attendees' interests not covered (non-members included)
+
+
+def _uncovered(counts: Counter, covered: set[str]) -> Counter:
+    return Counter({k: n for k, n in counts.items() if k not in covered})
+
+
+def branch_out(spells: list[Spell], sel: Selection, all_events: list[dict], cur_rsvps: list[dict]) -> BranchOut:
+    covered = {t for e in all_events for t in (e["interest_tags"] or [])}
+    members = _profiles(members_at(spells, window(sel.period)[1]))
+    shows = [m for m in members if m["privacy_bio_interests"] in PUBLIC]
+    member_interests = Counter(i for m in shows for i in set(m["interests"] or []))
+    people = {r["user_id"]: r for r in cur_rsvps}
+    public = [p for p in people.values() if p["user__privacy_bio_interests"] in PUBLIC]
+    attendee_interests = Counter(i for p in public for i in set(p["user__interests"] or []))
+    return BranchOut(
+        covered=sorted(covered),
+        members=private_breakdown(_uncovered(member_interests, covered), None, len(shows), multi=True),
+        attendees=private_breakdown(_uncovered(attendee_interests, covered), None, len(public), multi=True),
     )
 
 
@@ -267,10 +368,23 @@ class ClubDashboard:
     mix: MemberMix
     events: ClubEvents
     audience: Audience
+    branch_out: BranchOut
+    event_compared: bool  # False when one event is picked: a single event has no "before"
 
 
-def club_dashboard(club: Club, sel: Selection) -> ClubDashboard:
+def club_dashboard(club: Club, sel: Selection, *, event_id: str = "", people: PeopleFilter = PeopleFilter()) -> ClubDashboard:
     tb = TrendBuckets.for_selection(sel)
-    spells = club_spells(club)
-    return ClubDashboard(sel, membership(club, spells, sel, tb), member_mix(spells, sel),
-                         club_events(club, sel, tb), audience(club, spells, sel))
+    spells = filter_spells(club_spells(club), people)
+    compared = sel.compare is not None and not event_id
+    cur_events = club_event_rows(club, sel.period, event_id)
+    prev_events = club_event_rows(club, sel.compare, event_id) if compared else []
+    cur_rsvps = _rsvp_rows(club, sel.period, event_id, people)
+    prev_rsvps = _rsvp_rows(club, sel.compare, event_id, people) if compared else []
+    all_events = cur_events if not event_id else club_event_rows(club, sel.period)
+    return ClubDashboard(
+        sel, membership(club, spells, sel, tb), member_mix(spells, sel),
+        club_events(cur_events, prev_events, cur_rsvps, prev_rsvps, people, tb, compared),
+        audience(cur_rsvps, prev_rsvps, spells, compared),
+        branch_out(spells, sel, all_events, cur_rsvps),
+        compared,
+    )
