@@ -16,6 +16,7 @@ class DashboardAccessTests(TestCase):
 
 class DashboardPageTests(UserStatsBase):
     def setUp(self):
+        super().setUp()
         self.client.force_login(self.me)
 
     def test_a_new_account_sees_empty_states_not_errors(self):

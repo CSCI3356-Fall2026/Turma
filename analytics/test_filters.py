@@ -35,6 +35,7 @@ class ClubFilterTests(UserStatsBase):
     """The club (Code Club, host = president) with members of two class years."""
 
     def setUp(self):
+        super().setUp()
         MembershipSpell.objects.filter(club=self.club).update(joined_at=at(8, 1))
         self.seniors = [student(f"senior{i}", class_year="2026", interests=["Coding", "Hiking", "Photography"]) for i in range(3)]
         self.firsties = [student(f"first{i}", class_year="2029", interests=["Music", "Dance", "Photography"]) for i in range(3)]

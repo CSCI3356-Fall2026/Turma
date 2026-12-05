@@ -23,9 +23,11 @@ TOP_PAD = 6
 # ---------------------------------------------------------------- numbers
 
 def fmt_value(v: float | None, kind: str = "count") -> str:
-    """'1,284' / '12.9K' (count), '1.8' (avg), '56%' (pct); '–' for nothing."""
+    """'1,284' / '12.9K' (count), '1.8' (avg), '56%' (pct), '$12' / '$12.50' (money); '–' for nothing."""
     if v is None:
         return "–"
+    if kind == "money":
+        return f"${v:,.0f}" if v == int(v) else f"${v:,.2f}"
     if kind == "pct":
         return f"{round(v)}%"
     if kind == "avg":
@@ -45,6 +47,9 @@ def fmt_delta(c: Change | None, kind: str = "count") -> str:
     size = abs(c.diff)
     if kind == "pct":
         return f"{sign}{round(size)} pts"
+    if kind == "money":
+        amount = fmt_value(size, "money")
+        return f"{sign}{amount}" if c.pct is None else f"{sign}{amount} ({sign}{round(abs(c.pct))}%)"
     amount = f"{size:.1f}".removesuffix(".0") if kind == "avg" else f"{round(size):,}"
     if c.pct is None:
         return f"{sign}{amount}"

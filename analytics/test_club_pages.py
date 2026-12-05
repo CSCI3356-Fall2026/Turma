@@ -6,10 +6,10 @@ from clubs import services as clubs
 from clubs.models import MembershipSpell
 from events.models import RSVP
 
-from .test_user_stats import at, event, student
+from .test_user_stats import DemoClockReset, at, event, student
 
 
-class ClubInsightsPageTests(TestCase):
+class ClubInsightsPageTests(DemoClockReset, TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.president = student("pres")

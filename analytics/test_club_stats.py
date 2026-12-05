@@ -12,14 +12,14 @@ from events.models import RSVP, Event
 
 from . import periods
 from .club_stats import MIN_GROUP, club_dashboard, earliest_day
-from .test_user_stats import at, event, student
+from .test_user_stats import DemoClockReset, at, event, student
 
 
 def dash(club, query: str = ""):
     return club_dashboard(club, periods.parse_range(QueryDict(query), today=date(2025, 10, 17)))
 
 
-class ClubStatsBase(TestCase):
+class ClubStatsBase(DemoClockReset, TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.president = student("pres")

@@ -41,7 +41,21 @@ def dash(me: User, query: str = ""):
     return user_dashboard(me, periods.parse_range(QueryDict(query), today=date(2025, 10, 17)))
 
 
-class UserStatsBase(TestCase):
+class DemoClockReset:
+    """Put the demo clock back to Fri Oct 17, 2025, 5:30pm: other apps' tests move it forward
+    (clock.advance) and some don't move it back, and these tests count on today being Oct 17."""
+
+    @classmethod
+    def setUpClass(cls):
+        clock.reset()
+        super().setUpClass()
+
+    def setUp(self):
+        clock.reset()
+        super().setUp()
+
+
+class UserStatsBase(DemoClockReset, TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.me = student("me")

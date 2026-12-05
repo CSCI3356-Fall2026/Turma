@@ -3,6 +3,7 @@
     {% range_form selection keep=extra_params today=today %}   period + comparison controls
     {% stat "Events" change kind="count" good="up" hint="…" %}  one figure with its change
     {% bars breakdown kind="count" share_of="events" hidden="…" empty="…" %}   bar list
+    {% grid grid lead="Best:" empty="…" %}                     weekday × time-of-day table
     {% trend trend what="RSVPs" shape="columns" %}             columns per bucket (or shape="line"
                                                                for levels), comparison in gray
 
@@ -77,6 +78,12 @@ def bars(breakdown, kind="count", share_of="", good="up", hidden="", empty="Noth
         "folded": breakdown.folded if breakdown else 0,
         "more": more,
     }
+
+
+@register.inclusion_tag("analytics/_grid.html")
+def grid(grid, lead="Busiest:", empty="Nothing to show yet."):
+    """A weekday × time-of-day table (analytics.insights.Grid); `lead` introduces its top cell."""
+    return {"grid": grid, "lead": lead, "empty": empty}
 
 
 @register.inclusion_tag("analytics/_trend.html")

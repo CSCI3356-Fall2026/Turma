@@ -17,17 +17,19 @@ Privacy rules, which the page states:
 
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 from django.db.models import Min
 
 from accounts.models import CLASS_YEAR_CHOICES, User
-from clubs.models import Club, MembershipSpell
+from clubs.models import Announcement, Club, ClubMessage, MembershipSpell
+from core.clock import now
 from core.fmt import et
 from events.models import RSVP, Event
 
 from .event_stats import EventTotals, TopEvent, event_rows, top_events, window
 from .filters import NO_YEAR
+from .insights import Grid, lead_times, share_change, week_grid
 from .periods import Change, Period, Selection, change
 from .stats import TOP_ROWS, Breakdown, Row, Trend, TrendBuckets, breakdown
 
@@ -77,6 +79,11 @@ class Membership:
     net: Change
     trend: Trend  # member count at the end of each bucket
     pending: int  # join requests waiting right now
+    retention: Change | None = None  # % of members at the start still in at the end
+    stayed: int = 0
+    engaged: Change | None = None  # % of members at the end who RSVP'd to a club event in the period
+    activation: Change | None = None  # % of people who joined in the period who came to an event within 30 days
+    tenure_months: float | None = None  # how long current members have been in, on average
 
 
 def _flow(spells: list[Spell], period: Period | None) -> dict | None:
@@ -219,6 +226,12 @@ class ClubEvents(EventTotals):
     top: list[TopEvent] | None = None
     by_tag: Breakdown | None = None  # RSVPs by event tag: which topics draw people
     people_filtered: bool = False  # RSVP numbers are only the filtered people's; seat numbers don't apply
+    lead: Breakdown | None = None  # how long before events people RSVP'd
+    best_time: Grid | None = None  # average RSVPs by weekday × time of day
+    tag_avg: Breakdown | None = None  # average RSVPs per event carrying each tag
+    by_poster: Breakdown | None = None  # events each officer posted (names: officers only see this page)
+    announcements: Change | None = None
+    chat_messages: Change | None = None
 
 
 def _rsvps_by_tag(rows: list[dict]) -> Counter:
@@ -227,6 +240,36 @@ def _rsvps_by_tag(rows: list[dict]) -> Counter:
         for tag in set(e["interest_tags"] or []):
             out[tag] += e["going_n"]
     return out
+
+
+def _tag_averages(rows: list[dict]) -> Breakdown:
+    """Average RSVPs per event for each tag, best first: which topics draw people, not just
+    which you use most."""
+    n, total = Counter(), Counter()
+    for e in rows:
+        for tag in set(e["interest_tags"] or []):
+            n[tag] += 1
+            total[tag] += e["going_n"]
+    keys = sorted(n, key=lambda k: (-total[k] / n[k], -n[k], k))[:TOP_ROWS]
+    return Breakdown([Row(k, total[k] / n[k], note=f"{n[k]} event{'s' * (n[k] != 1)}") for k in keys],
+                     sum(n.values()), folded=max(0, len(n) - TOP_ROWS))
+
+
+def _by_poster(club: Club, rows: list[dict]) -> Breakdown:
+    """Events posted per person among today's officers and president; anyone else (a former
+    officer) is grouped, unnamed."""
+    leaders = dict(club.memberships.filter(role__in=["officer", "president"]).values_list("user_id", "user__name"))
+    counts = Counter(e["created_by_id"] if e["created_by_id"] in leaders else "" for e in rows)
+    return breakdown(counts, None, len(rows), label=lambda k: leaders.get(k) or "Former officers")
+
+
+def _activity(club: Club, period: Period | None) -> tuple[int, int] | None:
+    """(announcements, club chat messages) posted in the period: counts only, never content."""
+    if period is None:
+        return None
+    a, b = window(period)
+    return (Announcement.objects.filter(club=club, created_at__gte=a, created_at__lt=b).count(),
+            ClubMessage.objects.filter(club=club, created_at__gte=a, created_at__lt=b).count())
 
 
 def club_event_rows(club: Club, period: Period | None, event_id: str = "") -> list[dict]:
@@ -246,7 +289,7 @@ def _rsvp_rows(club: Club, period: Period | None, event_id: str, people: PeopleF
                              user__is_staff=False, user__is_demo=False)
     if event_id:
         qs = qs.filter(event_id=event_id)
-    rows = qs.values("user_id", "event_id", "event__start", "user__class_year", "user__interests",
+    rows = qs.values("user_id", "event_id", "event__start", "created_at", "user__class_year", "user__interests",
                      "user__privacy_bio_interests")
     return [r for r in rows if not people or people.matches(
         r["user__class_year"], r["user__interests"], r["user__privacy_bio_interests"])]
@@ -273,6 +316,10 @@ def club_events(cur_events, prev_events, cur_rsvps, prev_rsvps, people: PeopleFi
         by_tag=breakdown(_rsvps_by_tag(cur_events), _rsvps_by_tag(prev_events) if compared else None,
                          base.rsvps.value, multi=True),
         people_filtered=bool(people),
+        lead=lead_times([(r["created_at"], r["event__start"]) for r in cur_rsvps],
+                        [(r["created_at"], r["event__start"]) for r in prev_rsvps] if compared else None),
+        best_time=week_grid(((e["start"], e["going_n"]) for e in cur_events), kind="avg"),
+        tag_avg=_tag_averages(cur_events),
     )
 
 
@@ -359,6 +406,40 @@ def branch_out(spells: list[Spell], sel: Selection, all_events: list[dict], cur_
     )
 
 
+# ---------------------------------------------------------------- membership health
+
+ACTIVATION_DAYS = 30
+
+
+def _health(club: Club, spells: list[Spell], period: Period | None, rsvps: list[dict]) -> dict | None:
+    """Retention, engagement and new-member activation for one period. `rsvps` are the period's
+    counted RSVPs to the club's events (any event)."""
+    if period is None:
+        return None
+    a, b = window(period)
+    at_start, at_end = members_at(spells, a), members_at(spells, b)
+    came = {r["user_id"] for r in rsvps}
+    joiners = [s for s in spells if s.user_id and a <= s.joined_at < b]
+    went = defaultdict(list)
+    if joiners:
+        for uid, start in (RSVP.objects.filter(event__host_club_id=club.pk, event__start__lt=now(),
+                                               user_id__in={s.user_id for s in joiners})
+                           .values_list("user_id", "event__start")):
+            went[uid].append(start)
+    activated = {s.user_id for s in joiners
+                 if any(s.joined_at <= t < s.joined_at + timedelta(days=ACTIVATION_DAYS) for t in went[s.user_id])}
+    return {
+        "start": len(at_start), "stayed": len(at_start & at_end),
+        "end": len(at_end), "engaged": len(at_end & came),
+        "joined": len({s.user_id for s in joiners}), "activated": len(activated),
+    }
+
+
+def _tenure_months(spells: list[Spell], t: datetime) -> float | None:
+    days = [(t - s.joined_at).days for s in spells if s.active_at(t)]
+    return sum(days) / len(days) / 30.44 if days else None
+
+
 # ---------------------------------------------------------------- everything
 
 @dataclass
@@ -381,9 +462,24 @@ def club_dashboard(club: Club, sel: Selection, *, event_id: str = "", people: Pe
     cur_rsvps = _rsvp_rows(club, sel.period, event_id, people)
     prev_rsvps = _rsvp_rows(club, sel.compare, event_id, people) if compared else []
     all_events = cur_events if not event_id else club_event_rows(club, sel.period)
+    m = membership(club, spells, sel, tb)
+    # Health looks at every club event in the period, even with one event picked.
+    any_cur = _rsvp_rows(club, sel.period, "", people) if event_id else cur_rsvps
+    any_prev = _rsvp_rows(club, sel.compare, "", people) if sel.compare is not None else []
+    h, hp = _health(club, spells, sel.period, any_cur), _health(club, spells, sel.compare, any_prev) or {}
+    m.stayed = h["stayed"]
+    m.retention = share_change(h["stayed"], h["start"], hp.get("stayed"), hp.get("start"))
+    m.engaged = share_change(h["engaged"], h["end"], hp.get("engaged"), hp.get("end"))
+    m.activation = share_change(h["activated"], h["joined"], hp.get("activated"), hp.get("joined"))
+    m.tenure_months = _tenure_months(spells, window(sel.period)[1])
+    ev = club_events(cur_events, prev_events, cur_rsvps, prev_rsvps, people, tb, compared)
+    ev.by_poster = _by_poster(club, cur_events)
+    act, act_p = _activity(club, sel.period), _activity(club, sel.compare)
+    ev.announcements = change(act[0], act_p[0] if act_p else None)
+    ev.chat_messages = change(act[1], act_p[1] if act_p else None)
     return ClubDashboard(
-        sel, membership(club, spells, sel, tb), member_mix(spells, sel),
-        club_events(cur_events, prev_events, cur_rsvps, prev_rsvps, people, tb, compared),
+        sel, m, member_mix(spells, sel),
+        ev,
         audience(cur_rsvps, prev_rsvps, spells, compared),
         branch_out(spells, sel, all_events, cur_rsvps),
         compared,

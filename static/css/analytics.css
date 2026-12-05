@@ -132,3 +132,16 @@
 .an-focus{margin-bottom:14px;border-color:var(--gold)}
 .an-focus h2 a:hover{text-decoration:underline}
 .an-filter-note{margin:-6px 0 12px}
+
+/* ---------- weekday × time-of-day table ---------- */
+.an-heat{border-collapse:separate;border-spacing:2px;font-size:12px;width:100%;max-width:420px}
+.an-heat caption{text-align:left;padding-bottom:6px}
+.an-heat caption b{color:var(--text)}
+.an-heat th{font-weight:600;color:var(--muted);text-align:left;padding:2px 6px 2px 0}
+.an-heat thead th{text-align:center;padding:0 0 2px}
+.an-heat td{height:28px;text-align:center;border-radius:4px;font-weight:700;font-variant-numeric:tabular-nums}
+.an-heat .lv0{background:#FAF7F3;color:var(--muted)}
+.an-heat .lv1{background:#F6E3E6;color:#1C1517}
+.an-heat .lv2{background:#E9B9C1;color:#1C1517}
+.an-heat .lv3{background:#A8475A;color:#fff}
+.an-heat .lv4{background:#8A1F2F;color:#fff}

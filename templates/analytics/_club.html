@@ -16,11 +16,24 @@
       {% stat "Left" m.left good="down" %}
       {% stat "Net change" m.net %}
       {% stat "Waiting to join" m.pending hint="Requests right now" %}
+      {% stat "Stayed" m.retention kind="pct" hint="Of the members at the start, still in at the end" %}
+      {% stat "Engaged members" m.engaged kind="pct" hint="Members who RSVP’d to a club event this period" %}
+      {% stat "New members who came" m.activation kind="pct" hint="Joined this period and RSVP’d within 30 days" %}
+      {% stat "Average time in the club" m.tenure_months kind="avg" good="none" hint="Months, for today’s members" %}
     </div>
     <div class="an-card">
       <h2>Members over time</h2>
       <p class="an-sub xs muted">Members at the end of each {{ m.trend.unit }}.</p>
       {% trend m.trend what="Members" shape="line" %}
+    </div>
+
+    <div class="an-card" style="margin-top:14px">
+      <h2>Club activity</h2>
+      <p class="an-sub xs muted">Posts in the period. Counts only: nothing is read.</p>
+      <div class="an-stats" style="margin-bottom:0">
+        {% stat "Announcements" d.events.announcements good="none" %}
+        {% stat "Club chat messages" d.events.chat_messages good="none" %}
+      </div>
     </div>
 
     <div class="an-card" style="margin-top:14px">
@@ -87,6 +100,18 @@
           </div>
         </div>
       </div>
+      <div class="an-grid2" style="margin-top:14px">
+        <div class="an-card">
+          <h2>When people RSVP</h2>
+          <p class="an-sub xs muted">How long before events people RSVP’d: a guide to how early to post and announce.</p>
+          {% bars e.lead share_of="RSVPs" empty="Nobody RSVP’d to these events yet." %}
+        </div>
+        <div class="an-card">
+          <h2>Best time to host</h2>
+          <p class="an-sub xs muted">When the club’s events drew the most RSVPs.</p>
+          {% grid e.best_time lead="Best slot so far:" %}
+        </div>
+      </div>
       {% with b=d.branch_out %}
       <div class="an-card" style="margin-top:14px">
         <h2>Where to branch out</h2>
@@ -106,13 +131,18 @@
       <div class="an-grid2" style="margin-top:14px">
         <div class="an-card">
           <h2>What draws people</h2>
-          <p class="an-sub xs muted">RSVPs by event tag. An event can have up to 3 tags.</p>
-          {% bars e.by_tag share_of="RSVPs" empty="None of this period’s events had RSVPs yet." more="more tags" %}
+          <p class="an-sub xs muted">Average RSVPs per event with each tag, so a topic used once can still come out on top.</p>
+          {% bars e.tag_avg kind="avg" empty="No events in this period." more="more tags" %}
         </div>
         <div class="an-card">
           <h2>Best-attended events</h2>
           {% include "analytics/_top.html" with top=e.top empty="Nobody has RSVP’d to the club’s events in this period yet." %}
         </div>
+      </div>
+      <div class="an-card" style="margin-top:14px">
+        <h2>Who posts</h2>
+        <p class="an-sub xs muted">Events each officer posted in the period. Anyone who isn’t an officer now is grouped.</p>
+        {% bars e.by_poster share_of="events" %}
       </div>
     {% else %}
       {% if filters.0.active or people %}

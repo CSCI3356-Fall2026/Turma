@@ -103,6 +103,11 @@ Two read-only dashboards built on the other apps' data (no models of their own):
   interests) and "Where to branch out" (interests members and attendees have that no event in
   the period was tagged with). Filters: one event, a class year, an interest.
 
+Both pages also carry timing and audience insights: when people RSVP (how far ahead), the
+busiest / best weekday × time of day, streaks, returning guests, retention, engaged members,
+new-member activation, interest match vs. discovery, average RSVPs per tag, events per officer
+and club activity counts (announcements, chat; never content). Helpers live in `insights.py`.
+
 Layers: `periods.py` (ranges, comparisons, chart buckets), `filters.py` (filter options),
 `event_stats.py` / `user_stats.py` / `club_stats.py` (the numbers), `charts.py` (chart
 geometry and number formatting), `templatetags/dashboard.py` + `templates/analytics/_*.html`
