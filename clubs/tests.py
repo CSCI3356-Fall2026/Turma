@@ -1,12 +1,17 @@
 """Club rules (clubs.services): roles, joining, officer tools, announcements, account deletion."""
 
+from datetime import timedelta
+from importlib import import_module
+
 from django.test import TestCase
+
+from core import clock
 
 from accounts.models import User
 from accounts.services import ServiceError, delete_user_account
 
 from . import services as svc
-from .models import Club, JoinRequest, Membership
+from .models import Club, JoinRequest, Membership, MembershipSpell
 
 
 def student(key: str, name: str) -> User:
@@ -214,3 +219,90 @@ class AccountDeletionTests(ClubBase):
         self.assertEqual(svc.role_of(self.sam, self.club), "president")
         delete_user_account(self.sam)
         self.assertFalse(Club.objects.exists())
+
+
+SECOND = timedelta(seconds=1)  # the demo clock keeps ticking while a test runs
+
+
+class MembershipHistoryTests(ClubBase):
+    """MembershipSpell follows every way into and out of a club, so analytics can count members
+    at any point in time."""
+
+    def spells(self, user, club=None):
+        return list(MembershipSpell.objects.filter(club=club or self.club, user=user).order_by("pk"))
+
+    def assert_open(self, user, club=None):
+        spells = self.spells(user, club)
+        self.assertTrue(spells, "no spell")
+        self.assertIsNone(spells[-1].left_at)
+        return spells[-1]
+
+    def test_creating_and_joining_open_a_spell_at_joined_at(self):
+        for user in (self.ava, self.maya, self.sam):
+            spell = self.assert_open(user)
+            self.assertEqual(spell.joined_at, svc.membership(user, self.club).joined_at)
+        self.assertEqual(self.spells(self.riley), [])
+
+    def test_role_changes_do_not_touch_history(self):
+        svc.set_role(self.ava, self.club, self.sam, "officer")
+        svc.transfer_presidency(self.ava, self.club, self.maya)
+        self.assertEqual(MembershipSpell.objects.filter(club=self.club).count(), 3)
+        self.assertFalse(MembershipSpell.objects.filter(club=self.club, left_at__isnull=False).exists())
+
+    def test_leaving_closes_and_rejoining_opens_a_new_spell(self):
+        clock.advance(timedelta(days=3))
+        svc.leave(self.sam, self.club)
+        first = self.spells(self.sam)[0]
+        self.assertAlmostEqual(first.left_at, clock.now(), delta=SECOND)
+        clock.advance(timedelta(days=3))
+        svc.join(self.sam, self.club)
+        spells = self.spells(self.sam)
+        self.assertEqual(len(spells), 2)
+        self.assertAlmostEqual(spells[1].joined_at, clock.now(), delta=SECOND)
+        self.assertIsNone(spells[1].left_at)
+
+    def test_removal_closes_the_spell(self):
+        svc.remove_member(self.ava, self.club, self.sam)
+        self.assertIsNotNone(self.spells(self.sam)[0].left_at)
+
+    def test_approved_request_and_opening_the_club_open_spells(self):
+        club = svc.create_club(self.ava, name="Quiet Club", category="Arts & creativity",
+                               description="Ask first.", privacy="request")
+        self.assertEqual(svc.join(self.riley, club), "requested")
+        self.assertEqual(self.spells(self.riley, club), [])
+        svc.approve_request(self.ava, club, club.join_requests.get(user=self.riley).pk)
+        self.assert_open(self.riley, club)
+        svc.join(self.sam, club)
+        svc.update_club(self.ava, club, name=club.name, category=club.category,
+                        description=club.description, privacy="open")
+        self.assert_open(self.sam, club)
+
+    def test_account_deletion_keeps_anonymous_closed_spells(self):
+        other = svc.create_club(self.sam, name="Sam's Club", category="Arts & creativity", description="Solo.")
+        clock.advance(timedelta(days=1))
+        delete_user_account(self.sam)
+        anonymous = MembershipSpell.objects.filter(club=self.club, user__isnull=True)
+        self.assertEqual(anonymous.count(), 1)
+        self.assertAlmostEqual(anonymous.get().left_at, clock.now(), delta=SECOND)  # still counted until today, not after
+        self.assertFalse(Club.objects.filter(pk=other.pk).exists())  # nobody left: club and history gone
+        self.assertFalse(MembershipSpell.objects.filter(club_id=other.pk).exists())
+
+    def test_president_handoff_on_account_deletion(self):
+        delete_user_account(self.ava)
+        self.assertEqual(svc.membership(self.maya, self.club).role, Membership.PRESIDENT)
+        self.assert_open(self.maya)
+        self.assertIsNotNone(MembershipSpell.objects.get(club=self.club, user__isnull=True).left_at)
+
+    def test_deleting_the_club_deletes_its_history(self):
+        svc.delete_club(self.ava, self.club)
+        self.assertFalse(MembershipSpell.objects.exists())
+
+    def test_backfill_opens_one_spell_per_membership_and_can_run_again(self):
+        backfill = import_module("clubs.migrations.0006_membership_spells").backfill_spells
+        MembershipSpell.objects.all().delete()  # as before the migration
+        backfill(Membership, MembershipSpell)
+        backfill(Membership, MembershipSpell)
+        self.assertEqual(MembershipSpell.objects.count(), Membership.objects.count())
+        for m in Membership.objects.all():
+            spell = self.assert_open(m.user, m.club)
+            self.assertEqual(spell.joined_at, m.joined_at)

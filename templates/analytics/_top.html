@@ -1,0 +1,10 @@
+{# Best-attended events list. top = [analytics.event_stats.TopEvent]; empty = text when there are none. #}
+{% if top %}
+<ol class="an-top">
+  {% for e in top %}
+  <li><a href="/events/{{ e.id }}"><span class="an-top-title">{{ e.title }}</span><span class="xs muted">{{ e.start|date:"D, M j, Y" }}</span></a><b>{{ e.going }}{% if e.capacity %}<span class="muted"> / {{ e.capacity }}</span>{% endif %}</b></li>
+  {% endfor %}
+</ol>
+{% else %}
+<p class="an-empty">{{ empty }}</p>
+{% endif %}

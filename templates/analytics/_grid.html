@@ -1,0 +1,13 @@
+{# Weekday × time-of-day table (analytics.insights.Grid), shaded by a one-hue maroon ramp (lv1–lv4, dark text on the light steps, white on the dark ones: all ≥ 5.6:1). Every value is printed, so the shading is never the only signal. #}
+{% if grid and not grid.empty %}
+<table class="an-heat{% if grid.kind == 'avg' %} avg{% endif %}">
+  <caption class="xs muted">{% if grid.best %}{{ lead }} <b>{{ grid.best }}</b>.{% endif %}</caption>
+  <thead><tr><td></td>{% for c in grid.cols %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead>
+  <tbody>
+    {% for day, cells in grid.rows %}<tr><th scope="row">{{ day }}</th>{% for c in cells %}<td class="lv{{ c.level }}"{% if c.n and grid.kind == 'avg' %} title="{{ c.n|plural_of:'event' }}"{% endif %}>{{ c.text }}</td>{% endfor %}</tr>{% endfor %}
+  </tbody>
+</table>
+{% if grid.kind == "avg" %}<p class="xs muted an-more">Average RSVPs per event. Blank: no events then.</p>{% endif %}
+{% else %}
+<p class="an-empty">{{ empty }}</p>
+{% endif %}

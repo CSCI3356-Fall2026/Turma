@@ -4,10 +4,10 @@ events" and "also happening". Built on events.services, so the same visibility r
 
 "Your events" are the ones you're going to, waitlisted for, hosting, or can manage through a club.
 
-Looking back is limited to the 30 days events are kept (services.PAST_WINDOW): earliest_day() is
+Looking back is limited to the 30-day past window (services.PAST_WINDOW): earliest_day() is
 the first day you can open, earlier days in the grid are `out_of_range`, ?date= before it is
-moved up to it, and there's no "previous month" once that month is entirely out of range. Events
-outside the window are never counted, even before the cleanup has deleted them.
+moved up to it, and there's no "previous month" once that month is entirely out of range. Older
+events are kept (for analytics) but never counted here.
 """
 
 from dataclasses import dataclass, field
@@ -27,7 +27,7 @@ MAX_YEARS_AWAY = 5  # ?date= further than this from today falls back to today
 
 
 def earliest_day() -> date:
-    """The first day the calendar can show: today minus the 30 days events are kept."""
+    """The first day the calendar can show: today minus the 30-day past window."""
     return today() - svc.PAST_WINDOW
 
 

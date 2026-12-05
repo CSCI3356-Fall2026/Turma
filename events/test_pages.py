@@ -565,7 +565,7 @@ class CalendarPageTests(EventTestBase):
         self.assertIn('href="/calendar?date=2025-10-17" aria-current="date"', html)
         self.assertIn("Nothing on your calendar this day.", html)
         self.assertIn("Nothing else is happening this day.", html)
-        self.assertIn("Past events are kept for 30 days.", html)
+        self.assertIn("The calendar looks back 30 days.", html)
         self.assertIn('<a class="side-link on" href="/calendar" aria-current="page">', html)
 
     def test_day_shows_your_events_before_also_happening(self):
@@ -618,7 +618,7 @@ class CalendarPageTests(EventTestBase):
         self.assertIn("Wednesday, September 17", html)
         self.assertIn("September 2025", html)
         self.assertNotIn('aria-label="Previous month"', html)
-        self.assertIn('<span class="cal-day off" title="Events are kept for 30 days"><span class="cal-n">16</span>', html)
+        self.assertIn('<span class="cal-day off" title="The calendar looks back 30 days"><span class="cal-n">16</span>', html)
         self.assertNotIn('href="/calendar?date=2025-09-16"', html)
         html = self.page("?date=2025-10-05")
         self.assertIn('href="/calendar?date=2025-09-17" aria-label="Previous month"', html)

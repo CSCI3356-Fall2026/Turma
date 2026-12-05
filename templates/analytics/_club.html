@@ -1,0 +1,167 @@
+{% load dashboard %}{# Club insights body, in either shell. p = "m" / "d". d = analytics.club_stats.ClubDashboard. #}
+<div class="an-page">
+  <p class="sm muted an-intro">Only officers and the president can see this page. Attendance means RSVPs to events posted under the club, counted once the event starts. Nobody is ever listed by name.</p>
+  {% range_form sel keep=keep today=today filters=filters %}
+
+  <div class="tabs" role="tablist" data-tabs data-param="tab">
+    <button type="button" role="tab" data-tab="{{ p }}-an-members" data-tab-value="members" aria-controls="{{ p }}-an-members" class="{% if tab == 'members' %}on{% endif %}" aria-selected="{% if tab == 'members' %}true{% else %}false{% endif %}">Members</button>
+    <button type="button" role="tab" data-tab="{{ p }}-an-events" data-tab-value="events" aria-controls="{{ p }}-an-events" class="{% if tab == 'events' %}on{% endif %}" aria-selected="{% if tab == 'events' %}true{% else %}false{% endif %}">Events</button>
+  </div>
+
+  {% with m=d.membership x=d.mix %}
+  <section id="{{ p }}-an-members" role="tabpanel" class="an-panel"{% if tab != 'members' %} hidden{% endif %}>
+    <div class="an-stats">
+      {% stat "Members" m.members hint="At the end of the period" %}
+      {% stat "Joined" m.joined %}
+      {% stat "Left" m.left good="down" %}
+      {% stat "Net change" m.net %}
+      {% stat "Waiting to join" m.pending hint="Requests right now" %}
+      {% stat "Stayed" m.retention kind="pct" hint="Of the members at the start, still in at the end" %}
+      {% stat "Engaged members" m.engaged kind="pct" hint="Members who RSVP’d to a club event this period" %}
+      {% stat "New members who came" m.activation kind="pct" hint="Joined this period and RSVP’d within 30 days" %}
+      {% stat "Average time in the club" m.tenure_months kind="avg" good="none" hint="Months, for today’s members" %}
+    </div>
+    <div class="an-card">
+      <h2>Members over time</h2>
+      <p class="an-sub xs muted">Members at the end of each {{ m.trend.unit }}.</p>
+      {% trend m.trend what="Members" shape="line" %}
+    </div>
+
+    <div class="an-card" style="margin-top:14px">
+      <h2>Club activity</h2>
+      <p class="an-sub xs muted">Posts in the period. Counts only: nothing is read.</p>
+      <div class="an-stats" style="margin-bottom:0">
+        {% stat "Announcements" d.events.announcements good="none" %}
+        {% stat "Club chat messages" d.events.chat_messages good="none" %}
+      </div>
+    </div>
+
+    <div class="an-card" style="margin-top:14px">
+      <h2>Who your members are</h2>
+      <p class="an-sub xs muted">Today’s profiles of the people who were members at the end of the period{% if sel.compare %}, with the same at the end of {{ sel.compare.label }} as the tick{% endif %}. To protect privacy, no group smaller than {{ min_group }} people is ever shown by name.</p>
+      <div class="an-grid2">
+        <div>
+          <h3 class="an-h3">Class year</h3>
+          {% bars x.class_year share_of="members" hidden="This shows once the club has at least 3 members." sparse="No class year has 3 or more members yet." %}
+        </div>
+        <div>
+          <h3 class="an-h3">Interests</h3>
+          <p class="xs muted an-basis">Based on the {{ x.interests_shared }} of {{ x.members }} members who show their interests to everyone.</p>
+          {% bars x.interests share_of="those members" hidden="Fewer than 3 members show their interests to everyone, so this is hidden." sparse="No interest is shared by 3 or more of those members yet." more="more interests, each shared by fewer than 3 members" %}
+        </div>
+        <div>
+          <h3 class="an-h3">Majors</h3>
+          <p class="xs muted an-basis">Based on the {{ x.majors_shared }} of {{ x.members }} members who show their major to everyone. Double majors count once for each.</p>
+          {% bars x.majors share_of="those members" hidden="Fewer than 3 members show their major to everyone, so this is hidden." sparse="No major is shared by 3 or more of those members yet." more="more majors, each shared by fewer than 3 members" %}
+        </div>
+      </div>
+    </div>
+  </section>
+  {% endwith %}
+
+  {% with e=d.events a=d.audience %}
+  <section id="{{ p }}-an-events" role="tabpanel" class="an-panel"{% if tab != 'events' %} hidden{% endif %}>
+    <div class="an-stats">
+      {% stat "Events" e.events %}
+      {% stat "RSVPs" e.rsvps %}
+      {% stat "Average per event" e.average kind="avg" %}
+      {% if not e.people_filtered %}
+      {% stat "Seats filled" e.fill_rate kind="pct" hint="Across events with a capacity" %}
+      {% stat "Sold out" e.full_events %}
+      {% stat "Left on a waitlist" e.waitlisted good="none" hint="Wanted in but never got a seat" %}
+      {% endif %}
+    </div>
+    {% if e.people_filtered %}<p class="xs muted an-filter-note">RSVP numbers count only the people who match your filters. Seat numbers are hidden while filtering by people.</p>{% endif %}
+    {% if not d.event_compared and sel.compare %}<p class="xs muted an-filter-note">One event is picked, so there’s nothing earlier to compare it with.</p>{% endif %}
+    {% if e.events.value or e.events.prev %}
+      <div class="an-card">
+        <h2>RSVPs over time</h2>
+        <p class="an-sub xs muted">RSVPs to the club’s events, by when each event started.</p>
+        {% trend e.trend what="RSVPs" %}
+      </div>
+      <div class="an-card" style="margin-top:14px">
+        <h2>Who comes</h2>
+        <p class="an-sub xs muted">Members are people who were in the club when the event started.{% if a.member_share is not None %} {{ a.member_share|floatformat:0 }}% of RSVPs this period came from members.{% endif %}</p>
+        <div class="an-stats">
+          {% stat "RSVPs from members" a.member_rsvps %}
+          {% stat "RSVPs from non-members" a.guest_rsvps hint="New faces: people outside the club" %}
+          {% stat "Different people" a.attendees %}
+          {% stat "Came twice or more" a.repeat %}
+        </div>
+        <h3 class="an-h3">Non-members: connected or not</h3>
+        <p class="xs muted an-basis">Connected means the person has a connection with someone who has been in the club: people your members bring along.</p>
+        <div class="an-stats">
+          {% stat "Connected to a member" a.connected_rsvps hint="RSVPs from non-members" %}
+          {% stat "No connection to the club" a.unconnected_rsvps hint="RSVPs from people found you another way" %}
+        </div>
+        <div class="an-grid2">
+          <div>
+            <h3 class="an-h3">Their class years</h3>
+            {% bars a.class_year share_of="people" hidden="This shows once at least 3 different people have RSVP’d." sparse="No class year has 3 or more of these people yet." %}
+          </div>
+          <div>
+            <h3 class="an-h3">Their interests</h3>
+            <p class="xs muted an-basis">Based on the {{ a.interests_shared }} of them who show their interests to everyone.</p>
+            {% bars a.interests share_of="those people" hidden="Fewer than 3 of them show their interests to everyone, so this is hidden." sparse="No interest is shared by 3 or more of them yet." more="more interests, each shared by fewer than 3 of them" %}
+          </div>
+        </div>
+      </div>
+      <div class="an-grid2" style="margin-top:14px">
+        <div class="an-card">
+          <h2>When people RSVP</h2>
+          <p class="an-sub xs muted">How long before events people RSVP’d: a guide to how early to post and announce.</p>
+          {% bars e.lead share_of="RSVPs" empty="Nobody RSVP’d to these events yet." %}
+        </div>
+        <div class="an-card">
+          <h2>Best time to host</h2>
+          <p class="an-sub xs muted">When the club’s events drew the most RSVPs.</p>
+          {% grid e.best_time lead="Best slot so far:" %}
+        </div>
+      </div>
+      <div class="an-card" style="margin-top:14px">
+        <h2>Members and attendance by class year</h2>
+        <p class="an-sub xs muted">Members at the end of the period, how many of them RSVP’d, and everyone from each year who RSVP’d (members or not). A year with fewer than {{ min_group }} people folds into “Other years”.</p>
+        {% include "analytics/_years.html" with rows=d.years %}
+      </div>
+      {% with b=d.branch_out %}
+      <div class="an-card" style="margin-top:14px">
+        <h2>Where to branch out</h2>
+        <p class="an-sub xs muted">Interests people already have that none of the club’s events in this period were tagged with: ideas for what to host next.{% if b.covered %} This period’s events covered {{ b.covered|join:", " }}.{% endif %}</p>
+        <div class="an-grid2">
+          <div>
+            <h3 class="an-h3">Your members are also into</h3>
+            {% bars b.members share_of="members who share interests" hidden="Fewer than 3 members show their interests to everyone, so this is hidden." empty="Your events already cover what your members list." sparse="No uncovered interest is shared by 3 or more members." more="more, each shared by fewer than 3 members" %}
+          </div>
+          <div>
+            <h3 class="an-h3">The people who came are also into</h3>
+            {% bars b.attendees share_of="people who share interests" hidden="Fewer than 3 people who came show their interests to everyone, so this is hidden." empty="Your events already cover what they list." sparse="No uncovered interest is shared by 3 or more of them." more="more, each shared by fewer than 3 people" %}
+          </div>
+        </div>
+      </div>
+      {% endwith %}
+      <div class="an-grid2" style="margin-top:14px">
+        <div class="an-card">
+          <h2>What draws people</h2>
+          <p class="an-sub xs muted">Average RSVPs per event with each tag, so a topic used once can still come out on top.</p>
+          {% bars e.tag_avg kind="avg" empty="No events in this period." more="more tags" %}
+        </div>
+        <div class="an-card">
+          <h2>Best-attended events</h2>
+          {% include "analytics/_top.html" with top=e.top empty="Nobody has RSVP’d to the club’s events in this period yet." %}
+        </div>
+      </div>
+      <div class="an-card" style="margin-top:14px">
+        <h2>Who posts</h2>
+        <p class="an-sub xs muted">Events each officer posted in the period. Anyone who isn’t an officer now is grouped.</p>
+        {% bars e.by_poster share_of="events" %}
+      </div>
+    {% else %}
+      {% if filters.0.active or people %}
+        {% include "analytics/_empty.html" with title="Nothing matches these filters" text="Try another event, class year or interest, or a longer period." %}
+      {% else %}
+        {% include "analytics/_empty.html" with title="No club events in this period" text="Events officers post under the club show up here once they start. Try a longer period, or post one." href="/events/new" cta="Post an event" %}
+      {% endif %}
+    {% endif %}
+  </section>
+  {% endwith %}
+</div>

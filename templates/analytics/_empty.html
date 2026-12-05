@@ -1,0 +1,6 @@
+{# Empty state for a dashboard section: title, one line of what fills it, and an optional link. #}
+<div class="an-blank">
+  <div class="an-blank-title">{{ title }}</div>
+  <p class="sm muted">{{ text }}</p>
+  {% if href %}<a class="btn sm sec" href="{{ href }}">{{ cta }}</a>{% endif %}
+</div>

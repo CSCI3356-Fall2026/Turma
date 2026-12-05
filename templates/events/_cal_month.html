@@ -1,4 +1,4 @@
-{# Calendar month grid (events.calendar.Month). Each day links to ?date=; days more than 30 days back are greyed out (nothing is kept that long). p = "m" / "d". #}
+{# Calendar month grid (events.calendar.Month). Each day links to ?date=; days more than 30 days back are greyed out (the calendar only looks back 30 days). p = "m" / "d". #}
 <section class="card pad cal" aria-labelledby="{{ p }}-cal-title">
   <div class="cal-head">
     {% if month.has_prev %}
@@ -15,7 +15,7 @@
       {% for week in month.weeks %}<tr>
         {% for d in week %}<td>
           {% if d.out_of_range %}
-            <span class="cal-day off{% if not d.in_month %} out{% endif %}" title="Events are kept for 30 days"><span class="cal-n">{{ d.date.day }}</span></span>
+            <span class="cal-day off{% if not d.in_month %} out{% endif %}" title="The calendar looks back 30 days"><span class="cal-n">{{ d.date.day }}</span></span>
           {% else %}
             <a class="cal-day{% if not d.in_month %} out{% endif %}{% if d.is_today %} today{% endif %}{% if d.is_selected %} on{% endif %}{% if d.is_past %} past{% endif %}" href="/calendar?date={{ d.iso }}"{% if d.is_selected %} aria-current="date"{% endif %} aria-label="{{ d.date|date:'l, F j' }}{% if d.is_today %} (today){% endif %}{% if d.mine_count %}, {{ d.mine_count|plural_of:'event' }} of yours{% endif %}{% if d.other_count %}, {{ d.other_count }} other{% endif %}">
               <span class="cal-n">{{ d.date.day }}</span>
@@ -29,6 +29,6 @@
   <div class="cal-legend xs muted">
     <span><i class="mine" aria-hidden="true"></i>Your events</span>
     <span><i class="other" aria-hidden="true"></i>Also happening</span>
-    <span class="cal-keep">Past events are kept for 30 days.</span>
+    <span class="cal-keep">The calendar looks back 30 days.</span>
   </div>
 </section>

@@ -52,6 +52,8 @@ connections.
   Hovering a banner shows the whole image.
 - **RSVP** is one button per card: RSVP, Join waitlist (full), Going, Waitlist #N, Edit (your
   own event) or Ended. When a seat opens, the waitlist moves up automatically.
+- **Past events** stay on the Past lists and calendar for 30 days. After that they're hidden but
+  kept (with their RSVPs) for analytics; only their flyer image is deleted.
 - **My Events** (`/events`) has Going, Waitlist and Hosting tabs. Profiles show the events a
   student RSVP'd to under **Upcoming**.
 - **New event** (sidebar, mobile +) opens the form in an overlay; editing opens the same
@@ -60,6 +62,18 @@ connections.
 - Rules live in `events/services.py`; the backend API is described in
   `docs/events-backend-handoff.txt`. Clubs can host events once the clubs feature registers
   `EVENTS_CLUB_DIRECTORY` (handoff section 7).
+
+## Dashboards
+
+- **Your dashboard** (sidebar, or the account menu on mobile) shows the events you went to and
+  the ones you hosted, for a period you pick (past 30/90 days, this semester, 12 months, all
+  time or custom), compared with the period before or the same dates last year. Filter by club,
+  interest or one of your events.
+- **Club insights** (the Insights button on a club page, officers only) shows membership over
+  time, who the members are, who comes to events and where the club could branch out. Filter by
+  event, class year or interest. Privacy rules are in `docs/ARCHITECTURE.md` (Analytics).
+- `manage.py seed` includes a year of past club events, RSVPs and former members, so the charts
+  have something to show; sign in with `/dev/login` (Jordan) and pick **Past 12 months**.
 
 ## Notifications
 

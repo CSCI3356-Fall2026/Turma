@@ -1,0 +1,174 @@
+{% load dashboard %}{# Your dashboard body, in either shell. p = "m" / "d". d = analytics.user_stats.UserDashboard. #}
+<div class="an-page">
+  <p class="sm muted an-intro">An event counts once it has started and you RSVP’d. Hosting covers every event you posted, personally or for a club, and everyone who RSVP’d to them.</p>
+  {% range_form sel keep=keep today=today filters=filters %}
+  {% if d.engagement %}{% with g=d.engagement %}
+  <div class="an-card an-focus">
+    <h2>You and {{ g.name }}</h2>
+    <p class="an-sub xs muted">The club’s events that started in this period (the ones you can see), and how many you went to or posted.</p>
+    <div class="an-stats" style="margin-bottom:0">
+      {% stat "Events the club held" g.held %}
+      {% stat "You went to" g.went %}
+      {% stat "You posted" g.posted hint="Hosts don’t RSVP to their own events" %}
+      {% stat "Share you went to" g.rate kind="pct" hint="Of the ones you didn’t post" %}
+    </div>
+  </div>
+  {% endwith %}{% endif %}
+
+  <div class="tabs" role="tablist" data-tabs data-param="tab">
+    <button type="button" role="tab" data-tab="{{ p }}-an-attending" data-tab-value="attending" aria-controls="{{ p }}-an-attending" class="{% if tab == 'attending' %}on{% endif %}" aria-selected="{% if tab == 'attending' %}true{% else %}false{% endif %}">Going</button>
+    <button type="button" role="tab" data-tab="{{ p }}-an-hosting" data-tab-value="hosting" aria-controls="{{ p }}-an-hosting" class="{% if tab == 'hosting' %}on{% endif %}" aria-selected="{% if tab == 'hosting' %}true{% else %}false{% endif %}">Hosting</button>
+  </div>
+
+  {% with a=d.attending %}
+  <section id="{{ p }}-an-attending" role="tabpanel" class="an-panel"{% if tab != 'attending' %} hidden{% endif %}>
+    <div class="an-stats">
+      {% stat "Events you went to" a.events %}
+      {% stat "Clubs" a.clubs hint="Different clubs whose events you went to" %}
+      {% stat "Coming up" a.upcoming hint="RSVPs to events that haven’t started" %}
+      {% stat "On a waitlist" a.waitlisted hint="Events you’re waiting to get into" %}
+      {% stat "Weeks in a row" a.streak.current hint="Weeks with at least one event, up to now" %}
+      {% stat "Longest streak" a.streak.longest hint="Weeks in a row, all time" %}
+    </div>
+    {% if a.events.value or a.events.prev %}
+      <div class="an-card">
+        <h2>Events over time</h2>
+        <p class="an-sub xs muted">Events you went to, by when they started.</p>
+        {% trend a.trend what="Events" %}
+      </div>
+      <div class="an-grid2" style="margin-top:14px">
+        <div class="an-card">
+          <h2>By club</h2>
+          <p class="an-sub xs muted">Who hosted the events you went to. Personal events are ones a student posted without a club.</p>
+          {% bars a.by_club share_of="your events" %}
+        </div>
+        <div class="an-card">
+          <h2>By interest</h2>
+          <p class="an-sub xs muted">Event tags. One event can have up to 3, so these can add up to more than your total.</p>
+          {% bars a.by_tag share_of="your events" more="more tags" %}
+        </div>
+      </div>
+      <div class="an-card" style="margin-top:14px">
+        <h2>By theme</h2>
+        <p class="an-sub xs muted">The same tags grouped into broader themes.</p>
+        {% bars a.by_theme share_of="your events" %}
+      </div>
+      <div class="an-grid2" style="margin-top:14px">
+        <div class="an-card">
+          <h2>Your interests vs. new ones</h2>
+          <p class="an-sub xs muted">Events that shared a tag with your profile interests, and ones that didn’t.</p>
+          <div class="an-stats">
+            {% stat "Matched your interests" a.matched good="none" %}
+            {% stat "Something new" a.discovered good="none" hint="No tag in common with your profile" %}
+          </div>
+          <h3 class="an-h3">New topics you tried</h3>
+          {% bars a.new_tags share_of="your events" empty="Every event you went to matched your interests." more="more tags" %}
+        </div>
+        <div class="an-card">
+          <h2>Who, where and what it cost</h2>
+          <p class="an-sub xs muted">Counts only: nobody is named.</p>
+          <div class="an-stats" style="margin-bottom:0">
+            {% stat "With a connection" a.with_friends hint="Events at least one of your connections also went to" %}
+            {% stat "Paid events" a.paid good="none" %}
+            {% stat "Spent" a.spent kind="money" good="none" hint="Ticket prices of those events" %}
+            {% stat "Clubs joined" a.clubs_joined %}
+            {% stat "Clubs left" a.clubs_left good="none" %}
+          </div>
+        </div>
+      </div>
+      <div class="an-card" style="margin-top:14px">
+        <h2>When you go out</h2>
+        <p class="an-sub xs muted">Events you went to, by day and time they started.</p>
+        {% grid a.busiest lead="You go out most on" %}
+      </div>
+    {% else %}
+      {% if filters.0.active or filters.1.active %}
+        {% include "analytics/_empty.html" with title="No events match these filters" text="Try another club or interest, or a longer period." %}
+      {% else %}
+        {% include "analytics/_empty.html" with title="No events in this period" text="Once you RSVP to events and they start, they show up here. Try a longer period, or find something to go to." href="/" cta="Find events" %}
+      {% endif %}
+    {% endif %}
+  </section>
+  {% endwith %}
+
+  {% with h=d.hosting %}
+  <section id="{{ p }}-an-hosting" role="tabpanel" class="an-panel"{% if tab != 'hosting' %} hidden{% endif %}>
+    {% if d.focus %}{% with x=d.focus %}
+    <div class="an-card an-focus">
+      <h2><a href="/events/{{ x.id }}">{{ x.title }}</a></h2>
+      <p class="an-sub xs muted">{{ x.start|date:"l, F j, Y" }}. Who RSVP’d, in aggregate. No group under 3 people is shown.</p>
+      <div class="an-stats">
+        {% stat "RSVPs" x.going hint=x.capacity|yesno:"Out of the capacity you set,No capacity set" %}
+        {% if x.capacity %}{% stat "Seats" x.capacity %}{% endif %}
+        {% stat "Left on the waitlist" x.waiting good="none" %}
+      </div>
+      <div class="an-grid2">
+        <div><h3 class="an-h3">Class years</h3>{% bars x.class_year share_of="guests" hidden="This shows once at least 3 people have RSVP’d." sparse="No class year has 3 or more guests." %}</div>
+        <div><h3 class="an-h3">Interests</h3><p class="xs muted an-basis">Based on the {{ x.interests_shared }} guests who show their interests to everyone.</p>{% bars x.interests share_of="those guests" hidden="Fewer than 3 guests show their interests to everyone, so this is hidden." sparse="No interest is shared by 3 or more guests." more="more interests, each shared by fewer than 3 guests" %}</div>
+      </div>
+    </div>
+    {% endwith %}{% endif %}
+    <div class="an-stats">
+      {% stat "Hosted personally" h.personal hint="Events you posted as yourself" %}
+      {% stat "Posted for a club" h.for_clubs hint="Events you posted under a club" %}
+      {% stat "RSVPs" h.rsvps %}
+      {% stat "Average per event" h.average kind="avg" %}
+      {% stat "Seats filled" h.fill_rate kind="pct" hint="Across events with a capacity" %}
+      {% stat "Sold out" h.full_events %}
+      {% stat "Left on a waitlist" h.waitlisted good="none" hint="Wanted in but never got a seat" %}
+      {% stat "Returning guests" h.returning hint="Came to one of your earlier events" %}
+      {% stat "First-time guests" h.first_time hint="New to your events" %}
+      {% stat "RSVPs from connections" h.from_connections hint="People you’re connected with" %}
+      {% stat "RSVPs from others" h.from_others hint="People you’re not connected with: your reach beyond your network" %}
+      {% stat "From your connections" h.from_network kind="pct" good="none" hint="Share of all RSVPs" %}
+    </div>
+    {% if h.events.value or h.events.prev %}
+      <div class="an-card">
+        <h2>Events you hosted over time</h2>
+        <p class="an-sub xs muted">{{ h.events.value|plural_of:"event" }} in this period, by when each started: personal ones and ones you posted for a club.</p>
+        {% trend h.events_trend what="Events" %}
+      </div>
+      <div class="an-card" style="margin-top:14px">
+        <h2>RSVPs over time</h2>
+        <p class="an-sub xs muted">RSVPs to your events, by when each event started, from your connections and from everyone else.</p>
+        {% trend h.trend_by_network what="RSVPs" %}
+      </div>
+      <div class="an-grid2" style="margin-top:14px">
+        <div class="an-card">
+          <h2>When people RSVP</h2>
+          <p class="an-sub xs muted">How long before your events people RSVP’d: a guide to how early to post.</p>
+          {% bars h.lead share_of="RSVPs" empty="Nobody RSVP’d to these events yet." %}
+        </div>
+        <div class="an-card">
+          <h2>Best time to host</h2>
+          <p class="an-sub xs muted">When your events drew the most RSVPs.</p>
+          {% grid h.best_time lead="Your best slot so far:" %}
+        </div>
+      </div>
+      <div class="an-grid2" style="margin-top:14px">
+        <div class="an-card">
+          <h2>Who comes</h2>
+          <p class="an-sub xs muted">Class years of the different people who RSVP’d. No group under 3 people is shown.</p>
+          {% bars h.guest_years share_of="guests" hidden="This shows once at least 3 different people have RSVP’d." sparse="No class year has 3 or more of your guests yet." %}
+        </div>
+        <div class="an-card">
+          <h2>Who could see it</h2>
+          <p class="an-sub xs muted">Average RSVPs per event for each visibility you chose.</p>
+          {% bars h.by_visibility kind="avg" empty="No events in this period." %}
+        </div>
+      </div>
+      <div class="an-card" style="margin-top:14px">
+        <h2>Your best-attended events</h2>
+        {% include "analytics/_top.html" with top=h.top empty="Nobody has RSVP’d to your events in this period yet." %}
+      </div>
+    {% else %}
+      {% if filters.0.active or filters.1.active %}
+        {% include "analytics/_empty.html" with title="None of your events match these filters" text="Try another club or interest, or a longer period." %}
+      {% else %}
+        {% include "analytics/_empty.html" with title="No hosted events in this period" text="Events you post, personally or for a club, show up here once they start." href="/events/new" cta="Host an event" %}
+      {% endif %}
+    {% endif %}
+    {% if h.upcoming_events %}<p class="sm muted an-upcoming">Coming up: {{ h.upcoming_events|plural_of:"event" }} you’re hosting, with {{ h.upcoming_rsvps|plural_of:"RSVP" }} so far.</p>{% endif %}
+  </section>
+  {% endwith %}
+</div>

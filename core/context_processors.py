@@ -13,6 +13,8 @@ from core.constants import REPORT_REASONS, SAFETY_TIPS
 def _active(path: str) -> tuple[str, str]:
     if path.startswith("/profile"):
         return "profile", "profile"
+    if path.startswith("/dashboard"):  # no tab bar slot: reached from the account menu on mobile
+        return "profile", "dashboard"
     if path.startswith("/settings"):
         return "settings", "settings"
     if path.startswith("/connections"):

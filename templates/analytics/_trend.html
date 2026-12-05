@@ -1,0 +1,42 @@
+{# Trend chart (analytics.charts.trend_chart): columns per bucket (this period maroon, or stacked layers s1 maroon / s2 blue; the comparison's total gray beside it), or a line for levels (comparison dashed gray). Lines are an SVG stretched to the box; ticks, labels, the end dot and hover targets are HTML. static/js/analytics.js adds a crosshair readout; "Show as table" has every value without it. #}
+{% if chart %}
+<figure class="an-trend" data-trend>
+  <div class="an-legend xs muted">
+    {% if chart.parts %}{% for key, label in chart.parts %}<span><i class="key bar {{ key }}"></i>{{ label }}</span>{% endfor %}
+    {% else %}<span><i class="key {% if chart.shape == 'columns' %}bar{% else %}cur{% endif %}"></i>{{ what|default:"This period" }}</span>{% endif %}
+    {% if chart.has_prev %}<span><i class="key {% if chart.shape == 'columns' %}bar prevbar{% else %}prev{% endif %}"></i>{{ chart.compare_label|capfirst }}</span>{% endif %}
+  </div>
+  <div class="an-plot">
+    <div class="an-yaxis" aria-hidden="true">{% for text, y in chart.ticks %}<span style="top:{{ y|stringformat:'.2f' }}%">{{ text }}</span>{% endfor %}</div>
+    <div class="an-canvas">
+      {% for text, y in chart.ticks %}<i class="an-grid" style="top:{{ y|stringformat:'.2f' }}%"></i>{% endfor %}
+      {% if chart.shape == "columns" %}
+      <div class="an-cols{% if chart.has_prev %} paired{% endif %}" aria-hidden="true">
+        {% for p in chart.points %}<div class="an-slot" style="left:{{ p.x|stringformat:'.2f' }}%;width:{{ chart.col_width|stringformat:'.2f' }}%">{% if chart.has_prev %}<i class="an-col prev{% if not p.prev %} zero{% endif %}" style="height:{{ p.prev_height|stringformat:'.2f' }}%"></i>{% endif %}{% if chart.parts %}<span class="an-col an-stack{% if not p.value %} zero{% endif %}" style="height:{{ p.height|stringformat:'.2f' }}%">{% for key, label, value, h in p.segments %}{% if value %}<i class="an-seg {{ key }}" style="flex:{{ value|stringformat:'g' }}"></i>{% endif %}{% endfor %}</span>{% else %}<i class="an-col{% if not p.value %} zero{% endif %}" style="height:{{ p.height|stringformat:'.2f' }}%"></i>{% endif %}</div>{% endfor %}
+      </div>
+      {% else %}
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+        {% if chart.area %}<path class="an-area" d="{{ chart.area }}"/>{% endif %}
+        {% if chart.prev_path %}<path class="an-line prev" d="{{ chart.prev_path }}"/>{% endif %}
+        <path class="an-line cur" d="{{ chart.path }}"/>
+      </svg>
+      <i class="an-dot" style="left:{{ chart.last.x|stringformat:'.2f' }}%;top:{{ chart.last.y|stringformat:'.2f' }}%" aria-hidden="true"></i>
+      {% endif %}
+      <div class="an-hits" aria-hidden="true">
+        {% for p in chart.points %}<span class="an-hit" style="left:{{ p.x|stringformat:'.2f' }}%;width:{{ chart.col_width|stringformat:'.2f' }}%" data-x="{{ p.x|stringformat:'.2f' }}" data-label="{{ p.label }}" data-v="{{ p.value|floatformat:'-1' }}"{% if p.prev is not None %} data-p="{{ p.prev|floatformat:'-1' }}"{% endif %}{% if p.segments %} data-parts="{% for key, label, value, h in p.segments %}{{ key }}:{{ label }}:{{ value|stringformat:'g' }}{% if not forloop.last %}|{% endif %}{% endfor %}"{% endif %}></span>{% endfor %}
+      </div>
+      <i class="an-cross" hidden></i>
+      <div class="an-tip" hidden data-what="{{ what|default:'This period' }}" data-prev-what="{{ chart.compare_label|capfirst }}" data-shape="{{ chart.shape }}"></div>
+    </div>
+  </div>
+  <div class="an-xaxis xs muted" aria-hidden="true">{% for p in chart.x_labels %}<span style="left:{{ p.x|stringformat:'.2f' }}%">{{ p.label }}</span>{% endfor %}</div>
+  <figcaption class="sr-only">{{ chart.summary }}</figcaption>
+  <details class="an-table">
+    <summary class="xs">Show as table</summary>
+    <table>
+      <thead><tr><th scope="col">{% if chart.points|length > 1 %}Starting{% else %}Date{% endif %}</th>{% for key, label in chart.parts %}<th scope="col">{{ label }}</th>{% endfor %}<th scope="col">{% if chart.parts %}Total{% else %}{{ what|default:"This period" }}{% endif %}</th>{% if chart.has_prev %}<th scope="col">{{ chart.compare_label|capfirst }}</th>{% endif %}</tr></thead>
+      <tbody>{% for p in chart.points %}<tr><td>{{ p.label }}</td>{% for key, label, value, h in p.segments %}<td>{{ value|floatformat:"-1" }}</td>{% endfor %}<td>{{ p.value|floatformat:"-1" }}</td>{% if chart.has_prev %}<td>{{ p.prev|floatformat:"-1" }}</td>{% endif %}</tr>{% endfor %}</tbody>
+    </table>
+  </details>
+</figure>
+{% endif %}

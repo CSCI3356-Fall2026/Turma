@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Insights · {{ club.name }}{% endblock %}
+{# /clubs/<id>/insights (analytics.views.club_insights): members and events over a period, officers only. Both shells include _club.html. #}
+{% block head %}<link rel="stylesheet" href="{% asset 'css/analytics.css' %}">{% endblock %}
+
+{% block m_header %}
+<div class="mhdr"><a class="iconbtn plain" href="/clubs/{{ club.pk }}" aria-label="Back to {{ club.name }}" data-back>{% icon "back" %}</a><span class="ttl sp">Insights</span></div>
+{% endblock %}
+{% block mobile %}
+<div class="row" style="margin-bottom:10px">{% avatar club size="s" extra="sq" %}<b class="sm">{{ club.name }}</b></div>
+{% include "analytics/_club.html" with p="m" %}
+{% endblock %}
+
+{% block d_body_class %}one{% endblock %}
+{% block desktop %}
+<div class="col">
+  <a class="link sm club-back" href="/clubs/{{ club.pk }}">{% icon "back" %}{{ club.name }}</a>
+  <h1 class="h1" style="margin:0">Insights</h1>
+  {% include "analytics/_club.html" with p="d" %}
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% asset 'js/analytics.js' %}" defer></script>{% endblock %}

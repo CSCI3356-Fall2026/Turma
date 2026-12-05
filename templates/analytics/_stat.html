@@ -1,0 +1,7 @@
+{# One figure: label, value and (with a comparison) its change. Arrows are decorative: the change is also written out. tone = good | bad | flat. #}
+<div class="an-stat">
+  <div class="an-stat-label">{{ label }}</div>
+  <div class="an-stat-value">{{ value }}</div>
+  {% if delta %}<div class="an-delta {{ tone }}"><span class="an-arrow" aria-hidden="true">{{ arrow }}</span>{{ delta }}{% if prev %}<span class="muted"> · was {{ prev }}</span>{% endif %}</div>{% endif %}
+  {% if hint %}<div class="an-hint xs muted">{{ hint }}</div>{% endif %}
+</div>

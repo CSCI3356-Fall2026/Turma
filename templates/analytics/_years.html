@@ -1,0 +1,22 @@
+{# Membership and attendance by class year (analytics.club_stats.YearRow). A real table: every number is printed; changes are vs. the comparison period. #}
+{% load dashboard %}
+{% if rows %}
+<div class="an-scroll">
+<table class="an-years">
+  <thead><tr><th scope="col">Class year</th><th scope="col">Members</th><th scope="col">Members who came</th><th scope="col">People who came</th><th scope="col">RSVPs</th></tr></thead>
+  <tbody>
+    {% for r in rows %}
+    <tr>
+      <th scope="row">{{ r.label }}</th>
+      <td>{{ r.members.value }}{% delta r.members %}</td>
+      <td>{{ r.came }}{% if r.engaged is not None %} <span class="muted">({{ r.engaged|floatformat:0 }}%)</span>{% endif %}</td>
+      <td>{{ r.people.value }}{% delta r.people %}</td>
+      <td>{{ r.rsvps.value }}{% delta r.rsvps %}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>
+{% else %}
+<p class="an-empty">No members or RSVPs in this period yet.</p>
+{% endif %}
