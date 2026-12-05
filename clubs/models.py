@@ -5,7 +5,7 @@ can do what live in clubs.services, never in templates.
 """
 
 from django.db import models
-from django.db.models.signals import pre_delete
+from django.db.models.signals import post_save, pre_delete
 from django.dispatch import receiver
 
 from accounts.models import COLOR_CHOICES, User
@@ -76,6 +76,31 @@ class Membership(models.Model):
         return self.role in (self.OFFICER, self.PRESIDENT)
 
 
+class MembershipSpell(models.Model):
+    """One continuous stretch of someone being in a club, for membership analytics. Membership rows
+    are deleted when someone leaves, so this is the only record of who was in a club when.
+
+    Kept in step with Membership by the signals below (any create or delete, including the admin,
+    cascades and account deletion), never written by hand. When an account is deleted, `user`
+    becomes null: the club's past headcounts stay right, but nothing personal is kept.
+    """
+
+    club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="membership_spells")
+    user = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name="+")
+    joined_at = models.DateTimeField(default=now)
+    left_at = models.DateTimeField(null=True, blank=True)  # null while still a member
+
+    class Meta:
+        ordering = ["joined_at", "pk"]
+        indexes = [
+            models.Index(fields=["club", "joined_at"], name="spell_club_joined_idx"),
+            models.Index(fields=["club", "left_at"], name="spell_club_left_idx"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user or 'Deleted account'} in {self.club}: {self.joined_at:%Y-%m-%d} to {self.left_at or 'now'}"
+
+
 class JoinRequest(models.Model):
     club = models.ForeignKey(Club, on_delete=models.CASCADE, related_name="join_requests")
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="club_requests")
@@ -111,3 +136,19 @@ def delete_club_events(sender, instance, using, **kwargs):
     from events.models import Event
 
     Event.objects.using(using).filter(host_club_id=instance.pk).delete()
+
+
+@receiver(post_save, sender=Membership)
+def open_membership_spell(sender, instance, created, raw=False, using=None, **kwargs):
+    if created and not raw:
+        MembershipSpell.objects.using(using).create(club_id=instance.club_id, user_id=instance.user_id,
+                                                    joined_at=instance.joined_at)
+
+
+@receiver(pre_delete, sender=Membership)
+def close_membership_spell(sender, instance, using, **kwargs):
+    # pre_delete, not post_delete: on account deletion Django nulls MembershipSpell.user before it
+    # deletes memberships, and the open spell could no longer be found.
+    (MembershipSpell.objects.using(using)
+     .filter(club_id=instance.club_id, user_id=instance.user_id, left_at__isnull=True)
+     .update(left_at=now()))
