@@ -75,6 +75,9 @@ class Hosting(EventTotals):
     first_time: Change | None = None  # guests new to your events
     best_time: Grid | None = None  # average RSVPs by weekday × time of day
     from_network: Change | None = None  # % of RSVPs from your connections
+    from_connections: Change | None = None  # RSVPs from people you're connected with
+    from_others: Change | None = None  # ...and from everyone else
+    trend_by_network: Trend | None = None  # RSVPs per bucket, stacked: connections, then others
     by_visibility: Breakdown | None = None  # average RSVPs per event, by who could see it
     guest_years: Breakdown | None = None  # class years of the different people who came
 
@@ -336,6 +339,12 @@ def hosting(me: User, sel: Selection, tb: TrendBuckets, f: UserFilter = UserFilt
         first_time=change(new, new_p),
         best_time=week_grid(((e["start"], e["going_n"]) for e in cur), kind="avg"),
         from_network=share_change(net[0], net[1], net_p[0], net_p[1]),
+        from_connections=change(net[0], net_p[0]),
+        from_others=change(net[1] - net[0], net_p[1] - net_p[0] if compared else None),
+        trend_by_network=tb.stacked(
+            [("From your connections", [s for g, _, s in cur_guests if g in friends]),
+             ("From others", [s for g, _, s in cur_guests if g not in friends])],
+            [s for _, _, s in prev_guests] if compared else None),
         by_visibility=_by_visibility(cur),
         guest_years=_guest_years({g for g, _, _ in cur_guests}),
         personal=change(len(starts(cur, False)), len(starts(prev, False)) if compared else None),

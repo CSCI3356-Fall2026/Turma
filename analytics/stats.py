@@ -117,12 +117,14 @@ class TrendBuckets:
 
     def stacked(self, parts: list[tuple[str, Iterable]], prev_moments: Iterable | None = None) -> Trend:
         """Counts split into layers: parts = [(label, datetimes), …], bottom first. The comparison
-        is the total only (one gray column), so the chart keeps to three colors."""
+        is the total only (one gray column), so the chart keeps to three colors. prev_moments=None
+        means no comparison series even if the selection has one."""
         layers = [Part(label, f"s{i + 1}", count_by_bucket(self.current, moments))
                   for i, (label, moments) in enumerate(parts)]
         totals = [sum(col) for col in zip(*(p.values for p in layers))] if layers else []
-        prev = count_by_bucket(self.compare, prev_moments or []) if self.compare is not None else None
-        return Trend([b.label for b in self.current], totals, prev, self.unit, self.compare_label, layers)
+        prev = count_by_bucket(self.compare, prev_moments) if self.compare is not None and prev_moments is not None else None
+        return Trend([b.label for b in self.current], totals, prev, self.unit,
+                     self.compare_label if prev is not None else "", layers)
 
     def weighted(self, pairs: Iterable, prev_pairs: Iterable | None = None) -> Trend:
         """Like trend(), but each (datetime, amount) pair adds its amount (e.g. an event's RSVPs).

@@ -88,6 +88,12 @@
           {% stat "Different people" a.attendees %}
           {% stat "Came twice or more" a.repeat %}
         </div>
+        <h3 class="an-h3">Non-members: connected or not</h3>
+        <p class="xs muted an-basis">Connected means the person has a connection with someone who has been in the club: people your members bring along.</p>
+        <div class="an-stats">
+          {% stat "Connected to a member" a.connected_rsvps hint="RSVPs from non-members" %}
+          {% stat "No connection to the club" a.unconnected_rsvps hint="RSVPs from people found you another way" %}
+        </div>
         <div class="an-grid2">
           <div>
             <h3 class="an-h3">Their class years</h3>
@@ -111,6 +117,11 @@
           <p class="an-sub xs muted">When the club’s events drew the most RSVPs.</p>
           {% grid e.best_time lead="Best slot so far:" %}
         </div>
+      </div>
+      <div class="an-card" style="margin-top:14px">
+        <h2>Members and attendance by class year</h2>
+        <p class="an-sub xs muted">Members at the end of the period, how many of them RSVP’d, and everyone from each year who RSVP’d (members or not). A year with fewer than {{ min_group }} people folds into “Other years”.</p>
+        {% include "analytics/_years.html" with rows=d.years %}
       </div>
       {% with b=d.branch_out %}
       <div class="an-card" style="margin-top:14px">

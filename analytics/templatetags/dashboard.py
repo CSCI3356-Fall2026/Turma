@@ -80,6 +80,17 @@ def bars(breakdown, kind="count", share_of="", good="up", hidden="", empty="Noth
     }
 
 
+@register.simple_tag
+def delta(change, kind="count"):
+    """A change as small inline text for tables: ' +2' / ' −1' ('' with no comparison or no change)."""
+    from django.utils.html import format_html
+
+    text = charts.fmt_delta(change, kind)
+    if not text or text == "No change":
+        return ""
+    return format_html(' <span class="an-delta-inline {}">{}</span>', charts.tone(change), text.split(" (")[0])
+
+
 @register.inclusion_tag("analytics/_grid.html")
 def grid(grid, lead="Busiest:", empty="Nothing to show yet."):
     """A weekday × time-of-day table (analytics.insights.Grid); `lead` introduces its top cell."""

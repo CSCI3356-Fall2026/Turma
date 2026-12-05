@@ -118,7 +118,9 @@
       {% stat "Left on a waitlist" h.waitlisted good="none" hint="Wanted in but never got a seat" %}
       {% stat "Returning guests" h.returning hint="Came to one of your earlier events" %}
       {% stat "First-time guests" h.first_time hint="New to your events" %}
-      {% stat "From your connections" h.from_network kind="pct" good="none" hint="Share of RSVPs from people you’re connected with" %}
+      {% stat "RSVPs from connections" h.from_connections hint="People you’re connected with" %}
+      {% stat "RSVPs from others" h.from_others hint="People you’re not connected with: your reach beyond your network" %}
+      {% stat "From your connections" h.from_network kind="pct" good="none" hint="Share of all RSVPs" %}
     </div>
     {% if h.events.value or h.events.prev %}
       <div class="an-card">
@@ -128,8 +130,8 @@
       </div>
       <div class="an-card" style="margin-top:14px">
         <h2>RSVPs over time</h2>
-        <p class="an-sub xs muted">RSVPs to your events, by when each event started.</p>
-        {% trend h.trend what="RSVPs" %}
+        <p class="an-sub xs muted">RSVPs to your events, by when each event started, from your connections and from everyone else.</p>
+        {% trend h.trend_by_network what="RSVPs" %}
       </div>
       <div class="an-grid2" style="margin-top:14px">
         <div class="an-card">

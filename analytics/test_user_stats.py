@@ -42,17 +42,15 @@ def dash(me: User, query: str = ""):
 
 
 class DemoClockReset:
-    """Put the demo clock back to Fri Oct 17, 2025, 5:30pm: other apps' tests move it forward
-    (clock.advance) and some don't move it back, and these tests count on today being Oct 17."""
+    """Put the demo clock back to Fri Oct 17, 2025, 5:30pm before the class's data is made: other
+    apps' tests move it forward (clock.advance) and some don't move it back, and these tests count
+    on today being Oct 17. Once per class, not per test: resetting again would move "now" back
+    before rows setUpTestData just wrote."""
 
     @classmethod
     def setUpClass(cls):
         clock.reset()
         super().setUpClass()
-
-    def setUp(self):
-        clock.reset()
-        super().setUp()
 
 
 class UserStatsBase(DemoClockReset, TestCase):

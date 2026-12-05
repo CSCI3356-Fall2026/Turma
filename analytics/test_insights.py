@@ -187,3 +187,69 @@ class AudienceInsightTests(UserStatsBase):
         self.assertEqual(charts.fmt_value(12.5, "money"), "$12.50")
         self.assertEqual(charts.fmt_value(30, "money"), "$30")
         self.assertEqual(charts.fmt_delta(change(30, 20), "money"), "+$10 (+50%)")
+
+
+class ConnectionAndYearTests(UserStatsBase):
+    def test_hosting_rsvps_from_connections_and_others(self):
+        from accounts.models import Connection
+
+        Connection.objects.create(from_user=self.guests[0], to_user=self.host, status="accepted")
+        ev = event(self.host, at(10, 2))
+        for g in self.guests[:3]:
+            RSVP.objects.create(event=ev, user=g)
+        RSVP.objects.create(event=event(self.host, at(9, 2)), user=self.guests[0])  # the period before
+        h = user_dashboard(self.host, sel()).hosting
+        self.assertEqual((h.from_connections.value, h.from_others.value), (1, 2))
+        self.assertEqual((h.from_connections.prev, h.from_others.prev), (1, 0))
+        t = h.trend_by_network
+        self.assertEqual([p.label for p in t.parts], ["From your connections", "From others"])
+        oct2 = t.labels.index("Oct 2")
+        self.assertEqual((t.parts[0].values[oct2], t.parts[1].values[oct2]), (1, 2))
+        self.assertEqual(sum(t.prev), 1)
+
+    def test_club_guests_connected_to_a_member_or_not(self):
+        from accounts.models import Connection
+
+        MembershipSpell.objects.filter(club=self.club).update(joined_at=at(8, 1))
+        friend_of_member, stranger = self.guests[0], self.guests[1]
+        Connection.objects.create(from_user=self.me, to_user=friend_of_member, status="accepted")  # me: a member
+        ev = event(self.host, at(10, 2), club=self.club.pk)
+        for u in (self.me, friend_of_member, stranger):
+            RSVP.objects.create(event=ev, user=u)
+        a = club_dashboard(self.club, sel()).audience
+        self.assertEqual((a.member_rsvps.value, a.connected_rsvps.value, a.unconnected_rsvps.value), (1, 1, 1))
+
+    def test_class_year_table(self):
+        from clubs.models import Club
+
+        club = Club.objects.get(pk=self.club.pk)
+        MembershipSpell.objects.filter(club=club).delete()
+        seniors = [student(f"sr{i}", class_year="2026") for i in range(3)]
+        lone = student("grad", class_year="Grad")
+        for u in seniors + [lone]:
+            MembershipSpell.objects.create(club=club, user=u, joined_at=at(8, 1))
+        ev = event(self.host, at(10, 2), club=club.pk)
+        for u in seniors[:2] + self.guests[:3]:  # guests are Class of 2027, not members
+            RSVP.objects.create(event=ev, user=u)
+        RSVP.objects.create(event=event(self.host, at(10, 3), club=club.pk), user=seniors[0])
+        rows = {r.label: r for r in club_dashboard(club, sel()).years}
+        self.assertEqual(list(rows), ["Class of 2026", "Class of 2027", "Other years"])
+        sr = rows["Class of 2026"]
+        self.assertEqual((sr.members.value, sr.came, round(sr.engaged), sr.people.value, sr.rsvps.value),
+                         (3, 2, 67, 2, 3))
+        self.assertEqual((sr.members.prev, sr.rsvps.prev), (3, 0))
+        self.assertEqual((rows["Class of 2027"].members.value, rows["Class of 2027"].people.value), (0, 3))
+        self.assertEqual(rows["Other years"].members.value, 1)  # the one grad student, folded
+
+    def test_class_year_table_renders(self):
+        self.client.force_login(self.host)
+        MembershipSpell.objects.filter(club=self.club).update(joined_at=at(8, 1))
+        ev = event(self.host, at(10, 2), club=self.club.pk)
+        for g in self.guests[:3]:
+            RSVP.objects.create(event=ev, user=g)
+        r = self.client.get(f"/clubs/{self.club.pk}/insights", {"tab": "events"})
+        self.assertContains(r, "Members and attendance by class year", count=2)
+        self.assertContains(r, '<th scope="row">Class of 2027</th>')
+        self.assertContains(r, "Connected to a member")
+        self.client.force_login(self.host)
+        self.assertContains(self.client.get("/dashboard", {"tab": "hosting"}), "RSVPs from others")

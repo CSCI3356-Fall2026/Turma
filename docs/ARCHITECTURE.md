@@ -106,7 +106,10 @@ Two read-only dashboards built on the other apps' data (no models of their own):
 Both pages also carry timing and audience insights: when people RSVP (how far ahead), the
 busiest / best weekday × time of day, streaks, returning guests, retention, engaged members,
 new-member activation, interest match vs. discovery, average RSVPs per tag, events per officer
-and club activity counts (announcements, chat; never content). Helpers live in `insights.py`.
+and club activity counts (announcements, chat; never content), membership and attendance by
+class year, and RSVPs from connected vs. unconnected people (your connections on your
+dashboard; for a club, non-members connected to anyone who has been a member). Helpers live in
+`insights.py`.
 
 Layers: `periods.py` (ranges, comparisons, chart buckets), `filters.py` (filter options),
 `event_stats.py` / `user_stats.py` / `club_stats.py` (the numbers), `charts.py` (chart
