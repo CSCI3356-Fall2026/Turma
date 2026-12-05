@@ -116,13 +116,14 @@ class AttendingTests(UserStatsBase):
         themes = {r.label: r.count for r in a.by_theme.rows}
         self.assertEqual(themes, {"Tech & science": 2, "Games & fandom": 1, "Arts & creativity": 1})
 
-    def test_long_breakdowns_end_in_other(self):
+    def test_long_tag_lists_are_cut_and_counted_not_summed(self):
         tags = ["Coding", "AI", "Music", "Art", "Dance", "Theater", "Writing", "Fashion", "Anime", "Comics"]
         for i, tag in enumerate(tags):
             self.going(event(self.host, at(10, 1 + i), tags=[tag]), self.me)
-        rows = dash(self.me).attending.by_tag.rows
-        self.assertEqual(len(rows), 9)
-        self.assertEqual((rows[-1].label, rows[-1].count), ("Other", 2))
+        by_tag = dash(self.me).attending.by_tag
+        self.assertEqual(len(by_tag.rows), 8)  # an event has up to 3 tags: an "Other" sum would double-count
+        self.assertNotIn("Other", [r.label for r in by_tag.rows])
+        self.assertEqual(by_tag.folded, 2)
 
     def test_no_comparison_for_all_time(self):
         self.going(event(self.host, at(10, 2)), self.me)
@@ -169,6 +170,23 @@ class HostingTests(UserStatsBase):
         self.assertEqual([(t.title, t.going) for t in h.top], [("Big", 4), ("Small", 2), ("Open", 1)])
         self.assertEqual((h.upcoming_events, h.upcoming_rsvps), (1, 2))
         self.assertEqual((h.trend.total, sum(h.trend.prev)), (7, 1))
+
+    def test_personal_and_club_events_are_split_and_both_charted(self):
+        # A club event nobody RSVP'd to still counts as hosted, and shows in the events chart.
+        event(self.host, at(10, 2), "Club meeting", club=self.club.pk)
+        event(self.host, at(10, 2, 21), "Second club thing", club=self.other_club.pk)
+        event(self.host, at(10, 9), "Game night")
+        event(self.host, at(9, 9), "Earlier", club=self.club.pk)
+        h = dash(self.host).hosting
+        self.assertEqual((h.events.value, h.personal.value, h.for_clubs.value), (3, 1, 2))
+        self.assertEqual((h.personal.prev, h.for_clubs.prev), (0, 1))
+        t = h.events_trend
+        self.assertEqual([p.label for p in t.parts], ["Personal", "For a club"])
+        oct2, oct9 = t.labels.index("Oct 2"), t.labels.index("Oct 9")
+        self.assertEqual((t.parts[0].values[oct2], t.parts[1].values[oct2], t.values[oct2]), (0, 2, 2))
+        self.assertEqual((t.parts[0].values[oct9], t.values[oct9]), (1, 1))
+        self.assertEqual((t.total, sum(t.prev)), (3, 1))
+        self.assertEqual(h.trend.total, 0)  # no RSVPs: the RSVP chart alone would have been empty
 
     def test_staff_demo_and_blocked_guests_are_not_counted(self):
         ev = event(self.host, at(10, 2))

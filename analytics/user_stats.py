@@ -5,8 +5,8 @@ Definitions, which the page repeats in plain words:
   * "Went to" = you RSVP'd and the event has started. RSVPs are the only attendance signal (there is
     no check-in). Events that haven't started are counted separately as upcoming.
   * An event belongs to the period its start falls in, in Boston time.
-  * "Hosted" = events you posted, personally or for a club. If a host's account is deleted, its club
-    events pass to the club's president, so their history moves with them.
+  * "Hosted" = every event you posted, split into personal ones and ones posted under a club. If a
+    host's account is deleted, its club events pass to the club's president, history and all.
   * Guest counts leave out staff and demo accounts and anyone you or they blocked (the same
     people the app already hides from you).
 """
@@ -47,8 +47,11 @@ class Attending:
 
 @dataclass
 class Hosting(EventTotals):
+    personal: Change | None = None  # events you posted as yourself
+    for_clubs: Change | None = None  # events you posted under a club
     upcoming_events: int = 0
     upcoming_rsvps: int = 0
+    events_trend: Trend | None = None  # events per bucket, stacked: personal, then club
     trend: Trend | None = None  # RSVPs per bucket, by event start
     top: list[TopEvent] = field(default_factory=list)
 
@@ -122,9 +125,9 @@ def attending(me: User, sel: Selection, tb: TrendBuckets) -> Attending:
             note=lambda k: "your club" if k in mine else "",
             highlight=lambda k: k in mine,
         ),
-        by_tag=breakdown(_tag_counts(cur), _tag_counts(prev) if compared else None, len(cur),
+        by_tag=breakdown(_tag_counts(cur), _tag_counts(prev) if compared else None, len(cur), multi=True,
                          highlight=lambda t: t in interests, note=lambda t: "your interest" if t in interests else ""),
-        by_theme=breakdown(_theme_counts(cur), _theme_counts(prev) if compared else None, len(cur)),
+        by_theme=breakdown(_theme_counts(cur), _theme_counts(prev) if compared else None, len(cur), multi=True),
     )
 
 
@@ -137,9 +140,18 @@ def hosting(me: User, sel: Selection, tb: TrendBuckets) -> Hosting:
     upcoming = (mine.filter(start__gte=now())
                 .aggregate(n=Count("pk", distinct=True),
                            going=Count("rsvps", filter=counted_guests("rsvps", hidden), distinct=True)))
-    base = EventTotals.compare(cur, prev if sel.compare is not None else None)
+    compared = sel.compare is not None
+    base = EventTotals.compare(cur, prev if compared else None)
+
+    def starts(rows, club: bool):
+        return [e["start"] for e in rows if bool(e["host_club_id"]) == club]
+
     return Hosting(
         **vars(base),
+        personal=change(len(starts(cur, False)), len(starts(prev, False)) if compared else None),
+        for_clubs=change(len(starts(cur, True)), len(starts(prev, True)) if compared else None),
+        events_trend=tb.stacked([("Personal", starts(cur, False)), ("For a club", starts(cur, True))],
+                                [e["start"] for e in prev]),
         upcoming_events=upcoming["n"],
         upcoming_rsvps=upcoming["going"],
         trend=tb.weighted([(e["start"], e["going_n"]) for e in cur], [(e["start"], e["going_n"]) for e in prev]),

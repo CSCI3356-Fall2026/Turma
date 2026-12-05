@@ -1,6 +1,6 @@
 {% load dashboard %}{# Your dashboard body, in either shell. p = "m" / "d". d = analytics.user_stats.UserDashboard. #}
 <div class="an-page">
-  <p class="sm muted an-intro">An event counts once it has started and you RSVP’d. Your hosting numbers count everyone who RSVP’d to events you posted, personally or for a club.</p>
+  <p class="sm muted an-intro">An event counts once it has started and you RSVP’d. Hosting covers every event you posted, personally or for a club, and everyone who RSVP’d to them.</p>
   {% range_form sel keep=keep today=today %}
 
   <div class="tabs" role="tablist" data-tabs data-param="tab">
@@ -31,7 +31,7 @@
         <div class="an-card">
           <h2>By interest</h2>
           <p class="an-sub xs muted">Event tags. One event can have up to 3, so these can add up to more than your total.</p>
-          {% bars a.by_tag share_of="your events" %}
+          {% bars a.by_tag share_of="your events" more="more tags" %}
         </div>
       </div>
       <div class="an-card" style="margin-top:14px">
@@ -48,7 +48,8 @@
   {% with h=d.hosting %}
   <section id="{{ p }}-an-hosting" role="tabpanel" class="an-panel"{% if tab != 'hosting' %} hidden{% endif %}>
     <div class="an-stats">
-      {% stat "Events you hosted" h.events %}
+      {% stat "Hosted personally" h.personal hint="Events you posted as yourself" %}
+      {% stat "Posted for a club" h.for_clubs hint="Events you posted under a club" %}
       {% stat "RSVPs" h.rsvps %}
       {% stat "Average per event" h.average kind="avg" %}
       {% stat "Seats filled" h.fill_rate kind="pct" hint="Across events with a capacity" %}
@@ -57,21 +58,18 @@
     </div>
     {% if h.events.value or h.events.prev %}
       <div class="an-card">
+        <h2>Events you hosted over time</h2>
+        <p class="an-sub xs muted">{{ h.events.value|plural_of:"event" }} in this period, by when each started: personal ones and ones you posted for a club.</p>
+        {% trend h.events_trend what="Events" %}
+      </div>
+      <div class="an-card" style="margin-top:14px">
         <h2>RSVPs over time</h2>
         <p class="an-sub xs muted">RSVPs to your events, by when each event started.</p>
         {% trend h.trend what="RSVPs" %}
       </div>
       <div class="an-card" style="margin-top:14px">
         <h2>Your best-attended events</h2>
-        {% if h.top %}
-          <ol class="an-top">
-            {% for e in h.top %}
-            <li><a href="/events/{{ e.id }}"><span class="an-top-title">{{ e.title }}</span><span class="xs muted">{{ e.start|date:"D, M j, Y" }}</span></a><b>{{ e.going }}{% if e.capacity %}<span class="muted"> / {{ e.capacity }}</span>{% endif %}</b></li>
-            {% endfor %}
-          </ol>
-        {% else %}
-          <p class="an-empty">Nobody has RSVP’d to your events in this period yet.</p>
-        {% endif %}
+        {% include "analytics/_top.html" with top=h.top empty="Nobody has RSVP’d to your events in this period yet." %}
       </div>
     {% else %}
       {% include "analytics/_empty.html" with title="No hosted events in this period" text="Events you post, personally or for a club, show up here once they start." href="/events/new" cta="Host an event" %}

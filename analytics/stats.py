@@ -31,6 +31,7 @@ class Row:
 class Breakdown:
     rows: list[Row] = field(default_factory=list)
     total: int = 0  # what the shares are out of (an event can carry several tags, so not sum(rows))
+    folded: int = 0  # multi-valued breakdowns: how many more values there were, not shown as rows
 
     @property
     def max(self) -> int:
@@ -42,15 +43,26 @@ class Breakdown:
     def __bool__(self) -> bool:
         return bool(self.rows)
 
+    @property
+    def only_other(self) -> bool:
+        """Every group was too small to name: all that's left is "Other", or nothing but `folded`."""
+        if not self.rows:
+            return self.folded > 0
+        return all(r.label == "Other" for r in self.rows)
+
 
 def breakdown(cur: Counter, prev: Counter | None, total: int, *, label=str, note=None, highlight=None,
-              top: int = TOP_ROWS) -> Breakdown:
+              top: int = TOP_ROWS, multi: bool = False) -> Breakdown:
     """Rows for the biggest keys in `cur`, largest first (ties alphabetical). Keys past `top` are
-    summed into one "Other" row. `label`, `note`, `highlight` map a key to its row's text/flag."""
+    summed into one "Other" row, unless `multi` (each item can have several keys, e.g. tags): then
+    an "Other" sum would double-count, so they're only counted in `folded`. `label`, `note`,
+    `highlight` map a key to its row's text/flag."""
     keys = sorted((k for k, n in cur.items() if n), key=lambda k: (-cur[k], label(k)))
     rows = [Row(label(k), cur[k], prev.get(k, 0) if prev is not None else None,
                 note(k) if note else "", bool(highlight and highlight(k))) for k in keys[:top]]
     rest = keys[top:]
+    if rest and multi:
+        return Breakdown(rows, total, folded=len(rest))
     if rest:
         rows.append(Row("Other", sum(cur[k] for k in rest),
                         sum(prev.get(k, 0) for k in rest) if prev is not None else None))
@@ -58,12 +70,21 @@ def breakdown(cur: Counter, prev: Counter | None, total: int, *, label=str, note
 
 
 @dataclass
+class Part:
+    """One layer of a stacked trend: its name, a CSS key for its color (s1, s2) and its values."""
+    label: str
+    key: str
+    values: list[int]
+
+
+@dataclass
 class Trend:
     labels: list[str]
-    values: list[int]
-    prev: list[int] | None = None  # the comparison period, bucket for bucket
+    values: list[int]  # totals (the sum of `parts` when stacked)
+    prev: list[int] | None = None  # the comparison period's totals, bucket for bucket
     unit: str = "day"  # "day" | "week" | "month"
     compare_label: str = ""
+    parts: list[Part] | None = None  # stacked layers, bottom first (None: one series)
 
     @property
     def total(self) -> int:
@@ -93,6 +114,15 @@ class TrendBuckets:
         prev = count_by_bucket(self.compare, prev_moments or []) if self.compare is not None else None
         return Trend([b.label for b in self.current], count_by_bucket(self.current, moments), prev,
                      self.unit, self.compare_label)
+
+    def stacked(self, parts: list[tuple[str, Iterable]], prev_moments: Iterable | None = None) -> Trend:
+        """Counts split into layers: parts = [(label, datetimes), …], bottom first. The comparison
+        is the total only (one gray column), so the chart keeps to three colors."""
+        layers = [Part(label, f"s{i + 1}", count_by_bucket(self.current, moments))
+                  for i, (label, moments) in enumerate(parts)]
+        totals = [sum(col) for col in zip(*(p.values for p in layers))] if layers else []
+        prev = count_by_bucket(self.compare, prev_moments or []) if self.compare is not None else None
+        return Trend([b.label for b in self.current], totals, prev, self.unit, self.compare_label, layers)
 
     def weighted(self, pairs: Iterable, prev_pairs: Iterable | None = None) -> Trend:
         """Like trend(), but each (datetime, amount) pair adds its amount (e.g. an event's RSVPs)."""

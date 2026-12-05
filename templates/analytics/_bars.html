@@ -18,6 +18,7 @@
     </li>
     {% endfor %}
   </ul>
+  {% if folded and more %}<p class="xs muted an-more">+ {{ folded }} {{ more }}</p>{% endif %}
 {% else %}
   <p class="an-empty">{{ empty }}</p>
 {% endif %}

@@ -29,7 +29,7 @@ def counted_guests(prefix: str, hidden: set[str] = frozenset()) -> Q:
 
 def event_rows(events: QuerySet[Event], period: Period | None, hidden: set[str] = frozenset()) -> list[dict]:
     """Each of `events` that started in the period: id, title, start, capacity, interest_tags,
-    going_n (counted RSVPs) and waiting_n (counted waitlist entries left over). One query."""
+    host_club_id, going_n (counted RSVPs) and waiting_n (counted waitlist entries left over). One query."""
     if period is None:
         return []
     a, b = window(period)
@@ -38,7 +38,7 @@ def event_rows(events: QuerySet[Event], period: Period | None, hidden: set[str] 
         .annotate(going_n=Count("rsvps", filter=counted_guests("rsvps", hidden), distinct=True),
                   waiting_n=Count("waitlist", filter=counted_guests("waitlist", hidden), distinct=True))
         .order_by("start", "pk")
-        .values("id", "title", "start", "capacity", "interest_tags", "going_n", "waiting_n")
+        .values("id", "title", "start", "capacity", "interest_tags", "host_club_id", "going_n", "waiting_n")
     )
 
 

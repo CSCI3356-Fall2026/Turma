@@ -10,7 +10,7 @@ from django.test import SimpleTestCase
 
 from . import charts, periods
 from .periods import change
-from .stats import Breakdown, Row, Trend, breakdown
+from .stats import Breakdown, Part, Row, Trend, breakdown
 
 
 class FormatTests(SimpleTestCase):
@@ -75,6 +75,19 @@ class TrendChartTests(SimpleTestCase):
         self.assertEqual(c.points[1].height, 100 - charts.TOP_PAD)
         self.assertEqual(c.points[0].height, 0)
         self.assertEqual((c.path, c.area, c.shape, c.has_prev), ("", "", "columns", False))
+
+    def test_stacked_columns(self):
+        t = Trend(["Oct 1", "Oct 2"], [3, 1], [2, 2], "day", "the previous 2 days",
+                  [Part("Personal", "s1", [1, 1]), Part("For a club", "s2", [2, 0])])
+        c = charts.trend_chart(t, shape="columns")
+        self.assertEqual(c.parts, [("s1", "Personal"), ("s2", "For a club")])
+        self.assertEqual([(k, v) for k, _, v, _ in c.points[0].segments], [("s1", 1), ("s2", 2)])
+        html = render('{% trend t what="Events" %}', t=t)
+        self.assertIn('<i class="key bar s2"></i>For a club', html)
+        self.assertIn('<i class="an-seg s1" style="flex:1"></i><i class="an-seg s2" style="flex:2"></i>', html)
+        self.assertIn('data-parts="s1:Personal:1|s2:For a club:2"', html)
+        self.assertIn('<th scope="col">Total</th>', html)
+        self.assertIn("<td>Oct 2</td><td>1</td><td>0</td><td>1</td><td>2</td>", html)
 
     def test_single_bucket_and_nothing(self):
         c = charts.trend_chart(self.trend([3]))

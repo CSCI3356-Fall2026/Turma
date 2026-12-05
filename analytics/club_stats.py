@@ -117,10 +117,12 @@ def _masked(n: int) -> int | None:
 
 
 def private_breakdown(cur: Counter, prev: Counter | None, total: int, *, label=str, order=None,
-                      top: int = TOP_ROWS) -> Breakdown | None:
+                      top: int = TOP_ROWS, multi: bool = False) -> Breakdown | None:
     """A breakdown that never shows a group smaller than MIN_GROUP: those fold into "Other" (as do
     rows past `top`). None when fewer than MIN_GROUP people share this at all. `order` fixes the
-    row order (e.g. class years); otherwise largest first."""
+    row order (e.g. class years); otherwise largest first. With `multi` (people list several
+    interests), an "Other" sum would count people more than once, so folded values are only
+    counted (`folded`), never summed."""
     if total < MIN_GROUP:
         return None
     keys = [k for k, n in cur.items() if n >= MIN_GROUP]
@@ -130,6 +132,8 @@ def private_breakdown(cur: Counter, prev: Counter | None, total: int, *, label=s
         keys.sort(key=lambda k: (-cur[k], label(k)))
     shown = keys[:top]
     rows = [Row(label(k), cur[k], _masked(prev.get(k, 0)) if prev is not None else None) for k in shown]
+    if multi:
+        return Breakdown(rows, total, folded=sum(1 for k in cur if k not in shown))
     other = sum(n for k, n in cur.items() if k not in shown)
     if other:
         rows.append(Row("Other", other, None))
@@ -173,8 +177,8 @@ def member_mix(spells: list[Spell], sel: Selection) -> MemberMix:
     return MemberMix(
         members=cur["n"], interests_shared=cur["n_interests"], majors_shared=cur["n_majors"],
         class_year=private_breakdown(cur["years"], p("years"), cur["n"], label=year_label, order=YEAR_ORDER),
-        interests=private_breakdown(cur["interests"], p("interests"), cur["n_interests"]),
-        majors=private_breakdown(cur["majors"], p("majors"), cur["n_majors"]),
+        interests=private_breakdown(cur["interests"], p("interests"), cur["n_interests"], multi=True),
+        majors=private_breakdown(cur["majors"], p("majors"), cur["n_majors"], multi=True),
     )
 
 
@@ -204,7 +208,7 @@ def club_events(club: Club, sel: Selection, tb: TrendBuckets) -> ClubEvents:
         **vars(base),
         trend=tb.weighted([(e["start"], e["going_n"]) for e in cur], [(e["start"], e["going_n"]) for e in prev]),
         top=top_events(cur),
-        by_tag=breakdown(_rsvps_by_tag(cur), _rsvps_by_tag(prev) if compared else None, base.rsvps.value),
+        by_tag=breakdown(_rsvps_by_tag(cur), _rsvps_by_tag(prev) if compared else None, base.rsvps.value, multi=True),
     )
 
 

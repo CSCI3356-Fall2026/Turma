@@ -89,6 +89,8 @@ class Point:
     prev: float | None
     prev_y: float | None
 
+    segments: list[tuple[str, str, float, float]] = field(default_factory=list)  # (key, label, value, height %)
+
     @property
     def height(self) -> float:
         """A column's height, percent of the plot."""
@@ -113,6 +115,7 @@ class TrendChart:
     col_width: float = field(default=0)  # each bucket's slot width, percent
     shape: str = "line"  # "line" (levels, e.g. members) | "columns" (counts per bucket)
     has_prev: bool = False
+    parts: list[tuple[str, str]] = field(default_factory=list)  # stacked layers: (key, label), bottom first
 
     @property
     def last(self) -> Point:
@@ -144,6 +147,10 @@ def trend_chart(trend: Trend, kind: str = "count", what: str = "", shape: str = 
 
     points = [Point(i, _x(i, n, shape), y(v), trend.labels[i], v, prev[i] if prev else None,
                     y(prev[i]) if prev else None) for i, v in enumerate(trend.values)]
+    if trend.parts and shape == "columns":
+        for p in points:
+            p.segments = [(part.key, part.label, part.values[p.i], part.values[p.i] / top * (100 - TOP_PAD))
+                          for part in trend.parts]
     if shape == "columns":
         path = area = prev_path = ""
     else:
@@ -164,7 +171,8 @@ def trend_chart(trend: Trend, kind: str = "count", what: str = "", shape: str = 
         summary += f", compared with {fmt_value(sum(prev), kind)} over {trend.compare_label}"
     return TrendChart(points, path, area, prev_path, [(fmt_value(t, kind), y(t)) for t in ticks],
                       [points[i] for i in shown], trend.compare_label, kind, summary + ".",
-                      col_width=100 / n, shape=shape, has_prev=prev is not None)
+                      col_width=100 / n, shape=shape, has_prev=prev is not None,
+                      parts=[(part.key, part.label) for part in trend.parts or []] if shape == "columns" else [])
 
 
 # ---------------------------------------------------------------- bar list

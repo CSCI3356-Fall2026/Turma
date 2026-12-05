@@ -1,7 +1,8 @@
 /* Dashboards (templates/analytics). Loaded only on dashboard pages.
    Series: this period = maroon (solid line, bars); the comparison = --an-prev gray, dashed.
-   Checked: maroon vs gray OKLab ΔE ≥ 20 under protan/deutan/tritan; gray 3.6:1 on white. */
-:root{--an-prev:#8F8589;--an-track:#F0EBE5;--an-wash:rgba(138,31,47,.08)}
+   Stacked layers: s1 maroon, s2 blue. Checked pairwise (maroon/blue/gray): OKLab ΔE ≥ 16 under
+   protan/deutan/tritan; blue 6.4:1 and gray 3.6:1 on white. */
+:root{--an-s2:#2B5FA8;--an-prev:#8F8589;--an-track:#F0EBE5;--an-wash:rgba(138,31,47,.08)}
 
 .an-card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:16px}
 .an-card + .an-card{margin-top:14px}
@@ -38,7 +39,7 @@
 .an-error{margin:10px 0 0}
 
 /* ---------- stat tiles ---------- */
-.an-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.an-stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(136px,1fr));gap:10px;margin-bottom:14px}
 .an-stat{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}
 .an-stat-label{font-size:12.5px;font-weight:600;color:var(--muted)}
 .an-stat-value{font-size:28px;font-weight:700;letter-spacing:-.02em;line-height:1.2;margin-top:2px}
@@ -56,6 +57,7 @@
 .key.bar{width:10px;height:8px;background:var(--maroon);border-radius:2px}
 .key.tick{width:2px;height:10px;background:var(--text)}
 .key.prevbar{background:var(--an-prev)}
+.key.s1{background:var(--maroon)}.key.s2{background:var(--an-s2)}
 
 /* ---------- bar list ---------- */
 .an-bars{list-style:none;margin:0;padding:0;display:grid;gap:12px}
@@ -68,6 +70,7 @@
 .an-fill{display:block;height:100%;background:var(--maroon);border-radius:0 4px 4px 0;min-width:3px}
 .an-tick{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--text);border-radius:1px}
 .an-bar-meta{margin-top:4px}
+.an-more{margin:10px 0 0}
 .an-empty{margin:0;padding:6px 0;font-size:13px;color:var(--muted)}
 
 /* ---------- trend chart ---------- */
@@ -87,6 +90,9 @@
 .an-col{display:block;width:min(70%,24px);background:var(--maroon);border-radius:4px 4px 0 0}
 .an-cols.paired .an-col{width:min(40%,12px)}
 .an-col.prev{background:var(--an-prev)}
+.an-stack{display:flex;flex-direction:column-reverse;gap:2px;background:none;overflow:hidden}
+.an-seg{display:block;min-height:2px}
+.an-seg.s1{background:var(--maroon)}.an-seg.s2{background:var(--an-s2)}
 .an-col.zero{visibility:hidden}  /* keeps its place so pairs stay aligned */
 .an-dot{position:absolute;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--maroon);box-shadow:0 0 0 2px var(--card)}
 .an-hits{position:absolute;inset:0}
@@ -114,3 +120,7 @@
 
 @media (max-width:600px){.an-xaxis span:nth-child(even):not(:last-child){display:none}.an-xaxis span:nth-last-child(2):nth-child(odd):not(:first-child){display:none}}
 @media (max-width:420px){.an-stat-value{font-size:24px}.an-stats{grid-template-columns:1fr 1fr}}
+
+/* ---------- club insights ---------- */
+.an-h3{font-size:13.5px;margin:0 0 8px}
+.an-basis{margin:-4px 0 10px}

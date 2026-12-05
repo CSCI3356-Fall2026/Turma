@@ -55,6 +55,14 @@ class DashboardPageTests(UserStatsBase):
         self.assertIn("50%", html)  # 2 of 4 seats
         self.assertIn("Aug 1 – Sep 30, 2025", html)
 
+    def test_club_events_count_as_hosted_even_without_rsvps(self):
+        self.client.force_login(self.host)
+        event(self.host, at(10, 2), "Club meeting", club=self.club.pk)
+        r = self.client.get("/dashboard", {"tab": "hosting"})
+        self.assertContains(r, "Posted for a club", count=2)
+        self.assertContains(r, "Events you hosted over time", count=2)
+        self.assertContains(r, 'class="an-seg s2"', count=2)  # in the chart in both shells
+
     def test_bad_input_falls_back(self):
         r = self.client.get("/dashboard", {"range": "custom", "from": "2025-10-09", "to": "2025-10-01", "tab": "nope"})
         self.assertEqual(r.status_code, 200)

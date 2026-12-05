@@ -108,7 +108,8 @@ class MemberMixTests(ClubStatsBase):
         interests = {r.label: r.count for r in mix.interests.rows}
         self.assertEqual(interests["Coding"], 6)  # not 7: one keeps interests to connections
         self.assertEqual(interests["AI"], 4)
-        self.assertEqual(interests["Other"], 4)  # Dance x2, Film x2: too small to name
+        self.assertNotIn("Other", interests)  # people list several: a summed "Other" would overcount
+        self.assertEqual(mix.interests.folded, 2)  # Dance and Film: each under 3 people (Art isn't public)
         self.assertNotIn("Art", interests)
         self.assertEqual(mix.interests.total, 6)
         self.assertEqual([(r.label, r.count) for r in mix.majors.rows], [("Computer Science", 4)])

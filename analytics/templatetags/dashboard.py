@@ -51,14 +51,21 @@ def stat(label, change, kind="count", good="up", hint=""):
 
 
 @register.inclusion_tag("analytics/_bars.html")
-def bars(breakdown, kind="count", share_of="", good="up", hidden="", empty="Nothing to show yet."):
-    """`breakdown` is a stats.Breakdown, or None when privacy rules hide it (`hidden` says why)."""
+def bars(breakdown, kind="count", share_of="", good="up", hidden="", empty="Nothing to show yet.", sparse="",
+         more=""):
+    """`breakdown` is a stats.Breakdown, or None when privacy rules hide it (`hidden` says why).
+    `sparse` is shown instead when every group was too small to name (only "Other" is left).
+    `more` names what a multi-valued breakdown left out: "+ 4 {more}"."""
+    if breakdown is not None and sparse and breakdown.only_other:
+        return {"rows": [], "compared": False, "hidden": sparse, "empty": empty}
     rows = charts.bar_rows(breakdown, kind, share_of, good) if breakdown else []
     return {
         "rows": rows,
         "compared": any(r.prev_x is not None for r in rows),
         "hidden": hidden if breakdown is None else "",
         "empty": empty,
+        "folded": breakdown.folded if breakdown else 0,
+        "more": more,
     }
 
 

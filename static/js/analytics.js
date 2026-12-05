@@ -69,7 +69,15 @@
       var title = document.createElement("b");
       title.textContent = h.dataset.label;
       var cols = tip.dataset.shape === "columns";
-      tip.replaceChildren(title, row(tip.dataset.what, h.dataset.v, cols ? "bar" : "cur"));
+      if (h.dataset.parts) {
+        tip.replaceChildren(title);
+        h.dataset.parts.split("|").forEach(function (part) {
+          var bits = part.split(":");
+          tip.append(row(bits[1], bits[2], "bar " + bits[0]));
+        });
+      } else {
+        tip.replaceChildren(title, row(tip.dataset.what, h.dataset.v, cols ? "bar" : "cur"));
+      }
       if (h.dataset.p !== undefined) tip.append(row(tip.dataset.prevWhat, h.dataset.p, cols ? "bar prevbar" : "prev"));
       tip.hidden = false;
       var x = xs[best] / 100 * box.width;
