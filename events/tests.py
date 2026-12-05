@@ -341,11 +341,11 @@ def ago(days, hour=19):
 
 
 class PastEventTests(EventTestBase):
-    """The 30-day "Past" window and the purge that deletes older events."""
+    """The 30-day "Past" window, and the cleanup that keeps older events but strips their flyers."""
 
     def setUp(self):
         super().setUp()
-        svc.reset_purge_timer()
+        svc.reset_strip_timer()
         self.recent = make(self.host, title="Recent", start=ago(2))
         self.older = make(self.host, title="Older", start=ago(20))
         self.expired = make(self.host, title="Expired", start=ago(40))
@@ -395,39 +395,64 @@ class PastEventTests(EventTestBase):
         self.assertEqual(svc.past_for_user(self.host, self.host), [self.recent, private, self.older])
         self.assertEqual(svc.past_for_user(self.me, self.host), [self.recent, self.older])
 
+    def with_flyer(self, ev):
+        ev.flyer = SimpleUploadedFile("f.png", b"png", content_type="image/png")
+        ev.save()
+        return ev.flyer
+
     @override_settings(MEDIA_ROOT=__import__("tempfile").mkdtemp())
-    def test_purge_deletes_old_events_with_rsvps_waitlist_and_flyer(self):
-        self.expired.flyer = SimpleUploadedFile("f.png", b"png", content_type="image/png")
-        self.expired.save()
-        flyer = self.expired.flyer
+    def test_old_events_are_kept_with_rsvps_and_waitlist_but_lose_their_flyer(self):
+        flyer = self.with_flyer(self.expired)
+        recent_flyer = self.with_flyer(self.recent)
+        updated = Event.objects.get(pk=self.expired.pk).updated_at
         RSVP.objects.create(event=self.expired, user=self.me)
         WaitlistEntry.objects.create(event=self.expired, user=self.friend)
         self.assertTrue(flyer.storage.exists(flyer.name))
-        self.assertEqual(svc.purge_expired(), 1)
-        self.assertFalse(Event.objects.filter(pk=self.expired.pk).exists())
-        self.assertFalse(RSVP.objects.filter(event_id=self.expired.pk).exists())
-        self.assertFalse(WaitlistEntry.objects.filter(event_id=self.expired.pk).exists())
+        self.assertEqual(svc.strip_expired_flyers(), 1)
+        kept = Event.objects.get(pk=self.expired.pk)
+        self.assertEqual(kept.flyer.name, "")
+        self.assertEqual(kept.flyer_url, "")
+        self.assertEqual(kept.updated_at, updated)  # not an edit
         self.assertFalse(flyer.storage.exists(flyer.name))
-        self.assertEqual(set(Event.objects.all()), {self.recent, self.older, self.upcoming})
+        self.assertTrue(RSVP.objects.filter(event=kept, user=self.me).exists())
+        self.assertTrue(WaitlistEntry.objects.filter(event=kept, user=self.friend).exists())
+        self.assertTrue(recent_flyer.storage.exists(recent_flyer.name))  # still in the Past window
+        self.assertEqual(set(Event.objects.all()), {self.recent, self.older, self.expired, self.upcoming})
+        self.assertEqual(svc.strip_expired_flyers(), 0)  # nothing left to strip
 
-    def test_purge_runs_at_most_hourly_and_from_requests(self):
-        self.assertEqual(svc.purge_if_due(), 1)
-        make(self.host, title="Also expired", start=ago(45))
-        self.assertEqual(svc.purge_if_due(), 0)  # not due yet
-        clock.advance(svc.PURGE_EVERY)
+    def test_old_events_stay_out_of_past_lists_and_calendar(self):
+        RSVP.objects.create(event=self.expired, user=self.me)
+        svc.strip_expired_flyers()
+        self.assertNotIn(self.expired, svc.past_events(self.me))
+        self.assertNotIn(self.expired, svc.past_for_user(self.me, self.me))
+        self.assertNotIn(self.expired, svc.past_for_user(self.host, self.host))
         self.client.force_login(self.me)
-        self.client.get("/events")  # the middleware purges on the next due request
-        self.assertFalse(Event.objects.filter(title="Also expired").exists())
+        self.assertNotContains(self.client.get("/calendar?date=" + self.expired.start.astimezone(ET).date().isoformat()), "Expired")
 
+    @override_settings(MEDIA_ROOT=__import__("tempfile").mkdtemp())
+    def test_strip_runs_at_most_hourly_and_from_requests(self):
+        self.with_flyer(self.expired)
+        self.assertEqual(svc.strip_flyers_if_due(), 1)
+        also = make(self.host, title="Also expired", start=ago(45))
+        self.with_flyer(also)
+        self.assertEqual(svc.strip_flyers_if_due(), 0)  # not due yet
+        clock.advance(svc.STRIP_EVERY)
+        self.client.force_login(self.me)
+        self.client.get("/events")  # the middleware strips on the next due request
+        also.refresh_from_db()
+        self.assertEqual(also.flyer.name, "")
+
+    @override_settings(MEDIA_ROOT=__import__("tempfile").mkdtemp())
     def test_management_command(self):
         from io import StringIO
 
         from django.core.management import call_command
 
+        self.with_flyer(self.expired)
         out = StringIO()
-        call_command("purge_past_events", stdout=out)
-        self.assertIn("Deleted 1 past event.", out.getvalue())
-        self.assertFalse(Event.objects.filter(pk=self.expired.pk).exists())
+        call_command("strip_old_flyers", stdout=out)
+        self.assertIn("Removed 1 old flyer.", out.getvalue())
+        self.assertTrue(Event.objects.filter(pk=self.expired.pk).exists())
 
 
 class ActionTests(EventTestBase):
@@ -607,7 +632,7 @@ class CalendarLookbackTests(EventTestBase):
         self.assertTrue(oct_.has_prev)
         self.assertEqual(oct_.prev_day, date(2025, 9, 17))  # not Sept 1, which can't be shown
 
-    def test_agenda_before_the_window_is_empty_even_before_the_purge(self):
+    def test_agenda_before_the_window_is_empty_though_old_events_are_kept(self):
         from datetime import date
 
         from events.calendar import day_agenda, month_grid

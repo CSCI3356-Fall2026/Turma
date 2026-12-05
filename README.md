@@ -52,6 +52,8 @@ connections.
   Hovering a banner shows the whole image.
 - **RSVP** is one button per card: RSVP, Join waitlist (full), Going, Waitlist #N, Edit (your
   own event) or Ended. When a seat opens, the waitlist moves up automatically.
+- **Past events** stay on the Past lists and calendar for 30 days. After that they're hidden but
+  kept (with their RSVPs) for analytics; only their flyer image is deleted.
 - **My Events** (`/events`) has Going, Waitlist and Hosting tabs. Profiles show the events a
   student RSVP'd to under **Upcoming**.
 - **New event** (sidebar, mobile +) opens the form in an overlay; editing opens the same

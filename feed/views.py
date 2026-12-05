@@ -13,6 +13,7 @@ from accounts.services import connected_ids, suggest_people
 from core.fmt import first_name, greeting
 from events import services as ev_svc
 from events.cards import card_views
+from events.models import Event
 
 from .recommendations import RECOMMENDATION_LIMIT, popular_clubs, recommended_clubs, recommended_events
 
@@ -36,7 +37,8 @@ def home_events(me, tab: str, filters=None):
     events = ev_svc.filter_events(me, filters)
     if tab == "friends":
         ids = connected_ids(me)
-        friend_events = set(ev_svc.visible_events(me, upcoming_only=False).filter(Q(created_by_id__in=ids) | Q(rsvps__user_id__in=ids)).values_list("pk", flat=True))
+        # Scoped to the listed events: past events are kept forever, so an unscoped query grows.
+        friend_events = set(Event.objects.filter(pk__in=[event.pk for event in events]).filter(Q(created_by_id__in=ids) | Q(rsvps__user_id__in=ids)).values_list("pk", flat=True))
         return [event for event in events if event.pk in friend_events]
     return events
 

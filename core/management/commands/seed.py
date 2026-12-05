@@ -222,7 +222,7 @@ class Command(BaseCommand):
         loop = event("e_reservoir_loop", "u_mateo", "Reservoir long loop", on_day(-12, 9), 2,
             "Plex steps", ["Running"], host_club_id="c_run")
         going(loop, "u_jordan", "u_theo", "u_kai")
-        # Ended more than 30 days ago: the past-events cleanup deletes it.
+        # Ended more than 30 days ago: kept for analytics, hidden from the Past lists and calendar.
         bbq = event("e_welcome_bbq", "u_sam", "Welcome back BBQ", on_day(-40, 12), 2,
             "Stokes Lawn", ["Food & Cooking", "Social Events"])
         going(bbq, "u_jordan")

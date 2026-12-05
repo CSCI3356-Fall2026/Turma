@@ -24,9 +24,10 @@ from .models import CONNECTIONS, MAX_EVENT_TAGS, MEMBERS, PUBLIC, RSVP, VISIBILI
 MAX_FLYER_BYTES = 4 * 1024 * 1024
 MAX_PRICE = Decimal("10000")
 LATEST_START = time(22, 30)  # events start by 10:30pm Boston time and end the same day
-# Ended events stay viewable (the "Past" lists) for this long, then purge_expired() deletes them.
+# How far back the "Past" lists and the calendar look. Older events (and their RSVPs) are kept for
+# analytics; strip_expired_flyers() only deletes their flyer images to save storage.
 PAST_WINDOW = timedelta(days=30)
-PURGE_EVERY = timedelta(hours=1)  # how often purge_if_due() actually purges, per process
+STRIP_EVERY = timedelta(hours=1)  # how often strip_flyers_if_due() actually runs, per process
 VISIBILITIES = {v for v, _ in VISIBILITY_CHOICES}
 
 
@@ -408,37 +409,38 @@ def cancel_rsvp(me: User, ev: Event) -> User | None:
         return None
 
 
-def purge_expired() -> int:
-    """Delete every event that ended more than PAST_WINDOW ago, with its flyer file. RSVPs and
-    waitlist entries cascade. Returns how many events were deleted."""
-    old = Event.objects.filter(end__lte=now() - PAST_WINDOW)
+def strip_expired_flyers() -> int:
+    """Delete the flyer image of every event that ended more than PAST_WINDOW ago. The event,
+    its RSVPs and waitlist entries are kept (analytics reads them). Returns how many flyers
+    were removed."""
+    old = Event.objects.filter(end__lte=now() - PAST_WINDOW).exclude(flyer="")
     count = 0
     for ev in old.iterator():
-        if ev.flyer:
-            ev.flyer.delete(save=False)
-        ev.delete()
+        ev.flyer.delete(save=False)
+        # update() rather than save(): don't bump updated_at or rerun model validation.
+        Event.objects.filter(pk=ev.pk).update(flyer="")
         count += 1
     return count
 
 
-_last_purge: datetime | None = None
+_last_strip: datetime | None = None
 
 
-def purge_if_due() -> int:
-    """purge_expired(), at most once per PURGE_EVERY in this process (see events.middleware).
-    Returns how many events were deleted (0 when it wasn't due)."""
-    global _last_purge
+def strip_flyers_if_due() -> int:
+    """strip_expired_flyers(), at most once per STRIP_EVERY in this process (see events.middleware).
+    Returns how many flyers were removed (0 when it wasn't due)."""
+    global _last_strip
     t = now()
-    if _last_purge is not None and _last_purge <= t < _last_purge + PURGE_EVERY:
+    if _last_strip is not None and _last_strip <= t < _last_strip + STRIP_EVERY:
         return 0
-    _last_purge = t
-    return purge_expired()
+    _last_strip = t
+    return strip_expired_flyers()
 
 
-def reset_purge_timer() -> None:
-    """Tests only: make the next purge_if_due() run."""
-    global _last_purge
-    _last_purge = None
+def reset_strip_timer() -> None:
+    """Tests only: make the next strip_flyers_if_due() run."""
+    global _last_strip
+    _last_strip = None
 
 
 def release_inaccessible_rsvps(events: QuerySet[Event], *students: User) -> None:

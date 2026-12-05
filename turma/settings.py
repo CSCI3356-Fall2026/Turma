@@ -54,7 +54,7 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "core.middleware.DemoModesMiddleware",
     "core.middleware.AuthGateMiddleware",
-    "events.middleware.PurgePastEventsMiddleware",  # deletes events 30 days after they end
+    "events.middleware.StripOldFlyersMiddleware",  # deletes flyers 30 days after events end
 ]
 
 ROOT_URLCONF = "turma.urls"
