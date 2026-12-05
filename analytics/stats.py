@@ -6,6 +6,8 @@ from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
+from core.clock import now
+
 from .periods import (Bucket, Change, Selection, aligned_buckets, bucket_index, buckets, change,
                       count_by_bucket, granularity)
 
@@ -104,6 +106,17 @@ class TrendBuckets:
 
         prev = fill(self.compare, prev_pairs or []) if self.compare is not None else None
         return Trend([b.label for b in self.current], fill(self.current, pairs), prev, self.unit, self.compare_label)
+
+
+    def sampled(self, level, prev_level=None) -> Trend:
+        """A level read at the end of each bucket (e.g. member count), rather than a count of
+        things inside it. `level(moment)` is called with each bucket's end, never later than now."""
+        def at(bucket_list, fn):
+            t = now()
+            return [fn(min(b.end, t)) for b in bucket_list]
+
+        prev = at(self.compare, prev_level or level) if self.compare is not None else None
+        return Trend([b.label for b in self.current], at(self.current, level), prev, self.unit, self.compare_label)
 
 
 def ratio(num: float, den: float) -> float | None:

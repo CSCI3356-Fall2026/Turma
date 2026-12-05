@@ -15,7 +15,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime
 
-from django.db.models import Count, Min, Q
+from django.db.models import Count, Min
 
 from accounts.models import User
 from accounts.services import blocked_ids
@@ -26,10 +26,10 @@ from core.interests import THEME_OF
 from events.hosting import directory
 from events.models import RSVP, Event, WaitlistEntry
 
+from .event_stats import EventTotals, TopEvent, counted_guests, event_rows, top_events, window
 from .periods import Change, Period, Selection, change
-from .stats import Breakdown, Trend, TrendBuckets, breakdown, change_of, ratio
+from .stats import Breakdown, Trend, TrendBuckets, breakdown
 
-TOP_EVENTS = 5
 PERSONAL = ""  # the by-club key for events not posted under a club
 
 
@@ -46,25 +46,10 @@ class Attending:
 
 
 @dataclass
-class TopEvent:
-    id: str
-    title: str
-    start: datetime
-    going: int
-    capacity: int | None
-
-
-@dataclass
-class Hosting:
-    events: Change
-    rsvps: Change
-    average: Change | None  # RSVPs per event (None with no events this period)
-    fill_rate: Change | None  # % of seats taken across events with a capacity (None if none had one)
-    full_events: Change  # events that reached capacity
-    waitlisted: Change  # people still on a waitlist when the event started: demand you couldn't seat
-    upcoming_events: int
-    upcoming_rsvps: int
-    trend: Trend  # RSVPs per bucket, by event start
+class Hosting(EventTotals):
+    upcoming_events: int = 0
+    upcoming_rsvps: int = 0
+    trend: Trend | None = None  # RSVPs per bucket, by event start
     top: list[TopEvent] = field(default_factory=list)
 
 
@@ -84,23 +69,11 @@ class UserDashboard:
 
 # ---------------------------------------------------------------- helpers
 
-def _window(period: Period) -> tuple[datetime, datetime]:
-    """The period's start, and its end or now if sooner: only events that have started count."""
-    return period.start, min(period.end, now())
-
-
 def earliest_day(me: User) -> date:
     """Where "All time" starts: when you joined, or your first hosted event if earlier (club events
     can be handed to you from someone else)."""
     first_hosted = Event.objects.filter(created_by=me).aggregate(first=Min("start"))["first"]
     return et(min(filter(None, [me.created_at, first_hosted]))).date()
-
-
-def counted_guests(prefix: str, hidden: set[str]) -> Q:
-    """Filter for guest rows (RSVPs / waitlist entries, via `prefix`) that count toward stats:
-    not staff, not the demo account, not someone hidden by a block (`hidden`)."""
-    q = Q(**{f"{prefix}__user__is_staff": False, f"{prefix}__user__is_demo": False})
-    return q & ~Q(**{f"{prefix}__user_id__in": hidden}) if hidden else q
 
 
 # ---------------------------------------------------------------- attending
@@ -109,7 +82,7 @@ def _went_to(me: User, period: Period | None) -> list[tuple[datetime, str, list[
     """(start, host club id or "", tags) for each started event in the period you RSVP'd to."""
     if period is None:
         return []
-    a, b = _window(period)
+    a, b = window(period)
     rows = (RSVP.objects.filter(user=me, event__start__gte=a, event__start__lt=b)
             .values_list("event__start", "event__host_club_id", "event__interest_tags"))
     return [(start, club or PERSONAL, tags or []) for start, club, tags in rows]
@@ -157,55 +130,20 @@ def attending(me: User, sel: Selection, tb: TrendBuckets) -> Attending:
 
 # ---------------------------------------------------------------- hosting
 
-def _hosted(me: User, period: Period | None, hidden: set[str]) -> list[dict]:
-    """Each event you posted that started in the period, with its counted guests."""
-    if period is None:
-        return []
-    a, b = _window(period)
-    return list(
-        Event.objects.filter(created_by=me, start__gte=a, start__lt=b)
-        .annotate(going_n=Count("rsvps", filter=counted_guests("rsvps", hidden), distinct=True),
-                  waiting_n=Count("waitlist", filter=counted_guests("waitlist", hidden), distinct=True))
-        .order_by("start", "pk")
-        .values("id", "title", "start", "capacity", "going_n", "waiting_n")
-    )
-
-
-def _hosting_numbers(events: list[dict]) -> dict:
-    capped = [e for e in events if e["capacity"]]
-    seats = sum(e["capacity"] for e in capped)
-    rsvps = sum(e["going_n"] for e in events)
-    return {
-        "events": len(events),
-        "rsvps": rsvps,
-        "average": ratio(rsvps, len(events)),
-        "fill_rate": ratio(sum(min(e["going_n"], e["capacity"]) for e in capped) * 100, seats),
-        "full": sum(1 for e in capped if e["going_n"] >= e["capacity"]),
-        "waitlisted": sum(e["waiting_n"] for e in events),
-    }
-
-
 def hosting(me: User, sel: Selection, tb: TrendBuckets) -> Hosting:
     hidden = blocked_ids(me)
-    cur_events, prev_events = _hosted(me, sel.period, hidden), _hosted(me, sel.compare, hidden)
-    cur = _hosting_numbers(cur_events)
-    prev = _hosting_numbers(prev_events) if sel.compare is not None else {}
-    upcoming = (Event.objects.filter(created_by=me, start__gte=now())
+    mine = Event.objects.filter(created_by=me)
+    cur, prev = event_rows(mine, sel.period, hidden), event_rows(mine, sel.compare, hidden)
+    upcoming = (mine.filter(start__gte=now())
                 .aggregate(n=Count("pk", distinct=True),
                            going=Count("rsvps", filter=counted_guests("rsvps", hidden), distinct=True)))
-    top = sorted(cur_events, key=lambda e: (-e["going_n"], -e["start"].timestamp()))[:TOP_EVENTS]
+    base = EventTotals.compare(cur, prev if sel.compare is not None else None)
     return Hosting(
-        events=change(cur["events"], prev.get("events")),
-        rsvps=change(cur["rsvps"], prev.get("rsvps")),
-        average=change_of(cur["average"], prev.get("average")),
-        fill_rate=change_of(cur["fill_rate"], prev.get("fill_rate")),
-        full_events=change(cur["full"], prev.get("full")),
-        waitlisted=change(cur["waitlisted"], prev.get("waitlisted")),
+        **vars(base),
         upcoming_events=upcoming["n"],
         upcoming_rsvps=upcoming["going"],
-        trend=tb.weighted([(e["start"], e["going_n"]) for e in cur_events],
-                          [(e["start"], e["going_n"]) for e in prev_events]),
-        top=[TopEvent(e["id"], e["title"], e["start"], e["going_n"], e["capacity"]) for e in top if e["going_n"]],
+        trend=tb.weighted([(e["start"], e["going_n"]) for e in cur], [(e["start"], e["going_n"]) for e in prev]),
+        top=top_events(cur),
     )
 
 
