@@ -1,0 +1,68 @@
+"""Dashboard components: {% load dashboard %}, then
+
+    {% range_form selection keep=extra_params today=today %}   period + comparison controls
+    {% stat "Events" change kind="count" good="up" hint="…" %}  one figure with its change
+    {% bars breakdown kind="count" share_of="events" hidden="…" empty="…" %}   bar list
+    {% trend trend what="RSVPs" shape="columns" %}             columns per bucket (or shape="line"
+                                                               for levels), comparison in gray
+
+kind is "count", "avg" (one decimal) or "pct"; good is the welcome direction ("up", "down" or
+"none"). Templates live in templates/analytics/_*.html; geometry and formatting in analytics/charts.py.
+"""
+
+from django import template
+
+from analytics import charts, periods
+from analytics.periods import COMPARE_MODES, PRESETS
+
+register = template.Library()
+
+ARROWS = {"up": "▲", "down": "▼", "flat": "–"}
+
+
+@register.inclusion_tag("analytics/_range.html")
+def range_form(sel, keep=None, today=None):
+    return {
+        "sel": sel,
+        "shown_preset": "custom" if sel.error else sel.preset,
+        "presets": PRESETS,
+        "compare_modes": COMPARE_MODES,
+        "keep": keep or {},
+        "today": today,
+    }
+
+
+@register.inclusion_tag("analytics/_stat.html")
+def stat(label, change, kind="count", good="up", hint=""):
+    """`change` is a periods.Change, a plain number (shown without a comparison), or None for a
+    value that doesn't exist yet (an average of no events), shown as a dash."""
+    if isinstance(change, (int, float)):
+        change = periods.change(change, None)
+    quiet = change is not None and not change.value and not change.prev  # 0 then, 0 now: say nothing
+    return {
+        "label": label,
+        "value": charts.fmt_value(change.value if change is not None else None, kind),
+        "delta": "" if quiet else charts.fmt_delta(change, kind),
+        "prev": charts.fmt_value(change.prev, kind) if change is not None and change.prev is not None and not quiet else "",
+        "tone": charts.tone(change, good),
+        "arrow": ARROWS.get(change.direction, "") if change is not None else "",
+        "hint": hint,
+    }
+
+
+@register.inclusion_tag("analytics/_bars.html")
+def bars(breakdown, kind="count", share_of="", good="up", hidden="", empty="Nothing to show yet."):
+    """`breakdown` is a stats.Breakdown, or None when privacy rules hide it (`hidden` says why)."""
+    rows = charts.bar_rows(breakdown, kind, share_of, good) if breakdown else []
+    return {
+        "rows": rows,
+        "compared": any(r.prev_x is not None for r in rows),
+        "hidden": hidden if breakdown is None else "",
+        "empty": empty,
+    }
+
+
+@register.inclusion_tag("analytics/_trend.html")
+def trend(trend, what="", kind="count", shape="columns"):
+    chart = charts.trend_chart(trend, kind, what, shape) if trend is not None else None
+    return {"chart": chart, "what": what, "empty": trend is None or trend.empty}

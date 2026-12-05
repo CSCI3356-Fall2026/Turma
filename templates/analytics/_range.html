@@ -1,0 +1,23 @@
+{# Period and comparison controls (analytics.periods). GET form: picking a preset reloads at once (static/js/analytics.js); Custom reveals the dates and waits for Apply. Works without JS. #}
+<form method="get" class="an-range" data-range-form>
+  {% for k, v in keep.items %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}
+  <div class="an-range-row">
+    <label class="an-field"><span>Period</span>
+      <select name="range">
+        {% for key, text in presets %}<option value="{{ key }}"{% if key == shown_preset %} selected{% endif %}>{{ text }}</option>{% endfor %}
+      </select>
+    </label>
+    <span class="an-custom"{% if shown_preset != "custom" %} hidden{% endif %}>
+      <label class="an-field"><span>From</span><input type="date" name="from" value="{{ sel.custom_from }}"{% if today %} max="{{ today|date:'Y-m-d' }}"{% endif %}></label>
+      <label class="an-field"><span>To</span><input type="date" name="to" value="{{ sel.custom_to }}"{% if today %} max="{{ today|date:'Y-m-d' }}"{% endif %}></label>
+    </span>
+    <label class="an-field"><span>Compare with</span>
+      <select name="compare"{% if sel.preset == "all" %} disabled title="All time has nothing earlier to compare with"{% endif %}>
+        {% for key, text in compare_modes %}<option value="{{ key }}"{% if key == sel.compare_mode %} selected{% endif %}>{{ text }}</option>{% endfor %}
+      </select>
+    </label>
+    <button type="submit" class="btn sm an-apply">Apply</button>
+  </div>
+  {% if sel.error %}<p class="state err an-error" role="alert">{{ sel.error }} Showing the past 30 days instead.</p>{% endif %}
+  <p class="an-range-note xs muted">{{ sel.period.text }}{% if sel.compare %} · compared with {{ sel.compare.text }}{% endif %}</p>
+</form>

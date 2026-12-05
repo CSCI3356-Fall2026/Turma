@@ -1,0 +1,23 @@
+{# Horizontal bar list (analytics.charts.bar_rows). One color for every bar; the thin dark tick on a track marks the comparison period's value. Every number is printed, so no hover is needed. #}
+{% if hidden %}
+  <p class="an-empty">{{ hidden }}</p>
+{% elif rows %}
+  {% if compared %}<div class="an-legend xs muted" aria-hidden="true"><span><i class="key bar"></i>This period</span><span><i class="key tick"></i>Before</span></div>{% endif %}
+  <ul class="an-bars">
+    {% for r in rows %}
+    <li class="an-bar{% if r.highlight %} hl{% endif %}">
+      <div class="an-bar-head">
+        <span class="an-bar-label">{{ r.label }}{% if r.note %} <span class="an-note">{{ r.note }}</span>{% endif %}</span>
+        <span class="an-bar-value">{{ r.value_text }}</span>
+      </div>
+      <div class="an-track" aria-hidden="true">
+        <i class="an-fill" style="width:{{ r.width|stringformat:'.2f' }}%"></i>
+        {% if r.prev_x is not None %}<i class="an-tick" style="left:{{ r.prev_x|stringformat:'.2f' }}%"></i>{% endif %}
+      </div>
+      {% if r.share_text or r.delta %}<div class="an-bar-meta xs muted">{{ r.share_text }}{% if r.share_text and r.delta %} · {% endif %}{% if r.delta %}{{ r.delta }} (was {{ r.prev_text }}){% endif %}</div>{% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+{% else %}
+  <p class="an-empty">{{ empty }}</p>
+{% endif %}

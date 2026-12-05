@@ -1,0 +1,82 @@
+{% load dashboard %}{# Your dashboard body, in either shell. p = "m" / "d". d = analytics.user_stats.UserDashboard. #}
+<div class="an-page">
+  <p class="sm muted an-intro">An event counts once it has started and you RSVP’d. Your hosting numbers count everyone who RSVP’d to events you posted, personally or for a club.</p>
+  {% range_form sel keep=keep today=today %}
+
+  <div class="tabs" role="tablist" data-tabs data-param="tab">
+    <button type="button" role="tab" data-tab="{{ p }}-an-attending" data-tab-value="attending" aria-controls="{{ p }}-an-attending" class="{% if tab == 'attending' %}on{% endif %}" aria-selected="{% if tab == 'attending' %}true{% else %}false{% endif %}">Going</button>
+    <button type="button" role="tab" data-tab="{{ p }}-an-hosting" data-tab-value="hosting" aria-controls="{{ p }}-an-hosting" class="{% if tab == 'hosting' %}on{% endif %}" aria-selected="{% if tab == 'hosting' %}true{% else %}false{% endif %}">Hosting</button>
+  </div>
+
+  {% with a=d.attending %}
+  <section id="{{ p }}-an-attending" role="tabpanel" class="an-panel"{% if tab != 'attending' %} hidden{% endif %}>
+    <div class="an-stats">
+      {% stat "Events you went to" a.events %}
+      {% stat "Clubs" a.clubs hint="Different clubs whose events you went to" %}
+      {% stat "Coming up" a.upcoming hint="RSVPs to events that haven’t started" %}
+      {% stat "On a waitlist" a.waitlisted hint="Events you’re waiting to get into" %}
+    </div>
+    {% if a.events.value or a.events.prev %}
+      <div class="an-card">
+        <h2>Events over time</h2>
+        <p class="an-sub xs muted">Events you went to, by when they started.</p>
+        {% trend a.trend what="Events" %}
+      </div>
+      <div class="an-grid2" style="margin-top:14px">
+        <div class="an-card">
+          <h2>By club</h2>
+          <p class="an-sub xs muted">Who hosted the events you went to. Personal events are ones a student posted without a club.</p>
+          {% bars a.by_club share_of="your events" %}
+        </div>
+        <div class="an-card">
+          <h2>By interest</h2>
+          <p class="an-sub xs muted">Event tags. One event can have up to 3, so these can add up to more than your total.</p>
+          {% bars a.by_tag share_of="your events" %}
+        </div>
+      </div>
+      <div class="an-card" style="margin-top:14px">
+        <h2>By theme</h2>
+        <p class="an-sub xs muted">The same tags grouped into broader themes.</p>
+        {% bars a.by_theme share_of="your events" %}
+      </div>
+    {% else %}
+      {% include "analytics/_empty.html" with title="No events in this period" text="Once you RSVP to events and they start, they show up here. Try a longer period, or find something to go to." href="/" cta="Find events" %}
+    {% endif %}
+  </section>
+  {% endwith %}
+
+  {% with h=d.hosting %}
+  <section id="{{ p }}-an-hosting" role="tabpanel" class="an-panel"{% if tab != 'hosting' %} hidden{% endif %}>
+    <div class="an-stats">
+      {% stat "Events you hosted" h.events %}
+      {% stat "RSVPs" h.rsvps %}
+      {% stat "Average per event" h.average kind="avg" %}
+      {% stat "Seats filled" h.fill_rate kind="pct" hint="Across events with a capacity" %}
+      {% stat "Sold out" h.full_events %}
+      {% stat "Left on a waitlist" h.waitlisted good="none" hint="Wanted in but never got a seat" %}
+    </div>
+    {% if h.events.value or h.events.prev %}
+      <div class="an-card">
+        <h2>RSVPs over time</h2>
+        <p class="an-sub xs muted">RSVPs to your events, by when each event started.</p>
+        {% trend h.trend what="RSVPs" %}
+      </div>
+      <div class="an-card" style="margin-top:14px">
+        <h2>Your best-attended events</h2>
+        {% if h.top %}
+          <ol class="an-top">
+            {% for e in h.top %}
+            <li><a href="/events/{{ e.id }}"><span class="an-top-title">{{ e.title }}</span><span class="xs muted">{{ e.start|date:"D, M j, Y" }}</span></a><b>{{ e.going }}{% if e.capacity %}<span class="muted"> / {{ e.capacity }}</span>{% endif %}</b></li>
+            {% endfor %}
+          </ol>
+        {% else %}
+          <p class="an-empty">Nobody has RSVP’d to your events in this period yet.</p>
+        {% endif %}
+      </div>
+    {% else %}
+      {% include "analytics/_empty.html" with title="No hosted events in this period" text="Events you post, personally or for a club, show up here once they start." href="/events/new" cta="Host an event" %}
+    {% endif %}
+    {% if h.upcoming_events %}<p class="sm muted an-upcoming">Coming up: {{ h.upcoming_events|plural_of:"event" }} you’re hosting, with {{ h.upcoming_rsvps|plural_of:"RSVP" }} so far.</p>{% endif %}
+  </section>
+  {% endwith %}
+</div>

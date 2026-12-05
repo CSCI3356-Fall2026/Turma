@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block title %}Your dashboard{% endblock %}
+{# /dashboard (analytics.views.my_dashboard): your events, gone to and hosted, over a period. Both shells include _me.html. #}
+{% block head %}<link rel="stylesheet" href="{% asset 'css/analytics.css' %}">{% endblock %}
+
+{% block m_header %}
+<div class="mhdr"><a class="iconbtn plain" href="/profile" aria-label="Back" data-back>{% icon "back" %}</a><span class="ttl sp">Your dashboard</span></div>
+{% endblock %}
+{% block mobile %}{% include "analytics/_me.html" with p="m" %}{% endblock %}
+
+{% block d_body_class %}one{% endblock %}
+{% block desktop %}
+<div class="col">
+  <h1 class="h1" style="margin:0">Your dashboard</h1>
+  {% include "analytics/_me.html" with p="d" %}
+</div>
+{% endblock %}
+{% block scripts %}<script src="{% asset 'js/analytics.js' %}" defer></script>{% endblock %}
