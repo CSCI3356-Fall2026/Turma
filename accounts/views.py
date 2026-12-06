@@ -203,7 +203,7 @@ def onboarding_done(request: HttpRequest) -> HttpResponse:
 # ---------------------------------------------------------------- your profile
 
 
-# Profile tabs (?tab=): Following (your own profile only) · Events · Clubs · Marketplace.
+# Profile tabs (?tab=): Connections, value "following" (your own profile only) · Events · Clubs · Marketplace.
 PROFILE_TABS = ("following", "upcoming", "clubs", "listings")
 USER_TABS = PROFILE_TABS[1:]
 

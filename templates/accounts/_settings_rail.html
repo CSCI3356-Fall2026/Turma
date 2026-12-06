@@ -1,4 +1,4 @@
-{# [D] Settings rail (spec §11.10): section links + Sign out. Leaving with unsaved changes asks first. #}
+{# [D] Settings rail (spec §11.10): section links, Sign out, and a separate Danger zone for Delete account. Leaving with unsaved changes asks first. #}
 <div class="rail">
   <div class="card pad stack">
     <div class="h2">Settings</div>
@@ -6,8 +6,13 @@
     <a class="side-link{% if section == 'privacy' %} on{% endif %}" href="/settings/privacy"{% if section == 'privacy' %} aria-current="page"{% endif %}{% if track_form %} data-discard="d-discard" data-form="d-{{ track_form }}"{% endif %}>{% icon "lock" %}Privacy</a>
     <a class="side-link{% if section == 'verification' %} on{% endif %}" href="/settings/verification"{% if section == 'verification' %} aria-current="page"{% endif %}{% if track_form %} data-discard="d-discard" data-form="d-{{ track_form }}"{% endif %}>{% icon "shield" %}Verification</a>
     <a class="side-link{% if section == 'blocked' %} on{% endif %}" href="/settings/blocked"{% if section == 'blocked' %} aria-current="page"{% endif %}{% if track_form %} data-discard="d-discard" data-form="d-{{ track_form }}"{% endif %}>{% icon "x" %}Blocked</a>
+    <a class="side-link{% if section == 'safety' %} on{% endif %}" href="/settings/safety"{% if section == 'safety' %} aria-current="page"{% endif %}{% if track_form %} data-discard="d-discard" data-form="d-{{ track_form }}"{% endif %}>{% icon "shield" %}Safety</a>
   </div>
-  <form method="post" action="/signout" data-confirm="d-signout">{% csrf_token %}<button class="btn danger block">Sign out</button></form>
-  <button type="button" class="btn danger block" data-open="d-delete-account" aria-haspopup="dialog" style="margin-top:8px">Delete account</button>
+  <form method="post" action="/signout" data-confirm="d-signout">{% csrf_token %}<button class="btn sec block">Sign out</button></form>
+  <div class="card pad stack" style="margin-top:16px">
+    <div class="h3">Danger zone</div>
+    <span class="xs muted">Permanently removes your account and data.</span>
+    <button type="button" class="btn danger block" data-open="d-delete-account" aria-haspopup="dialog">Delete account</button>
+  </div>
   <a class="link sm" href="/credits" style="text-align:center;padding:6px">Photo credits</a>
 </div>
