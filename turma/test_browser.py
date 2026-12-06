@@ -169,12 +169,18 @@ class MarketplaceTests(BrowserTestCase):
         listing = Listing.objects.exclude(seller=self.jordan).filter(sold_at__isnull=True).first()
         self.go(f"/market/{listing.pk}")
         save = self.page.locator(f"form[data-id='{listing.pk}'] button:visible")
-        save.click()
+        # Wait for each response before reading the DB: the live server shares the in-memory SQLite
+        # connection with this thread, so polling mid-request can make the server's write fail.
+        with self.page.expect_response(lambda r: r.url.endswith(f"/market/{listing.pk}/save")) as resp:
+            save.click()
+        self.assertTrue(resp.value.ok, f"save returned {resp.value.status}")
         expect(save).to_have_attribute("aria-pressed", "true")
-        self.wait_for(lambda: SavedListing.objects.filter(listing=listing, user=self.jordan).exists(), "saved")
-        save.click()
+        self.assertTrue(SavedListing.objects.filter(listing=listing, user=self.jordan).exists())
+        with self.page.expect_response(lambda r: r.url.endswith(f"/market/{listing.pk}/unsave")) as resp:
+            save.click()
+        self.assertTrue(resp.value.ok, f"unsave returned {resp.value.status}")
         expect(save).to_have_attribute("aria-pressed", "false")
-        self.wait_for(lambda: not SavedListing.objects.filter(listing=listing, user=self.jordan).exists(), "unsaved")
+        self.assertFalse(SavedListing.objects.filter(listing=listing, user=self.jordan).exists())
 
 
 class MessagingTests(BrowserTestCase):
