@@ -21,7 +21,7 @@ The checkbox/segment rules run in messaging/_scripts.html; the server re-checks 
   {% endif %}
   <label class="f">Group name (group chats only)<input name="name" placeholder="e.g. Reservoir crew" maxlength="80" autocomplete="off" disabled></label>
   {% if p == "m" %}
-  <div class="xs muted row">{% icon "shield" %}<span>You can only message accepted connections — see <a class="link" href="/profile?tab=following">Following</a> to manage who that is.</span></div>
+  <div class="xs muted row">{% icon "shield" %}<span>You can only message accepted connections — see <a class="link" href="/profile?tab=following">Connections</a> on your profile to manage who that is.</span></div>
   {% else %}
   <div class="xs muted row">{% icon "shield" %}You can only message accepted connections.</div>
   {% endif %}

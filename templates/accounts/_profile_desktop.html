@@ -47,8 +47,6 @@
       <div class="grow"><a href="/u/{{ u.pk }}" style="display:block"><b class="sm">{{ u.name_year }}</b></a><span class="xs muted">{{ suggestion_line }}</span></div>
     </div>
     <div class="xs muted row">{% icon "lock" %}Bio and interests are hidden until you connect.</div>
-    <form method="post" action="/people/{{ u.pk }}/connect" data-ajax data-reload class="stack">{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t send the request. Try again."><button class="btn sm">{% icon "users" %}Connect</button></form>
-    <button type="button" class="btn sm ghost" disabled style="opacity:.6">Message locked</button>
-  </div>
+    <form method="post" action="/people/{{ u.pk }}/connect" data-ajax data-reload class="stack">{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t send the request. Try again."><button class="btn sm">{% icon "users" %}Connect</button></form>  </div>
   {% endwith %}{% endif %}
 </div>
