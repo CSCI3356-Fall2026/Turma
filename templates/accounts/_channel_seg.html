@@ -1,5 +1,5 @@
 {# In-app / Email / Both control for one notification type (spec §8), bound to hidden input `{{ prefix }}-{{ p.field }}`. #}
-<div class="seg" role="group" aria-label="{{ p.title }}: deliver by" data-pref="{{ prefix }}-{{ p.field }}"{% if wide %} style="width:260px"{% endif %}>
+<div class="seg choice" role="group" aria-label="{{ p.title }}: deliver by" data-pref="{{ prefix }}-{{ p.field }}"{% if wide %} style="width:260px"{% endif %}>
   {% for value, label in channels %}<button type="button" data-v="{{ value }}" class="{% if p.value == value %}on{% endif %}" aria-pressed="{% if p.value == value %}true{% else %}false{% endif %}">{{ label }}</button>{% endfor %}
 </div>
 <input type="hidden" id="{{ prefix }}-{{ p.field }}" name="{{ p.field }}" value="{{ p.value }}">
