@@ -25,8 +25,12 @@
   <div class="state err" id="m-settings-err" hidden>{% icon "x" %}<div>Couldn’t save. <button type="button" class="link" data-retry="m-settings-form">Retry</button></div></div>
   <button class="btn block">Save changes</button>
 </form>
-<form method="post" action="/signout" data-confirm="m-signout">{% csrf_token %}<button class="btn danger block">Sign out</button></form>
-<button type="button" class="btn danger block" data-open="m-delete-account" aria-haspopup="dialog" style="margin-top:8px">Delete account</button>
+<form method="post" action="/signout" data-confirm="m-signout">{% csrf_token %}<button class="btn sec block">Sign out</button></form>
+<div class="card pad stack" style="margin-top:20px">
+  <div class="h3">Danger zone</div>
+  <span class="xs muted">Permanently removes your account and data.</span>
+  <button type="button" class="btn danger block" data-open="m-delete-account" aria-haspopup="dialog">Delete account</button>
+</div>
 <a class="link sm" href="/credits" style="display:block;text-align:center;padding:10px">Photo credits</a>
 {% endblock %}
 {% block m_extra %}
