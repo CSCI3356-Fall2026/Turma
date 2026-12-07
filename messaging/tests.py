@@ -86,9 +86,24 @@ class InboxTests(Base):
 
     def test_fail_mode_shows_error(self):
         r = self.client.get("/messages?fail=1")
-        self.assertContains(r, "Couldn’t load messages.")
+        self.assertContains(r, "Couldn’t load messages.", count=2)  # mobile + the desktop list, not the pane too (#33)
         self.assertContains(r, "Retry")
+        self.assertContains(r, "Select a conversation")
         self.client.get("/messages?fail=0")
+
+    def test_fail_mode_on_home_and_clubs(self):
+        """Issue #33: the event feed and the Clubs directory show an error and Retry, not a normal page."""
+        self.client.get("/?fail=1")
+        r = self.client.get("/")
+        self.assertContains(r, "Couldn’t load events. Check your connection and try again.", count=2)
+        self.assertNotContains(r, "No upcoming events yet")
+        r = self.client.get("/clubs")
+        self.assertContains(r, "Couldn’t load clubs. Check your connection and try again.", count=2)
+        self.assertNotContains(r, 'href="/clubs/c_chess"')  # a club Jordan isn't in: only in the directory
+        self.client.get("/?fail=0")
+        r = self.client.get("/clubs")
+        self.assertNotContains(r, "Couldn’t load clubs.")
+        self.assertContains(r, 'href="/clubs/c_chess"')
 
     def test_desktop_selects_most_recent_without_marking_read(self):
         Thread.objects.exclude(pk="t_mateo").delete()

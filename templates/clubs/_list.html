@@ -1,4 +1,5 @@
 {# Directory results, shared by both layouts. #}
+{% if fail_mode %}{% include "components/load_error.html" with what="clubs" %}{% else %}
 <div class="stack club-list">
   {% for r in rows %}{% include "clubs/_row.html" %}
   {% empty %}
@@ -9,3 +10,4 @@
     </div>
   {% endfor %}
 </div>
+{% endif %}
