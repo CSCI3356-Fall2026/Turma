@@ -25,7 +25,9 @@ document.addEventListener("DOMContentLoaded", function () {
         e.preventDefault();
         var f = b.value;
         $$("button[name=filter]", form).forEach(function (x) { x.classList.toggle("on", x === b); x.setAttribute("aria-selected", String(x === b)); });
-        $$("#m-thread-list [data-k]").forEach(function (row) { row.hidden = f !== "all" && row.dataset.k !== f; });
+        var shown = 0;
+        $$("#m-thread-list [data-k]").forEach(function (row) { row.hidden = f !== "all" && row.dataset.k !== f; if (!row.hidden) shown += 1; });
+        $$("[data-m-empty]").forEach(function (box) { box.hidden = shown > 0 || box.dataset.mEmpty !== f; });
         var url = new URL(window.location.href);
         if (f === "all") url.searchParams.delete("filter"); else url.searchParams.set("filter", f);
         history.replaceState(null, "", url);

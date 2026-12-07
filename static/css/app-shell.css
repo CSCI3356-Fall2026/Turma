@@ -27,8 +27,20 @@ body{background:var(--bg)}
 .d-shell>.dnav{position:sticky;top:0;z-index:15;padding-inline:var(--desktop-edge)}
 .d-shell>.dbody{max-width:var(--desktop-width);width:100%;margin-inline:auto;padding-inline:var(--desktop-gutter);padding-bottom:76px}
 .d-shell .dock,.d-shell .modal-scrim{position:fixed}
+/* The Messages dock lives at the bottom of the sidebar, so it never covers page content (#37).
+   Its panel still opens upward from there. */
+.d-shell .dock{left:12px;right:auto;align-items:flex-start}
+.d-shell .dock-pill{width:calc(var(--sidebar-width) - 24px);justify-content:flex-start}
+.d-shell .dock-pill .badge{margin-left:auto}
 .d-shell .ndrop{position:fixed;top:64px;right:var(--desktop-edge)}
-@media(max-width:1000px){.d-shell{--sidebar-width:64px}}
+@media(max-width:1000px){
+  .d-shell{--sidebar-width:64px}
+  /* Narrow sidebar: an icon-only round button; the name stays for screen readers. */
+  .d-shell .dock{left:8px}
+  .d-shell .dock-pill{width:48px;padding:0;justify-content:center;position:relative}
+  .d-shell .dock-label{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+  .d-shell .dock-pill .badge{position:absolute;top:-4px;right:-4px;margin:0}
+}
 /* Toasts as a global layer */
 .toast{position:fixed}
 .toast.d{left:50%;right:auto;bottom:24px;transform:translateX(-50%);width:min(440px,calc(100vw - 32px))}
@@ -257,4 +269,18 @@ label.row input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;acce
     gap:10px;
   }
   .d-shell .ev-empty .btn{align-self:center}
+}
+
+/* List rows (#39): a name and its verified check never split, and the line under it stays one line. */
+.item .who{display:flex;align-items:center;gap:4px;min-width:0}
+.item .who>a,.item .who>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .who .vt{flex:none}
+.item .one-line{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .m-time{flex:none;align-self:flex-start;margin-top:2px}
+.req-acts{gap:8px;flex:none}
+/* Narrow screens: Accept / Decline drop below the text instead of squeezing it. */
+@media(max-width:480px){
+  .req-row{flex-wrap:wrap}
+  .req-row>.grow{flex-basis:calc(100% - 52px)}
+  .req-row>.req-acts{flex-basis:100%;padding-left:52px}
 }

@@ -4,5 +4,6 @@
     <a href="/events/{{ event.pk }}">{{ event.title }}</a>
   {% empty %}
     <p class="sm muted">No upcoming events to show.</p>
+    {% if me_officer %}<a class="btn sm ghost" href="/events/new?club={{ club.pk }}" style="align-self:flex-start">Post an event for {{ club.name }}</a>{% endif %}
   {% endfor %}
 </section>

@@ -1,3 +1,4 @@
+{% if fail_mode %}{% include "components/load_error.html" with what="events" %}{% else %}
 {% if popular_clubs %}{% include "feed/_club_row.html" with clubs=popular_clubs title="Popular clubs" slug="popular-clubs" %}{% endif %}
 {% if show_recommendations %}<h2 class="h3">Recommended events</h2>{% elif popular_clubs %}<h2 class="h3">Upcoming events</h2>{% endif %}
 {% if show_recommendations and not cards %}
@@ -20,4 +21,5 @@
     {% endfor %}
   </div>
 </section>
+{% endif %}
 {% endif %}

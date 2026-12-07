@@ -6,13 +6,16 @@
   {% endfor %}
 </section>
 <section class="card pad stack" aria-labelledby="{{ p }}-mem-t">
-  <div class="h3" id="{{ p }}-mem-t">Members · {{ club.member_count }}</div>
+  {# Officers are listed under "Who runs it", so this counts only the people listed here (#31). #}
   {% if r.role %}
-    {% for m in people %}{% if m.role == "member" %}
+    <div class="h3" id="{{ p }}-mem-t">Other members · {{ others|length }}</div>
+    {% for m in others %}
       <a class="item club-person" href="/u/{{ m.user.pk }}">{% avatar m.user "s" %}<span class="grow sm">{{ m.user.name_year }}</span></a>
-    {% endif %}{% endfor %}
-    {% if club.member_count == leaders|length %}<p class="sm muted" style="margin:0">No other members yet.</p>{% endif %}
+    {% empty %}
+      <p class="sm muted" style="margin:0">No other members yet.</p>
+    {% endfor %}
   {% else %}
+    <div class="h3" id="{{ p }}-mem-t">Members · {{ club.member_count }}</div>
     <p class="sm muted" style="margin:0">Join to see who’s in the club.</p>
   {% endif %}
 </section>

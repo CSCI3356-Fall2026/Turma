@@ -1,0 +1,7 @@
+{% comment %}Shared list error state (spec §12, #33): what failed, what to do, and Retry.
+  what  the thing that didn't load ("events", "clubs")
+Shown when a page's data can't load (the ?fail=1 demo mode turns it on).{% endcomment %}
+<div class="card pad stack load-error" style="gap:12px" role="alert">
+  <div class="state err">{% icon "x" %}<span>Couldn’t load {{ what }}. Check your connection and try again.</span></div>
+  <a class="btn sec" href="{{ request.get_full_path }}" style="align-self:flex-start">Retry</a>
+</div>

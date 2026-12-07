@@ -44,6 +44,32 @@ class ClubPageTests(ClubBase):
     def url(self, suffix=""):
         return f"/clubs/{self.club.pk}{suffix}"
 
+    def test_header_and_member_count_match_what_is_shown(self):
+        """Issue #31: the role sits with the club facts, and the members count matches the list."""
+        self.client.force_login(self.ava)  # president; Maya is an officer, Sam a member
+        r = self.client.get(self.url())
+        html = r.content.decode()
+        acts = html.split('club-head-acts">')[1].split("</div>")[0]
+        self.assertNotIn("badge", acts)  # no role badge among the buttons
+        self.assertContains(r, 'class="sm club-you" style="margin-top:4px">You’re <span class="badge club-role">President</span>')
+        self.assertContains(r, "Other members · 1", count=2)  # Sam only (both layouts)
+        self.assertContains(r, f'href="/events/new?club={self.club.pk}"')  # officers can post an event
+        self.client.force_login(self.sam)
+        r = self.client.get(self.url())
+        self.assertContains(r, '<span class="badge">a member</span>')
+        self.assertNotContains(r, "/events/new?club=")
+        self.client.force_login(self.riley)  # not a member: the full count, and the Join button
+        r = self.client.get(self.url())
+        self.assertContains(r, "Members · 3")
+        self.assertContains(r, f'action="/clubs/{self.club.pk}/join"')
+
+    def test_new_event_link_starts_as_the_club(self):
+        self.client.force_login(self.ava)
+        r = self.client.get(f"/events/new?club={self.club.pk}")
+        self.assertContains(r, f'name="host" value="{self.club.pk}" checked')
+        self.client.force_login(self.sam)  # can't post as the club: starts as yourself
+        self.assertNotContains(self.client.get(f"/events/new?club={self.club.pk}"), " checked><span class=\"ev-host-av\"")
+
     def test_chat_members_can_post_without_connections(self):
         self.client.force_login(self.sam)
         self.assertContains(self.client.get(self.url()), self.url("/chat"))

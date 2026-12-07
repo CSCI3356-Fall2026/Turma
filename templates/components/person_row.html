@@ -7,7 +7,7 @@ Actions post to /people/<id>/… with fetch and reload the page so every list, c
 {% endcomment %}
 <div class="item{% if card %} card pad{% endif %}">
   <a href="/u/{{ u.pk }}" style="display:contents">{% avatar u %}</a>
-  <div class="grow"><a href="/u/{{ u.pk }}"><b>{{ u.name_year }} {% vt %}</b></a><div class="xs muted">{{ reason }}</div></div>
+  <div class="grow"><a href="/u/{{ u.pk }}"><b class="who"><span>{{ u.name_year }}</span>{% vt %}</b></a><div class="xs muted one-line">{{ reason }}</div></div>
   {% if rel == "connected" %}
     <form method="post" action="/people/{{ u.pk }}/dm" data-ajax>{% csrf_token %}<button class="btn sm sec">Message</button></form>
   {% elif rel == "sent" %}

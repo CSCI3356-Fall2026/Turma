@@ -242,6 +242,16 @@
       c.classList.toggle("on", on);
       c.setAttribute("aria-pressed", on ? "true" : "false");
     });
+    // Selected tags show once, in Selected: hide them from the suggestion rows, and hide a row
+    // that has nothing left to suggest (#29).
+    $$("[data-tag-suggest]", picker).forEach(function (row) {
+      var left = 0;
+      $$("[data-tag-chip]", row).forEach(function (c) {
+        c.hidden = checked.indexOf(c.getAttribute("data-tag-chip")) !== -1;
+        if (!c.hidden) left += 1;
+      });
+      row.hidden = !left;
+    });
     var sel = $("[data-tag-selected]", picker);
     sel.innerHTML = checked.map(function (t) {
       return '<button type="button" class="ev-chip on" data-tag-chip="' + esc(t) + '" aria-label="Remove ' + esc(t) + '">' + esc(t) +

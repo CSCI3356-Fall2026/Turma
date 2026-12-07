@@ -25,8 +25,19 @@
   <div class="list card" id="m-thread-list" style="border-radius:0;border-width:0 0 1px">
     {% if pending %}<a class="item" href="/connections" style="background:var(--gold-soft)">{% avatar icon="users" color="c4" %}<div class="grow"><b>Connection requests · {{ pending }}</b><span class="xs muted">{{ banner }}</span></div>{% icon "arrow" %}</a>{% endif %}
     {% for r in rows %}
-      <a class="item" data-k="{{ r.filter_kind }}"{% if filter != "all" and r.filter_kind != filter %} hidden{% endif %} href="{{ r.href }}">{% avatar r %}<div class="grow"><b>{{ r.title }}{% if r.verified %} {% vt %}{% endif %}</b><span class="xs muted">{{ r.preview }}</span></div>{% if r.unread %}<span class="unread" role="img" aria-label="Unread"></span>{% endif %}</a>
+      <a class="item" data-k="{{ r.filter_kind }}"{% if filter != "all" and r.filter_kind != filter %} hidden{% endif %} href="{{ r.href }}">{% avatar r %}<div class="grow"><b class="who"><span>{{ r.title }}</span>{% if r.verified %}{% vt %}{% endif %}</b><span class="xs muted one-line">{{ r.preview }}</span></div>{% if r.last_at %}<span class="xs muted m-time">{{ r.last_at|rel_short }}</span>{% endif %}{% if r.unread %}<span class="unread" role="img" aria-label="Unread"></span>{% endif %}</a>
     {% endfor %}
+  </div>
+  {% endif %}
+  {% if rows %}
+  {# An empty filter says so; the filter script toggles these without a reload. #}
+  <div class="stack" data-m-empty="dm" style="align-items:center;text-align:center;padding:32px 16px;gap:12px"{% if filter != "dm" or counts.dm %} hidden{% endif %}>
+    <p class="sm muted" style="margin:0">No direct chats yet.</p>
+    <a class="btn sm" href="/connections">Find people</a>
+  </div>
+  <div class="stack" data-m-empty="group" style="align-items:center;text-align:center;padding:32px 16px;gap:12px"{% if filter != "group" or counts.group %} hidden{% endif %}>
+    <p class="sm muted" style="margin:0">No group chats yet.</p>
+    <button type="button" class="btn sm" data-open="m-newchat" aria-haspopup="dialog">New group</button>
   </div>
   {% endif %}
   {% if not rows %}

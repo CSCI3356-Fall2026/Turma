@@ -49,6 +49,29 @@ class InboxTests(Base):
         r = self.client.get("/messages?filter=bogus")
         self.assertNotContains(r, " hidden href=")
 
+    def test_empty_filter_says_so(self):
+        """Issue #34: a filter with no chats shows an empty state, not a blank list."""
+        r = self.client.get("/messages?filter=group")  # the seed has DMs but no group chats
+        html = r.content.decode()
+        mobile = html.split('data-m-empty="group"')[1].split(">")[0]
+        self.assertNotIn("hidden", mobile)  # mobile: visible straight away
+        self.assertIn('data-m-empty="dm" style="align-items:center;text-align:center;padding:32px 16px;gap:12px" hidden', html)
+        self.assertContains(r, "No group chats yet.", count=2)  # mobile + desktop
+        self.assertContains(r, 'data-f-empty="group" hidden')  # desktop: shown by the filter chip
+        self.assertContains(r, 'data-fpane="d-msg-pane"')
+        self.assertContains(r, 'id="d-msg-pane" data-k="dm"')
+        self.assertContains(r, 'id="d-msg-pane-idle" hidden')
+
+    def test_mobile_rows_keep_the_check_with_the_name_and_show_times(self):
+        """Issue #39: mobile inbox rows show the time; request rows don't split the name and check."""
+        r = self.client.get("/messages")
+        self.assertContains(r, 'class="xs muted m-time"')
+        r = self.client.get("/connections")
+        self.assertContains(r, 'class="item card pad req-row"')
+        self.assertContains(r, '<b class="who"><a href="/u/u_dana">')
+        self.assertContains(r, 'class="row req-acts"')
+        self.assertNotContains(r, "Received request row")  # the template comment never shows
+
     def test_no_banner_without_requests(self):
         Connection.objects.filter(to_user=self.jordan, status="pending").delete()
         r = self.client.get("/messages")
@@ -63,9 +86,24 @@ class InboxTests(Base):
 
     def test_fail_mode_shows_error(self):
         r = self.client.get("/messages?fail=1")
-        self.assertContains(r, "Couldn’t load messages.")
+        self.assertContains(r, "Couldn’t load messages.", count=2)  # mobile + the desktop list, not the pane too (#33)
         self.assertContains(r, "Retry")
+        self.assertContains(r, "Select a conversation")
         self.client.get("/messages?fail=0")
+
+    def test_fail_mode_on_home_and_clubs(self):
+        """Issue #33: the event feed and the Clubs directory show an error and Retry, not a normal page."""
+        self.client.get("/?fail=1")
+        r = self.client.get("/")
+        self.assertContains(r, "Couldn’t load events. Check your connection and try again.", count=2)
+        self.assertNotContains(r, "No upcoming events yet")
+        r = self.client.get("/clubs")
+        self.assertContains(r, "Couldn’t load clubs. Check your connection and try again.", count=2)
+        self.assertNotContains(r, 'href="/clubs/c_chess"')  # a club Jordan isn't in: only in the directory
+        self.client.get("/?fail=0")
+        r = self.client.get("/clubs")
+        self.assertNotContains(r, "Couldn’t load clubs.")
+        self.assertContains(r, 'href="/clubs/c_chess"')
 
     def test_desktop_selects_most_recent_without_marking_read(self):
         Thread.objects.exclude(pk="t_mateo").delete()

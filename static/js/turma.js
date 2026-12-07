@@ -16,7 +16,8 @@
  *  TABS       <div class="tabs" data-tabs data-param="tab"><button data-tab="p-posts" class="on">…
  *             panels: <div id="p-posts" role="tabpanel">  · <button data-tab-go="p-posts"> switches from elsewhere
  *             .seg[data-tabs] works the same way.
- *  FILTER     <div data-fscope> … <button data-f="dm">  hides [data-k] rows whose kind differs ("all" shows all)
+ *  FILTER     <div data-fscope> … <button data-f="dm">  hides [data-k] rows whose kind differs ("all" shows all);
+ *             shows [data-f-empty="dm"] when nothing is left; data-fpane="id" hides that pane and shows #id-idle
  *
  *  CHIPS      <div class="chips" data-chips="single|single-x|multi" data-name="when">
  *               <button type="button" class="chip on" data-value="tonight">Tonight</button>
@@ -237,7 +238,19 @@
     if ((el = t.closest("[data-f]")) && el.closest("[data-fscope]")) {
       const scope = el.closest("[data-fscope]");
       $$("[data-f]", scope).forEach((b) => b.classList.toggle("on", b === el));
-      $$("[data-k]", scope).forEach((row) => { row.hidden = el.dataset.f !== "all" && row.dataset.k !== el.dataset.f; });
+      const f = el.dataset.f;
+      let shown = 0;
+      $$("[data-k]", scope).forEach((row) => { row.hidden = f !== "all" && row.dataset.k !== f; if (!row.hidden) shown += 1; });
+      // An empty filter says so instead of showing a blank list.
+      $$("[data-f-empty]", scope).forEach((box) => { box.hidden = shown > 0 || box.dataset.fEmpty !== f; });
+      // A linked pane (the open chat) steps aside when the filter hides its kind.
+      const pane = scope.dataset.fpane && document.getElementById(scope.dataset.fpane);
+      if (pane) {
+        const off = f !== "all" && pane.dataset.k !== f;
+        pane.hidden = off;
+        const idle = document.getElementById(`${scope.dataset.fpane}-idle`);
+        if (idle) idle.hidden = !off;
+      }
       return;
     }
     if ((el = t.closest(".chips[data-chips] .chip, [data-chips] > .chip"))) { e.preventDefault(); chipClick(el); return; }

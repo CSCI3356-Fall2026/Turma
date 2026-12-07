@@ -1,7 +1,11 @@
-{# Received request row (x = views.Person). Accept → toast "You’re connected with {name}"; Decline is silent. #}
-<div class="item card pad"><a href="/u/{{ x.user.pk }}" style="display:contents">{% avatar x.user %}</a><div class="grow"><b><a href="/u/{{ x.user.pk }}">{{ x.user.name_year }}</a> {% vt %}</b><span class="xs muted">{{ x.line }}</span>
+{% comment %}Received request row (x = views.Person). Accept → toast "You’re connected with {name}"; Decline is silent.
+The name and verified check never split, the reason stays on one line, and on narrow screens the
+buttons drop below the text (#39).{% endcomment %}
+<div class="item card pad req-row"><a href="/u/{{ x.user.pk }}" style="display:contents">{% avatar x.user %}</a><div class="grow"><b class="who"><a href="/u/{{ x.user.pk }}">{{ x.user.name_year }}</a>{% vt %}</b><span class="xs muted one-line">{{ x.line }}</span>
     {% if x.note %}<p class="sm" style="margin:4px 0 0;overflow-wrap:anywhere">{{ x.note }}</p>{% endif %}
   </div>
-  <form method="post" action="/people/{{ x.user.pk }}/accept" data-ajax data-reload>{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t accept. Try again."><button class="btn sm">Accept</button></form>
-  <form method="post" action="/people/{{ x.user.pk }}/decline" data-ajax data-reload>{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t decline. Try again."><button class="btn sm ghost">Decline</button></form>
+  <div class="row req-acts">
+    <form method="post" action="/people/{{ x.user.pk }}/accept" data-ajax data-reload>{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t accept. Try again."><button class="btn sm">Accept</button></form>
+    <form method="post" action="/people/{{ x.user.pk }}/decline" data-ajax data-reload>{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t decline. Try again."><button class="btn sm ghost">Decline</button></form>
+  </div>
 </div>
