@@ -2,16 +2,18 @@
 services.card(). Used by the events pages and by the profile "Upcoming" tab."""
 
 import re
+import zlib
 from dataclasses import dataclass
 
-from django.templatetags.static import static
-
+from accounts.models import COLOR_CHOICES
 from core.fmt import MONTHS, WEEKDAYS, et, range_text
 
 from . import services as svc
 from .models import Event
 
-DEFAULT_BANNER = "img/landing/gasson-day.jpg"
+# An event without a flyer gets a solid banner in one of the avatar colors (#26), picked from its
+# first tag so every "Running" event shares a color. "" is maroon, the default avatar color.
+BANNER_COLORS = [value for value, _ in COLOR_CHOICES]
 BLURB_MAX = 78  # characters; keeps every card's description to two lines
 _FIRST_SENTENCE = re.compile(r"^.*?[.!?](?=\s|$)", re.S)
 
@@ -45,6 +47,14 @@ def host_initials(name: str) -> str:
     return "".join(w[0] for w in caps[:2]).upper()
 
 
+def banner_color(tags) -> str:
+    """The avatar color class for an event's typographic banner. Stable across restarts (crc32,
+    not hash()), so a tag keeps its color. No tags: maroon."""
+    if not tags:
+        return BANNER_COLORS[0]
+    return BANNER_COLORS[zlib.crc32(str(tags[0]).encode()) % len(BANNER_COLORS)]
+
+
 def full_date(ev: Event) -> str:
     start = et(ev.start)
     return f"{start.strftime('%A')}, {MONTHS[start.month - 1]} {start.day}"
@@ -55,8 +65,9 @@ class CardView:
     """One event as the card shows it to one viewer."""
 
     card: svc.EventCard
-    banner: str
+    banner: str       # the flyer's URL, or "" when there's no flyer
     banner_alt: str
+    banner_color: str  # avatar color class for the no-flyer banner ("" is maroon)
     has_flyer: bool
     dow: str          # "THU"
     day: str          # "19"
@@ -80,8 +91,9 @@ def card_view(me, ev: Event) -> CardView:
     count = f"{c.going}/{ev.capacity} going" if ev.capacity is not None else f"{c.going} going"
     return CardView(
         card=c,
-        banner=ev.flyer_url or static(DEFAULT_BANNER),
-        banner_alt=f"Flyer for {ev.title}" if ev.flyer_url else "Gasson Hall, Boston College",
+        banner=ev.flyer_url or "",
+        banner_alt=f"Flyer for {ev.title}" if ev.flyer_url else "",
+        banner_color=banner_color(ev.interest_tags),
         has_flyer=bool(ev.flyer_url),
         dow=WEEKDAYS[start.weekday()].upper(),
         day=str(start.day),

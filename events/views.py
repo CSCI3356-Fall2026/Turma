@@ -73,7 +73,7 @@ def event_detail(request: HttpRequest, event_id: str) -> HttpResponse:
     ev = svc.get_visible(me, event_id)
     if ev is None:
         raise Http404
-    return render(request, "events/detail.html", {"c": card_view(me, ev)})
+    return render(request, "events/detail.html", {"c": card_view(me, ev), "guests": svc.guest_list(me, ev)})
 
 
 # ---------------------------------------------------------------- create / edit forms

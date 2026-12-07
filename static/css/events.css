@@ -9,15 +9,24 @@
   box-shadow:0 1px 2px rgba(60,20,25,.05),0 8px 24px rgba(60,20,25,.06);
 }
 
-/* Banner. On a card, hovering it grows it over the whole card and shows the full image
+/* Banner. On a card, hovering a flyer grows it over the whole card and shows the full image
    (letterboxed) for as long as the pointer stays on it. */
 .ev-banner{position:absolute;top:0;left:0;right:0;height:156px;z-index:1;background:var(--line);overflow:hidden;
   transition:height .22s ease}
 .ev-banner img{display:block;width:100%;height:100%;object-fit:cover}
 @media (hover:hover){
-  .ev-card:not(.ev-page) .ev-banner:hover{height:100%;z-index:4;background:var(--deep);cursor:zoom-in}
-  .ev-card:not(.ev-page) .ev-banner:hover img{object-fit:contain}
+  .ev-card:not(.ev-page) .ev-banner.has-flyer:hover{height:100%;z-index:4;background:var(--deep);cursor:zoom-in}
+  .ev-card:not(.ev-page) .ev-banner.has-flyer:hover img{object-fit:contain}
 }
+/* No flyer (#26): a solid banner in the avatar color picked from the first tag
+   (events.cards.banner_color), with the title in large type so cards are easy to tell apart. */
+.ev-banner-type{display:flex;align-items:flex-end;padding:16px 18px;color:#fff;background:var(--maroon);
+  background-image:linear-gradient(135deg,rgba(255,255,255,.12) 0%,rgba(255,255,255,0) 55%,rgba(0,0,0,.22) 100%)}
+.ev-banner-type.c2{background-color:#2B5FA8}.ev-banner-type.c3{background-color:#1E8E4E}
+.ev-banner-type.c4{background-color:#8A6612}/* darker than the avatar bronze so white text stays readable */.ev-banner-type.c5{background-color:#6B45B5}
+.ev-banner-type span{font-size:24px;font-weight:800;line-height:1.1;letter-spacing:-.02em;text-wrap:balance;
+  display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.ev-card.is-past .ev-banner-type{filter:grayscale(.7);opacity:.75}
 @media (prefers-reduced-motion:reduce){.ev-banner{transition:none}}
 
 .ev-body{flex:1;min-height:0;margin-top:156px;padding:0 18px 16px;display:flex;flex-direction:column}
@@ -89,6 +98,15 @@
 .ev-when-lg{margin-top:12px;font-size:14px;white-space:normal}
 .ev-full-desc{margin:16px 0;font-size:15px;line-height:1.55;color:#2E2629}
 .ev-page .ev-foot{margin-top:8px}
+/* Guest list and waitlist, shown to the event's managers only (#55) */
+.ev-guests{display:flex;flex-direction:column;gap:10px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.ev-guests p{margin:0}
+.ev-guests h2{margin:0}.ev-guests h2:not(:first-child){margin-top:8px}
+.ev-guest .grow{display:flex;flex-direction:column}
+.ev-guest a{color:inherit;text-decoration:none}
+.ev-guest .grow a:hover{text-decoration:underline}
+.ev-wait{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+.ev-wait-pos{flex:none;min-width:28px;font-size:13px;font-weight:700;color:var(--muted)}
 
 /* Feed / Your events tabs */
 .ev-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:4px 0 2px;overflow-x:auto}
@@ -161,6 +179,8 @@ a.cal-day:hover{background:var(--hover)}
 .ev-flyer{display:flex;flex-direction:column;gap:8px}
 .ev-flyer-row{display:flex;align-items:center;gap:14px}
 .ev-flyer-preview{width:180px;height:72px;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.ev-flyer-preview[hidden]{display:none}
+.ev-flyer-none{display:grid;place-items:center;flex:none;background:var(--chip);color:var(--muted);font-size:13px;font-weight:600}
 .ev-file{position:relative;overflow:hidden;cursor:pointer}
 .ev-file input{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:0;cursor:pointer}
 .ev-form-actions{gap:10px}
@@ -237,3 +257,5 @@ html.ev-ov-open{overflow:hidden}
   .d-shell :is(.ev-card,.mk-card) .ev-name{font-size:21px}
   .d-shell :is(.ev-card,.mk-card) .ev-desc{height:44px;font-size:15px}
 }
+/* The event page needs no tall block of color when there is no flyer: a short band. */
+.ev-page .ev-banner.ev-banner-type{height:72px}

@@ -6,8 +6,10 @@ from datetime import datetime, timedelta
 from core.clock import ET
 
 from accounts.models import Connection
+from events import services as svc
+from events.cards import BANNER_COLORS, banner_color
 from events.models import RSVP, Event, WaitlistEntry
-from events.tests import EventTestBase, ago, form, later, make
+from events.tests import EventTestBase, ago, form, later, make, student
 from events.views import blurb
 
 FETCH = {"HTTP_X_REQUESTED_WITH": "fetch"}
@@ -155,12 +157,32 @@ class CardStateTests(EventTestBase):
         html = self.page()
         self.assertIn('id="d-ev-%s"' % ev.pk, html)
         self.assertIn('id="m-ev-%s"' % ev.pk, html)
-        self.assertIn("img/landing/gasson-day.jpg", html)
+        self.assertNotIn("gasson-day.jpg", html)
+        self.assertIn('<div class="ev-banner ev-banner-type %s" aria-hidden="true"><span>Late night study</span></div>'
+                      % banner_color(["Coding"]), html)
         self.assertIn('href="/events/%s"' % ev.pk, html)
         self.assertIn('href="/u/%s"' % self.host.pk, html)
         self.assertIn("Coffee and bagels…", html)
         self.assertIn('<span class="ev-tag">Coding</span><span class="ev-tag">Music</span>', html)
         self.assertIn("0 going", html)
+
+    def test_banner_color_follows_the_first_tag(self):
+        # Every event with the same first tag shares a color; no tags means maroon ("").
+        self.assertEqual(banner_color(["Running", "Music"]), banner_color(["Running"]))
+        self.assertIn(banner_color(["Running"]), BANNER_COLORS)
+        self.assertEqual(banner_color([]), "")
+        self.assertGreater(len({banner_color([t]) for t in ["Running", "Music", "Coding", "Art", "Film", "Food"]}), 1)
+
+    def test_a_flyer_replaces_the_colored_banner(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        ev = make(self.host, title="Poster night", interest_tags=["Art"])
+        ev.flyer = SimpleUploadedFile("f.png", b"png", content_type="image/png")
+        ev.save()
+        html = self.page()
+        self.assertIn('<div class="ev-banner has-flyer"><img src="%s" alt="Flyer for Poster night"' % ev.flyer_url, html)
+        self.assertNotIn("ev-banner-type", html)
+        self.assertIn('<div class="ev-banner has-flyer"><img src="%s"' % ev.flyer_url, self.page(f"/events/{ev.pk}"))
 
     def test_open(self):
         ev = make(self.host, capacity=30)
@@ -641,3 +663,100 @@ class CalendarPageTests(EventTestBase):
 
     def test_my_events_links_to_the_calendar_on_mobile(self):
         self.assertIn('<a class="iconbtn" href="/calendar" aria-label="Calendar">', self.client.get("/events").content.decode())
+
+
+class GuestListTests(EventTestBase):
+    """#55: the people managing an event see who's going and who's waiting; nobody else does."""
+
+    HEADING = 'id="d-guests-t"'
+
+    def page_for(self, user, ev):
+        self.client.force_login(user)
+        return self.client.get(f"/events/{ev.pk}").content.decode()
+
+    def test_the_poster_of_a_personal_event_sees_going_and_waitlist(self):
+        ev = make(self.host, capacity=1)
+        RSVP.objects.create(event=ev, user=self.me)
+        WaitlistEntry.objects.create(event=ev, user=self.friend)
+        html = self.page_for(self.host, ev)
+        self.assertIn("Going · 1</h2>", html)
+        self.assertIn('href="/u/%s">%s</a>' % (self.me.pk, self.me.name), html)
+        self.assertIn("Waitlist · 1</h2>", html)
+        self.assertIn("#1</span>", html)
+        self.assertIn('href="/u/%s">%s</a>' % (self.friend.pk, self.friend.name), html)
+
+    def test_attendees_and_other_students_never_get_the_list(self):
+        ev = make(self.host, capacity=1)
+        RSVP.objects.create(event=ev, user=self.me)
+        WaitlistEntry.objects.create(event=ev, user=self.friend)
+        for viewer in (self.me, self.friend, self.stranger):
+            self.assertIsNone(svc.guest_list(viewer, ev))
+            self.assertNotIn(self.HEADING, self.page_for(viewer, ev))
+
+    def test_empty_state_and_no_waitlist_without_one(self):
+        ev = make(self.host)
+        html = self.page_for(self.host, ev)
+        self.assertIn("No RSVPs yet.", html)
+        self.assertNotIn("Waitlist ·", html)
+
+    def test_every_current_club_officer_sees_it_whoever_posted(self):
+        from clubs import services as clubs
+
+        club = clubs.create_club(self.host, name="Chess Club", category="Games & fandom", description="Chess.")
+        for u in (self.me, self.friend, self.stranger):
+            clubs.join(u, club)
+        clubs.set_role(self.host, club, self.friend, "officer")
+        clubs.set_role(self.host, club, self.me, "officer")
+        ev = make(self.friend, title="Fall Showcase", host_club_id=club.pk)
+        RSVP.objects.create(event=ev, user=self.stranger)
+        for manager in (self.friend, self.me, self.host):  # poster, another officer, the president
+            self.assertIn(self.HEADING, self.page_for(manager, ev), manager)
+        self.assertNotIn(self.HEADING, self.page_for(self.stranger, ev))  # a plain member
+        clubs.set_role(self.host, club, self.me, "member")
+        self.assertNotIn(self.HEADING, self.page_for(self.me, ev))
+        self.assertIsNone(svc.guest_list(self.me, ev))
+
+    def test_waitlist_positions_match_and_move_up_after_a_cancel(self):
+        third = student("third")
+        ev = make(self.host, capacity=1)
+        RSVP.objects.create(event=ev, user=self.me)
+        WaitlistEntry.objects.create(event=ev, user=self.friend)
+        WaitlistEntry.objects.create(event=ev, user=third)
+        guests = svc.guest_list(self.host, ev)
+        self.assertEqual([(g.user, g.position) for g in guests.waitlist], [(self.friend, 1), (third, 2)])
+        self.assertEqual([svc.waitlist_position(u, ev) for u in (self.friend, third)], [1, 2])
+        svc.cancel_rsvp(self.me, ev)  # friend is promoted, third moves up
+        guests = svc.guest_list(self.host, ev)
+        self.assertEqual([g.user for g in guests.going], [self.friend])
+        self.assertEqual([(g.user, g.position) for g in guests.waitlist], [(third, 1)])
+
+    def test_blocked_students_are_counted_but_not_named(self):
+        from accounts.services import block
+
+        from clubs import services as clubs
+
+        club = clubs.create_club(self.host, name="Run Club", category="Sports & fitness", description="Runs.")
+        clubs.join(self.me, club)
+        clubs.set_role(self.host, club, self.me, "officer")
+        ev = make(self.host, host_club_id=club.pk)
+        RSVP.objects.create(event=ev, user=self.friend)
+        RSVP.objects.create(event=ev, user=self.stranger)
+        block(self.me, self.stranger)  # the officer blocked one guest; the event stays public
+        guests = svc.guest_list(self.me, ev)
+        self.assertEqual([g.user for g in guests.going], [self.friend])
+        self.assertEqual(guests.going_count, ev.going)
+        html = self.page_for(self.me, ev)
+        self.assertIn("Going · 2</h2>", html)
+        self.assertIn("+1 not shown (blocked)", html)
+        self.assertNotIn(self.stranger.name, html)
+
+    def test_deleted_accounts_drop_off_and_the_waitlist_moves_up(self):
+        from accounts.services import delete_user_account
+
+        ev = make(self.host, capacity=1)
+        RSVP.objects.create(event=ev, user=self.me)
+        WaitlistEntry.objects.create(event=ev, user=self.friend)
+        delete_user_account(self.me)
+        guests = svc.guest_list(self.host, ev)
+        self.assertEqual([g.user for g in guests.going], [self.friend])
+        self.assertEqual(guests.waitlist, [])

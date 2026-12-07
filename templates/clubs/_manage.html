@@ -1,14 +1,18 @@
 {% comment %}Officer tools (p = m | d): requests to join, then everyone in the club with what this
-officer may change. Every button is checked again by clubs.services on the server.{% endcomment %}
+officer may change. Every button is checked again by clubs.services on the server.
+Each member row has one primary action (Make officer / Save title); the rest are small ghost
+buttons, with Remove as a labelled danger button (#30). Hand-over and remove still ask first.{% endcomment %}
 <section class="card pad stack" aria-labelledby="{{ p }}-req-t">
   <div class="h3" id="{{ p }}-req-t">Requests to join · {{ requests|length }}</div>
   {% for q in requests %}
-    <div class="item club-mrow">
-      <a href="/u/{{ q.user.pk }}" style="display:contents">{% avatar q.user %}</a>
-      <div class="grow"><b class="sm"><a href="/u/{{ q.user.pk }}">{{ q.user.name_year }}</a></b><span class="xs muted">{{ q.user.major|default:"BC student" }} · asked {{ q.created_at|rel_ago }}</span></div>
-      <div class="row club-macts">
-        <form method="post" action="/clubs/{{ club.pk }}/requests/{{ q.pk }}/decline" data-ajax data-reload>{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t decline. Try again."><button class="btn sm ghost">Decline</button></form>
+    <div class="club-mrow club-req">
+      <div class="item">
+        <a href="/u/{{ q.user.pk }}" style="display:contents">{% avatar q.user %}</a>
+        <div class="grow"><b class="sm"><a href="/u/{{ q.user.pk }}">{{ q.user.name_year }}</a></b><span class="xs muted club-req-meta">{{ q.user.major|default:"BC student" }} · {{ q.created_at|rel_ago }}</span></div>
+      </div>
+      <div class="row club-macts club-roles">
         <form method="post" action="/clubs/{{ club.pk }}/requests/{{ q.pk }}/approve" data-ajax data-reload>{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t approve. Try again."><button class="btn sm">Approve</button></form>
+        <form method="post" action="/clubs/{{ club.pk }}/requests/{{ q.pk }}/decline" data-ajax data-reload>{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t decline. Try again."><button class="btn sm ghost">Decline</button></form>
       </div>
     </div>
   {% empty %}
@@ -24,21 +28,21 @@ officer may change. Every button is checked again by clubs.services on the serve
         <a href="/u/{{ m.user.pk }}" style="display:contents">{% avatar m.user %}</a>
         <div class="grow"><b class="sm"><a href="/u/{{ m.user.pk }}">{{ m.user.name_year }}</a>{% if m.user.pk == me.pk %} <span class="xs muted">(you)</span>{% endif %}</b>
           <span class="xs muted">{% if m.role == "president" %}President{% elif m.role == "officer" %}{{ m.title|default:"Officer" }}{% else %}Member since {{ m.joined_at|date:"M j" }}{% endif %}</span></div>
-        {% if m.user.pk != me.pk and m.role != "president" %}{% if me_president or m.role == "member" %}
-          <form method="post" action="/clubs/{{ club.pk }}/members/{{ m.user.pk }}/remove" data-ajax data-reload data-confirm="{{ p }}-remove-member" data-confirm-name="{{ m.user.name }}">{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t remove. Try again."><button class="iconbtn" aria-label="Remove {{ m.user.name }}">{% icon "x" %}</button></form>
-        {% endif %}{% endif %}
       </div>
-      {% if me_president and m.user.pk != me.pk %}
+      {% if m.user.pk != me.pk and m.role != "president" %}{% if me_president or m.role == "member" %}
         <div class="row wrap club-macts club-roles">
-          {% if m.role == "member" %}
-            <form method="post" action="/clubs/{{ club.pk }}/members/{{ m.user.pk }}/role" data-ajax data-reload class="row club-title-form">{% csrf_token %}<input type="hidden" name="role" value="officer"><input type="hidden" name="_err" value="Couldn’t update. Try again."><input name="title" maxlength="{{ title_max }}" placeholder="Title, like Treasurer" aria-label="Officer title for {{ m.user.name }}"><button class="btn sm sec">Make officer</button></form>
-          {% else %}
-            <form method="post" action="/clubs/{{ club.pk }}/members/{{ m.user.pk }}/role" data-ajax data-reload class="row club-title-form">{% csrf_token %}<input type="hidden" name="role" value="officer"><input type="hidden" name="_err" value="Couldn’t update. Try again."><input name="title" value="{{ m.title }}" maxlength="{{ title_max }}" placeholder="Title, like Treasurer" aria-label="Officer title for {{ m.user.name }}"><button class="btn sm ghost">Save title</button></form>
-            <form method="post" action="/clubs/{{ club.pk }}/members/{{ m.user.pk }}/role" data-ajax data-reload>{% csrf_token %}<input type="hidden" name="role" value="member"><input type="hidden" name="_err" value="Couldn’t update. Try again."><button class="btn sm ghost">Make member</button></form>
+          {% if me_president %}
+            {% if m.role == "member" %}
+              <form method="post" action="/clubs/{{ club.pk }}/members/{{ m.user.pk }}/role" data-ajax data-reload class="row club-title-form">{% csrf_token %}<input type="hidden" name="role" value="officer"><input type="hidden" name="_err" value="Couldn’t update. Try again."><input name="title" maxlength="{{ title_max }}" placeholder="Title, like Treasurer" aria-label="Officer title for {{ m.user.name }}"><button class="btn sm">Make officer</button></form>
+            {% else %}
+              <form method="post" action="/clubs/{{ club.pk }}/members/{{ m.user.pk }}/role" data-ajax data-reload class="row club-title-form">{% csrf_token %}<input type="hidden" name="role" value="officer"><input type="hidden" name="_err" value="Couldn’t update. Try again."><input name="title" value="{{ m.title }}" maxlength="{{ title_max }}" placeholder="Title, like Treasurer" aria-label="Officer title for {{ m.user.name }}"><button class="btn sm">Save title</button></form>
+              <form method="post" action="/clubs/{{ club.pk }}/members/{{ m.user.pk }}/role" data-ajax data-reload>{% csrf_token %}<input type="hidden" name="role" value="member"><input type="hidden" name="_err" value="Couldn’t update. Try again."><button class="btn sm ghost">Make member</button></form>
+            {% endif %}
+            <form method="post" action="/clubs/{{ club.pk }}/members/{{ m.user.pk }}/president" data-ajax data-confirm="{{ p }}-hand-over" data-confirm-name="{{ m.user.name }}">{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t hand over the club. Try again."><button class="btn sm ghost">Make president</button></form>
           {% endif %}
-          <form method="post" action="/clubs/{{ club.pk }}/members/{{ m.user.pk }}/president" data-ajax data-confirm="{{ p }}-hand-over" data-confirm-name="{{ m.user.name }}">{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t hand over the club. Try again."><button class="link sm">Make president</button></form>
+          <form method="post" action="/clubs/{{ club.pk }}/members/{{ m.user.pk }}/remove" data-ajax data-reload data-confirm="{{ p }}-remove-member" data-confirm-name="{{ m.user.name }}">{% csrf_token %}<input type="hidden" name="_err" value="Couldn’t remove. Try again."><button class="btn sm danger" aria-label="Remove {{ m.user.name }}">Remove</button></form>
         </div>
-      {% endif %}
+      {% endif %}{% endif %}
     </div>
   {% endfor %}
 </section>

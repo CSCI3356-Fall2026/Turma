@@ -87,10 +87,11 @@
   <div class="ev-flyer">
     <span class="ev-flabel">Banner image <span class="muted">(optional)</span></span>
     <div class="ev-flyer-row">
-      <img class="ev-flyer-preview" data-flyer-preview src="{% if flyer_url %}{{ flyer_url }}{% else %}{% static 'img/landing/gasson-day.jpg' %}{% endif %}" alt="Banner preview">
+      <img class="ev-flyer-preview" data-flyer-preview{% if flyer_url %} src="{{ flyer_url }}"{% else %} hidden{% endif %} alt="Banner preview">
+      {% if not flyer_url %}<span class="ev-flyer-preview ev-flyer-none" data-flyer-none>No image</span>{% endif %}
       <label class="btn sm ghost ev-file">{% icon "image" %}<span>{% if flyer_url %}Replace image{% else %}Upload image{% endif %}</span><input type="file" name="flyer" accept="image/*" data-flyer-input></label>
     </div>
-    <span class="xs muted">Without an image, the card shows Gasson Hall. Images up to 4 MB.</span>
+    <span class="xs muted">Without an image, the card shows your title on a colored banner. Images up to 4 MB.</span>
     <span class="err" data-err="flyer" hidden></span>
   </div>
 
