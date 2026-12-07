@@ -83,6 +83,7 @@ def detail(request: HttpRequest, club_id: str) -> HttpResponse:
         "announcement_max": svc.ANNOUNCEMENT_MAX,
         "leaders": [m for m in people if m.role != Membership.MEMBER],
         "people": people if mine else [],
+        "others": [m for m in people if m.role == Membership.MEMBER] if mine else [],
         "announcements": list(club.announcements.select_related("author")[:20]),
         "club_events": events_for_club(me, club.pk),
     })

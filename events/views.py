@@ -174,6 +174,10 @@ def _form_ctx(me, ev: Event | None, p: str) -> dict:
 def _form_response(request: HttpRequest, ev: Event | None) -> HttpResponse:
     overlay = request.GET.get("overlay") == "1"
     ctx = _form_ctx(request.user, ev, "ov" if overlay else "pg")
+    # /events/new?club=<id> (from a club page) starts as that club, if you can post as it.
+    club = request.GET.get("club", "")
+    if ev is None and club and club in {h.id for h in ctx["hosts"]}:
+        ctx["v"]["host"] = club
     return render(request, "events/_form.html" if overlay else "events/form.html", ctx)
 
 
