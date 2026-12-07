@@ -1,0 +1,20 @@
+name: Notification emails
+
+# Vercel Hobby only allows daily crons, so GitHub calls the cron endpoint instead (see README → Notifications).
+# Needs repo variable SITE_URL and repo secret CRON_SECRET (the same value as in Vercel Production).
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  send:
+    if: ${{ vars.SITE_URL != '' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: curl -fsS --max-time 60 -X POST -H "Authorization: Bearer $CRON_SECRET" "$SITE_URL/internal/cron/notifications"
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+          SITE_URL: ${{ vars.SITE_URL }}

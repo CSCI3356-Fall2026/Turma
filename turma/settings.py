@@ -143,6 +143,9 @@ if EMAIL_HOST:
 else:
     EMAIL_BACKEND = "django.core.mail.backends.console.EmailBackend"
 
+# Shared secret for /internal/cron/notifications (the scheduled email job). Unset = endpoint refuses all.
+CRON_SECRET = os.environ.get("CRON_SECRET", "")
+
 # Failed notification emails are logged here (and kept as "failed" EmailLog rows in the admin).
 LOGGING = {
     "version": 1,
