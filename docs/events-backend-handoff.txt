@@ -86,6 +86,8 @@ Page queries
   attendees(me, ev) -> list[User]        going list minus blocked users
   friends_going(me, ev) -> list[User]
   is_going(me, ev), waitlist_position(me, ev) -> int | None (1-based)
+  guest_list(me, ev) -> GuestList | None  managers only (can_manage); .going .waitlist
+      (Guest: .user .at .position) .hidden_going .hidden_waitlist (blocked, counted not named)
   rsvp_state(me, ev) -> "past" | "host" | "going" | "waitlist" | "full" | "open"
   price_line(ev) -> "Free" / "$5 · Pizza provided · 3 spots left"
   card(me, ev) -> EventCard   bundles everything a row/detail page needs:

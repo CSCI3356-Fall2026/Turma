@@ -154,6 +154,53 @@ def waitlist_position(me: User, ev: Event) -> int | None:
     return ids.index(me.pk) + 1 if me.pk in ids else None
 
 
+@dataclass
+class Guest:
+    user: User
+    at: datetime                 # when they RSVP'd or joined the waitlist
+    position: int | None = None  # place on the waitlist, the same number waitlist_position() gives them
+
+
+@dataclass
+class GuestList:
+    """The guest list and waitlist a manager sees on the event page (#55)."""
+
+    going: list[Guest]
+    waitlist: list[Guest]
+    # Students either side blocked are counted but not named, so "Going · N" still matches the total.
+    hidden_going: int = 0
+    hidden_waitlist: int = 0
+
+    @property
+    def going_count(self) -> int:
+        return len(self.going) + self.hidden_going
+
+    @property
+    def waitlist_count(self) -> int:
+        return len(self.waitlist) + self.hidden_waitlist
+
+
+def guest_list(me: User, ev: Event) -> GuestList | None:
+    """Who's going (oldest RSVP first) and who's waiting, for the event's managers only: the
+    creator, or a current officer/president of the host club (can_manage). Everyone else gets None,
+    so no page or response can show it to them."""
+    if not can_manage(me, ev):
+        return None
+    hidden = blocked_ids(me)
+    out = GuestList(going=[], waitlist=[])
+    for r in ev.rsvps.select_related("user").order_by("created_at", "id"):
+        if r.user_id in hidden:
+            out.hidden_going += 1
+        else:
+            out.going.append(Guest(r.user, r.created_at))
+    for place, w in enumerate(ev.waitlist.select_related("user"), start=1):
+        if w.user_id in hidden:
+            out.hidden_waitlist += 1
+        else:
+            out.waitlist.append(Guest(w.user, w.created_at, place))
+    return out
+
+
 def rsvp_state(me: User, ev: Event) -> str:
     """'past' | 'host' | 'going' | 'waitlist' | 'full' | 'open' (checked in that order)."""
     if ev.is_past:

@@ -24,6 +24,33 @@
       <span class="xs muted">{% if card.friends_going %}{{ card.friends_going|length }} of your connections going{% endif %}</span>
       <a class="ev-host" href="{{ c.host_url }}"><span class="ev-host-av" aria-hidden="true">{{ c.host_initials }}</span><span class="ev-host-name">{{ card.host_name }}</span></a>
     </div>
+    {% if guests %}
+    {# Guest list: only the event's managers get `guests` (events.services.guest_list), #55. #}
+    <section class="ev-guests" aria-labelledby="{{ p }}-guests-t">
+      <h2 class="h3" id="{{ p }}-guests-t">Going · {{ guests.going_count }}</h2>
+      {% if not guests.going_count %}<p class="sm muted">No RSVPs yet.</p>{% endif %}
+      {% for g in guests.going %}
+        <div class="item ev-guest">
+          <a href="/u/{{ g.user.pk }}" style="display:contents">{% avatar g.user %}</a>
+          <div class="grow"><b class="sm"><a href="/u/{{ g.user.pk }}">{{ g.user.name }}</a></b><span class="xs muted">RSVP’d {{ g.at|rel_ago }}</span></div>
+        </div>
+      {% endfor %}
+      {% if guests.hidden_going %}<p class="xs muted">+{{ guests.hidden_going }} not shown (blocked)</p>{% endif %}
+      {% if guests.waitlist_count %}
+        <h2 class="h3" id="{{ p }}-wait-t">Waitlist · {{ guests.waitlist_count }}</h2>
+        <ol class="ev-wait" aria-labelledby="{{ p }}-wait-t">
+          {% for g in guests.waitlist %}
+          <li class="item ev-guest">
+            <span class="ev-wait-pos">#{{ g.position }}</span>
+            <a href="/u/{{ g.user.pk }}" style="display:contents">{% avatar g.user %}</a>
+            <div class="grow"><b class="sm"><a href="/u/{{ g.user.pk }}">{{ g.user.name }}</a></b><span class="xs muted">Joined {{ g.at|rel_ago }}</span></div>
+          </li>
+          {% endfor %}
+        </ol>
+        {% if guests.hidden_waitlist %}<p class="xs muted">+{{ guests.hidden_waitlist }} not shown (blocked)</p>{% endif %}
+      {% endif %}
+    </section>
+    {% endif %}
   </div>
 </article>
 {% endwith %}
