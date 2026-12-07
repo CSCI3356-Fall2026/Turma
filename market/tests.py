@@ -93,6 +93,43 @@ class CreateTests(MarketBase):
                 self.refuses(svc.create_listing, self.sarah, fields(**over), [photo()], field=field)
         self.assertEqual(Listing.objects.count(), 1)
 
+    def test_items_that_arent_allowed_are_refused_before_saving(self):
+        """The item checker runs before anything is stored: no listing row and no photo file."""
+        from django.conf import settings
+        import os
+        files_before = sum(len(f) for _, _, f in os.walk(settings.MEDIA_ROOT))
+        e = self.refuses(svc.create_listing, self.sarah, fields(title="Glock 19"), [photo(), photo("b.png")],
+                         field="title", contains="Weapons and ammunition aren’t allowed")
+        self.assertIn("“glock”", str(e))
+        self.refuses(svc.create_listing, self.sarah, fields(description="Comes with a free bong."), [photo()],
+                     field="description")
+        self.refuses(svc.create_listing, self.sarah, fields(price_suffix="or a case of beer"), [photo()],
+                     field="price_suffix")
+        self.assertEqual(Listing.objects.count(), 1)  # only the fridge from setUp
+        self.assertEqual(sum(len(f) for _, _, f in os.walk(settings.MEDIA_ROOT)), files_before)
+        self.make(title="Glue gun")  # harmless phrases still post
+
+    def test_check_listings_reports_old_listings_without_changing_them(self):
+        from io import StringIO
+        from django.core.management import call_command
+        # A listing saved before the checker existed (written straight to the table).
+        Listing.objects.filter(pk=self.fridge.pk).update(description="Fridge, plus a bottle of vodka.")
+        out = StringIO()
+        call_command("check_listings", stdout=out)
+        self.assertIn(f"{self.fridge.pk}  “Mini-fridge” by Sarah K.: Alcohol, tobacco and vapes "
+                      "(found “vodka” in description)", out.getvalue())
+        self.assertIn("1 listing breaks the item rules.", out.getvalue())
+        self.assertTrue(Listing.objects.filter(pk=self.fridge.pk).exists())  # reported, not deleted
+        Listing.objects.filter(pk=self.fridge.pk).update(description="Cold in 20 minutes.")
+        out = StringIO()
+        call_command("check_listings", stdout=out)
+        self.assertIn("Every listing follows the item rules.", out.getvalue())
+
+    def test_edits_are_checked_too(self):
+        self.refuses(svc.update_listing, self.sarah, self.fridge, fields(title="Mini-fridge + vodka"), field="title")
+        self.fridge.refresh_from_db()
+        self.assertEqual(self.fridge.title, "Mini-fridge")
+
     def test_lengths(self):
         self.refuses(svc.create_listing, self.sarah, fields(title="x" * 61), [photo()], field="title")
         self.refuses(svc.create_listing, self.sarah, fields(description="x" * 1001), [photo()], field="description")

@@ -32,7 +32,7 @@ from core.constants import CAMPUS_SPOTS, DORM_LOBBIES, SAFE_SPOTS
 from core.fmt import price_text
 from core.http import done, is_ajax
 
-from . import actions
+from . import actions, moderation
 from . import services as svc
 from .models import CATEGORIES, Listing, ListingPhoto
 
@@ -163,6 +163,7 @@ def _form_page(request: HttpRequest, item: Listing | None, values: dict, error: 
         "meetup_spots": SAFE_SPOTS,
         "campus_spots": CAMPUS_SPOTS,
         "dorm_lobbies": DORM_LOBBIES,
+        "not_allowed": moderation.not_allowed(),  # the "What can't I sell?" note
         "limits": {"title": svc.TITLE_MAX, "description": svc.DESCRIPTION_MAX, "price_suffix": svc.SUFFIX_MAX,
                    "price": str(svc.PRICE_MAX), "photos": svc.PHOTOS_MAX, "photo_mb": svc.PHOTO_MAX_BYTES // 2**20, "photo_bytes": svc.PHOTO_MAX_BYTES},
     }, status=400 if error else 200)
