@@ -46,6 +46,38 @@ All of these checks are in `market/services.py`. Templates and JavaScript never 
 The database also refuses negative prices, unknown categories or statuses, sold fields that
 don't match the status, and a seller as their own buyer.
 
+## Item checker (what can't be sold)
+
+`market/moderation.py` checks every listing's **title, description and price note** before it's
+saved, when it's posted and when it's edited. A listing for something that isn't allowed is
+refused, so nothing is stored and no photo is uploaded.
+
+| Not allowed | Examples it catches |
+|---|---|
+| Weapons and ammunition | gun, rifle, Glock, ammo, taser, brass knuckles |
+| Drugs, drug gear and prescription medicine | weed, edibles, Adderall, Xanax, bong |
+| Alcohol, tobacco and vapes | beer, vodka, JUUL, vape, cigarettes |
+| Fake IDs and counterfeit goods | fake ID, counterfeit, knockoff |
+| Exam answers and paid schoolwork | exam answers, test bank, "I'll write your essay" |
+| Adult content and services | porn, sex toy, escort |
+| Stolen items | stolen |
+| Offensive language | profanity |
+
+- **Tricks are caught:** capitals and accents, number-for-letter swaps (`w33d`), and spaced-out
+  letters (`w e e d`, `w.e.e.d`).
+- **Normal items pass:** phrases like "glue gun", "Nerf gun", "wine glasses", "weed whacker" and
+  "root beer" are allowed. Words match whole, so "gun" doesn't flag "begun".
+- **The error names the field**, like the other form errors: `{"field": "title", "error":
+  "Weapons and ammunition aren’t allowed on the Turma Marketplace (found “glock”). Edit your listing
+  to remove it."}`.
+- **The form says it up front:** a "What can’t I sell?" note under Description, from the
+  `not_allowed` list in the form's context.
+- **Older listings:** `python manage.py check_listings` (add `--include-sold` for sold ones) lists
+  listings that break the rules today. It only reports; delete them in `/admin` if needed.
+- **It checks text, not photos.** Telling what's in a photo would need an image-recognition service.
+- **To change the rules,** edit `RULES` in `market/moderation.py` (`terms` to block, `allow` for
+  harmless phrases) and add a case to `market/test_moderation.py`.
+
 ## Pages (GET)
 
 | URL | Template | Data |
@@ -181,6 +213,7 @@ detail page passes it as `buyers`, to the seller only) and the `/market/saved` p
 ```bash
 .venv/bin/python manage.py test market
 ```
-`market/tests.py` covers the rules, `market/test_pages.py` covers every URL (as JSON), and
-`market/test_frontend.py` covers the rendered pages. Tests write
+`market/tests.py` covers the rules, `market/test_pages.py` covers every URL (as JSON),
+`market/test_frontend.py` covers the rendered pages, and `market/test_moderation.py` covers the item
+checker. Tests write
 uploaded files to a temporary folder (`core/test_runner.py`), never to `media/`.

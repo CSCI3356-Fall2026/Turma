@@ -46,6 +46,12 @@
     <textarea name="description" maxlength="{{ limits.description }}" rows="5" placeholder="Condition, size, pickup times, anything a buyer should know." required data-mk-bind="description"{% if error_field == 'description' %} aria-invalid="true" autofocus{% endif %}>{{ v.description|default:'' }}</textarea>
     {% if error_field == 'description' %}<span class="err">{{ error }}</span>{% endif %}
   </label>
+  {# The item checker's rules (market/moderation.py), so sellers know before they post. #}
+  <details class="xs muted mk-not-allowed">
+    <summary>What can’t I sell?</summary>
+    <ul style="margin:6px 0 0;padding-left:18px">{% for reason in not_allowed %}<li>{{ reason }}</li>{% endfor %}</ul>
+    <p style="margin:6px 0 0">Listings are checked before they’re posted. If yours is stopped by mistake, change the wording and try again.</p>
+  </details>
 
   <fieldset class="ev-fs">
     <legend>Meetup spot</legend>

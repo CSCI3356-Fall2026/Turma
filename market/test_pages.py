@@ -100,6 +100,11 @@ class PostAndEditTests(PageBase):
         data = {**fields(**over), "photos": files if files is not None else [photo(), photo("b.jpg", content_type="image/jpeg")]}
         return self.client.post("/market/new", data, **AJAX)
 
+    def test_form_says_what_cant_be_sold(self):
+        data = self.get("/market/new", format="json")
+        self.assertIn("Weapons and ammunition", data["not_allowed"])
+        self.assertContains(self.client.get("/market/new"), "What can’t I sell?", count=2)  # mobile + desktop
+
     def test_item_checker_refuses_with_the_field(self):
         r = self.post_new(title="W E E D, 1/8")
         self.assertEqual(r.status_code, 400)
