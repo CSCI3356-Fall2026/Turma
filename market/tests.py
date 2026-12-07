@@ -109,6 +109,22 @@ class CreateTests(MarketBase):
         self.assertEqual(sum(len(f) for _, _, f in os.walk(settings.MEDIA_ROOT)), files_before)
         self.make(title="Glue gun")  # harmless phrases still post
 
+    def test_check_listings_reports_old_listings_without_changing_them(self):
+        from io import StringIO
+        from django.core.management import call_command
+        # A listing saved before the checker existed (written straight to the table).
+        Listing.objects.filter(pk=self.fridge.pk).update(description="Fridge, plus a bottle of vodka.")
+        out = StringIO()
+        call_command("check_listings", stdout=out)
+        self.assertIn(f"{self.fridge.pk}  “Mini-fridge” by Sarah K.: Alcohol, tobacco and vapes "
+                      "(found “vodka” in description)", out.getvalue())
+        self.assertIn("1 listing breaks the item rules.", out.getvalue())
+        self.assertTrue(Listing.objects.filter(pk=self.fridge.pk).exists())  # reported, not deleted
+        Listing.objects.filter(pk=self.fridge.pk).update(description="Cold in 20 minutes.")
+        out = StringIO()
+        call_command("check_listings", stdout=out)
+        self.assertIn("Every listing follows the item rules.", out.getvalue())
+
     def test_edits_are_checked_too(self):
         self.refuses(svc.update_listing, self.sarah, self.fridge, fields(title="Mini-fridge + vodka"), field="title")
         self.fridge.refresh_from_db()
