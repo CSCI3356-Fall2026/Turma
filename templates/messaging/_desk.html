@@ -2,7 +2,7 @@
 Desktop Messages (#msgdesk, spec §11.8): left pane thread list, right pane selected thread.
 Used by /messages (most recent thread selected) and /messages/<id>.
 {% endcomment %}
-<div class="msg-side" data-fscope>
+<div class="msg-side" data-fscope data-fpane="d-msg-pane">
   {% include "messaging/_side_head.html" with view="messages" %}
   {% if failed %}
   {% include "messaging/_error.html" with what="messages" pad="14px" %}
@@ -24,6 +24,17 @@ Used by /messages (most recent thread selected) and /messages/<id>.
     {% empty %}
       <p class="sm muted msg-side-empty">No conversations yet.</p>
     {% endfor %}
+    {% if rows %}
+      {# Shown by the filter chips when a filter has no chats (turma.js FILTER). #}
+      <div class="msg-side-empty stack" data-f-empty="dm" hidden>
+        <p class="sm muted" style="margin:0">No direct chats yet.</p>
+        <a class="btn sm ghost" href="/connections">Find people</a>
+      </div>
+      <div class="msg-side-empty stack" data-f-empty="group" hidden>
+        <p class="sm muted" style="margin:0">No group chats yet.</p>
+        <button type="button" class="btn sm ghost" data-open="d-newchat" aria-haspopup="dialog">New group</button>
+      </div>
+    {% endif %}
   </div>
   {% endif %}
 </div>
@@ -31,7 +42,7 @@ Used by /messages (most recent thread selected) and /messages/<id>.
 {% if failed %}
 <div class="stack" style="padding:20px;gap:12px">{% include "messaging/_error.html" with what="messages" %}</div>
 {% elif t %}
-<div class="stack msg-pane" style="padding:20px;gap:12px"{% if auto_read %} data-auto-read="/messages/{{ t.pk }}/read"{% endif %}>
+<div class="stack msg-pane" id="d-msg-pane" data-k="{{ row.filter_kind }}" style="padding:20px;gap:12px"{% if auto_read %} data-auto-read="/messages/{{ t.pk }}/read"{% endif %}>
   <div class="row between">
     <div><b class="h2">{{ row.title }}{% if row.verified %} {% vt %}{% endif %}</b>{% if d_subline %}<div class="xs muted">{{ d_subline }}</div>{% endif %}</div>
     <div class="row"><button type="button" class="iconbtn plain" data-open="d-thread-more" aria-label="Chat options" aria-haspopup="dialog">{% icon "more" %}</button></div>
@@ -48,6 +59,10 @@ Used by /messages (most recent thread selected) and /messages/<id>.
       <button class="btn" type="submit">{% icon "send" %}Send</button>
     </form>
   {% endif %}
+</div>
+{# When a filter hides the open chat, the pane shows this instead (turma.js FILTER). #}
+<div class="stack msg-idle" id="d-msg-pane-idle" hidden style="padding:20px;align-items:center;justify-content:center;text-align:center">
+  <p class="sm muted" style="margin:0">Select a conversation</p>
 </div>
 {% else %}
 <div class="stack" style="padding:20px;gap:12px;align-items:center;justify-content:center;text-align:center">

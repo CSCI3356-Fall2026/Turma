@@ -49,6 +49,19 @@ class InboxTests(Base):
         r = self.client.get("/messages?filter=bogus")
         self.assertNotContains(r, " hidden href=")
 
+    def test_empty_filter_says_so(self):
+        """Issue #34: a filter with no chats shows an empty state, not a blank list."""
+        r = self.client.get("/messages?filter=group")  # the seed has DMs but no group chats
+        html = r.content.decode()
+        mobile = html.split('data-m-empty="group"')[1].split(">")[0]
+        self.assertNotIn("hidden", mobile)  # mobile: visible straight away
+        self.assertIn('data-m-empty="dm" style="align-items:center;text-align:center;padding:32px 16px;gap:12px" hidden', html)
+        self.assertContains(r, "No group chats yet.", count=2)  # mobile + desktop
+        self.assertContains(r, 'data-f-empty="group" hidden')  # desktop: shown by the filter chip
+        self.assertContains(r, 'data-fpane="d-msg-pane"')
+        self.assertContains(r, 'id="d-msg-pane" data-k="dm"')
+        self.assertContains(r, 'id="d-msg-pane-idle" hidden')
+
     def test_no_banner_without_requests(self):
         Connection.objects.filter(to_user=self.jordan, status="pending").delete()
         r = self.client.get("/messages")

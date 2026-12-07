@@ -29,6 +29,17 @@
     {% endfor %}
   </div>
   {% endif %}
+  {% if rows %}
+  {# An empty filter says so; the filter script toggles these without a reload. #}
+  <div class="stack" data-m-empty="dm" style="align-items:center;text-align:center;padding:32px 16px;gap:12px"{% if filter != "dm" or counts.dm %} hidden{% endif %}>
+    <p class="sm muted" style="margin:0">No direct chats yet.</p>
+    <a class="btn sm" href="/connections">Find people</a>
+  </div>
+  <div class="stack" data-m-empty="group" style="align-items:center;text-align:center;padding:32px 16px;gap:12px"{% if filter != "group" or counts.group %} hidden{% endif %}>
+    <p class="sm muted" style="margin:0">No group chats yet.</p>
+    <button type="button" class="btn sm" data-open="m-newchat" aria-haspopup="dialog">New group</button>
+  </div>
+  {% endif %}
   {% if not rows %}
   <div class="stack" style="align-items:center;text-align:center;padding:32px 16px;gap:12px">
     <p class="sm muted" style="margin:0">No conversations yet. Connect with people to start messaging.</p>
