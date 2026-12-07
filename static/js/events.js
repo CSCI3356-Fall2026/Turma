@@ -319,8 +319,9 @@
       });
     }
     if (t.matches("[data-flyer-input]") && t.files && t.files[0]) {
-      var img = $("[data-flyer-preview]", t.closest(".ev-flyer"));
-      if (img) img.src = URL.createObjectURL(t.files[0]);
+      var box = t.closest(".ev-flyer"), img = $("[data-flyer-preview]", box), none = $("[data-flyer-none]", box);
+      if (img) { img.src = URL.createObjectURL(t.files[0]); img.hidden = false; }
+      if (none) none.hidden = true;
     }
   });
 

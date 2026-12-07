@@ -6,6 +6,7 @@ from datetime import datetime, timedelta
 from core.clock import ET
 
 from accounts.models import Connection
+from events.cards import BANNER_COLORS, banner_color
 from events.models import RSVP, Event, WaitlistEntry
 from events.tests import EventTestBase, ago, form, later, make
 from events.views import blurb
@@ -155,12 +156,32 @@ class CardStateTests(EventTestBase):
         html = self.page()
         self.assertIn('id="d-ev-%s"' % ev.pk, html)
         self.assertIn('id="m-ev-%s"' % ev.pk, html)
-        self.assertIn("img/landing/gasson-day.jpg", html)
+        self.assertNotIn("gasson-day.jpg", html)
+        self.assertIn('<div class="ev-banner ev-banner-type %s" aria-hidden="true"><span>Late night study</span></div>'
+                      % banner_color(["Coding"]), html)
         self.assertIn('href="/events/%s"' % ev.pk, html)
         self.assertIn('href="/u/%s"' % self.host.pk, html)
         self.assertIn("Coffee and bagels…", html)
         self.assertIn('<span class="ev-tag">Coding</span><span class="ev-tag">Music</span>', html)
         self.assertIn("0 going", html)
+
+    def test_banner_color_follows_the_first_tag(self):
+        # Every event with the same first tag shares a color; no tags means maroon ("").
+        self.assertEqual(banner_color(["Running", "Music"]), banner_color(["Running"]))
+        self.assertIn(banner_color(["Running"]), BANNER_COLORS)
+        self.assertEqual(banner_color([]), "")
+        self.assertGreater(len({banner_color([t]) for t in ["Running", "Music", "Coding", "Art", "Film", "Food"]}), 1)
+
+    def test_a_flyer_replaces_the_colored_banner(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+
+        ev = make(self.host, title="Poster night", interest_tags=["Art"])
+        ev.flyer = SimpleUploadedFile("f.png", b"png", content_type="image/png")
+        ev.save()
+        html = self.page()
+        self.assertIn('<div class="ev-banner has-flyer"><img src="%s" alt="Flyer for Poster night"' % ev.flyer_url, html)
+        self.assertNotIn("ev-banner-type", html)
+        self.assertIn('<div class="ev-banner has-flyer"><img src="%s"' % ev.flyer_url, self.page(f"/events/{ev.pk}"))
 
     def test_open(self):
         ev = make(self.host, capacity=30)

@@ -1,7 +1,8 @@
 {# One event card. `c` is an events.cards.CardView, `p` the shell prefix ("m" or "d"). Every card is the same size. #}
 {% with ev=c.event card=c.card %}
 <article class="ev-card{% if card.state == 'past' %} is-past{% endif %}" id="{{ p }}-ev-{{ ev.pk }}" data-ev-card data-p="{{ p }}" data-cap="{{ ev.capacity|default_if_none:'' }}" aria-labelledby="{{ p }}-ev-{{ ev.pk }}-t">
-  <div class="ev-banner{% if c.has_flyer %} has-flyer{% endif %}"><img src="{{ c.banner }}" alt="{{ c.banner_alt }}" loading="lazy"></div>
+  {% if c.has_flyer %}<div class="ev-banner has-flyer"><img src="{{ c.banner }}" alt="{{ c.banner_alt }}" loading="lazy"></div>
+  {% else %}<div class="ev-banner ev-banner-type {{ c.banner_color }}" aria-hidden="true"><span>{{ ev.title }}</span></div>{% endif %}
   <div class="ev-body">
     <div class="ev-top">
       <div class="ev-date" aria-label="{{ c.full_date }}"><span class="ev-dow" aria-hidden="true">{{ c.dow }}</span><span class="ev-day" aria-hidden="true">{{ c.day }}</span></div>
