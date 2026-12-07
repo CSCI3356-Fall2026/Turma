@@ -63,14 +63,15 @@
       <div class="chips wrap" data-tag-selected></div>
     </div>
     {% if recent_tags %}
-    <div class="ev-tag-row">
+    {# Suggestion rows leave out tags that are already selected (#29); events.js keeps them in sync. #}
+    <div class="ev-tag-row" data-tag-suggest>
       <div class="xs muted">Recently used</div>
-      <div class="chips wrap">{% for t in recent_tags %}<button type="button" class="ev-chip" data-tag-chip="{{ t }}" aria-pressed="false">{{ t }}</button>{% endfor %}</div>
+      <div class="chips wrap">{% for t in recent_tags %}<button type="button" class="ev-chip" data-tag-chip="{{ t }}" aria-pressed="false"{% if t in v.tags %} hidden{% endif %}>{{ t }}</button>{% endfor %}</div>
     </div>
     {% endif %}
-    <div class="ev-tag-row">
+    <div class="ev-tag-row" data-tag-suggest>
       <div class="xs muted">Popular</div>
-      <div class="chips wrap">{% for t in popular_tags %}<button type="button" class="ev-chip" data-tag-chip="{{ t }}" aria-pressed="false">{{ t }}</button>{% endfor %}</div>
+      <div class="chips wrap">{% for t in popular_tags %}<button type="button" class="ev-chip" data-tag-chip="{{ t }}" aria-pressed="false"{% if t in v.tags %} hidden{% endif %}>{{ t }}</button>{% endfor %}</div>
     </div>
     <div class="ev-tag-row">
       <label class="ev-tag-search">{% icon "search" %}<input type="search" placeholder="Search all tags" data-tag-search aria-label="Search all tags" autocomplete="off"></label>
@@ -136,9 +137,11 @@
   </div>
 </form>
 {% if can_delete %}
-<form class="ev-delete" method="post" action="/events/{{ ev.pk }}/delete" data-ajax data-ev-form="delete">{% csrf_token %}
+{# Deleting sits apart from Save, under a divider, so it can't be hit by mistake (#29). #}
+<form class="ev-delete" method="post" action="/events/{{ ev.pk }}/delete" data-ajax data-ev-form="delete" aria-labelledby="{{ p }}-danger-t">{% csrf_token %}
   <input type="hidden" name="next" value="/events">
-  <button type="button" class="btn sm danger" data-ev-delete-ask>Delete event</button>
+  <div class="xs muted ev-danger-t" id="{{ p }}-danger-t">Danger zone</div>
+  <button type="button" class="link ev-delete-link" data-ev-delete-ask>Delete event</button>
   <div class="ev-delete-confirm" data-ev-delete-confirm hidden role="group" aria-label="Confirm delete">
     <span class="sm">Delete this event? Everyone who RSVP’d or is on the waitlist loses their spot.</span>
     <div class="row"><button type="button" class="btn sm ghost" data-ev-delete-keep>Keep it</button><button type="submit" class="btn sm danger">Delete event</button></div>

@@ -329,6 +329,18 @@ class FormTests(EventTestBase):
         ev = Event.objects.get(pk=r["event_id"])
         self.assertEqual((ev.title, ev.capacity, ev.interest_tags), ("Pickup soccer", 20, ["Sports"]))
 
+    def test_edit_form_hides_selected_tags_and_separates_delete(self):
+        """Issue #29: selected tags aren't repeated under Recently used, and Delete sits apart."""
+        ev = make(self.me, interest_tags=["Anime", "Comics"])
+        html = self.client.get(f"/events/{ev.pk}/edit").content.decode()
+        recent = html[html.index("Recently used"):html.index(">Popular<")]
+        self.assertIn('data-tag-chip="Anime" aria-pressed="false" hidden', recent)
+        self.assertIn('data-tag-chip="Comics" aria-pressed="false" hidden', recent)
+        delete = html[html.index('class="ev-delete"'):]
+        self.assertLess(html.index("Save changes"), html.index('class="ev-delete"'))  # after the form, not beside Save
+        self.assertIn("Danger zone", delete)
+        self.assertIn('class="link ev-delete-link" data-ev-delete-ask', delete)
+
     def test_errors_come_back_per_field(self):
         r = self.client.post("/events/create", {"title": "", "location": "", "visibility": "public"}, **FETCH)
         self.assertEqual(r.status_code, 400)
