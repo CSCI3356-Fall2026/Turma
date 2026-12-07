@@ -100,6 +100,14 @@ class PostAndEditTests(PageBase):
         data = {**fields(**over), "photos": files if files is not None else [photo(), photo("b.jpg", content_type="image/jpeg")]}
         return self.client.post("/market/new", data, **AJAX)
 
+    def test_item_checker_refuses_with_the_field(self):
+        r = self.post_new(title="W E E D, 1/8")
+        self.assertEqual(r.status_code, 400)
+        body = r.json()
+        self.assertEqual((body["ok"], body["field"]), (False, "title"))
+        self.assertIn("Drugs, drug gear and prescription medicine aren’t allowed", body["error"])
+        self.assertFalse(Listing.objects.filter(title__icontains="weed").exists())
+
     def test_form_options(self):
         data = self.get("/market/new")
         self.assertEqual(data["template"], "market/form.html")

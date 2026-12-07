@@ -25,6 +25,7 @@ from messaging.models import Message, Thread
 from messaging.services import dm_with, send
 from core.constants import SAFE_SPOTS
 
+from . import moderation
 from .models import AVAILABLE, CATEGORIES, SOLD, Listing, ListingPhoto, SavedListing
 
 TITLE_MAX, DESCRIPTION_MAX, SUFFIX_MAX = 60, 1000, 20
@@ -129,6 +130,11 @@ def clean_fields(fields: dict) -> dict:
         raise ListingError("description", f"Keep the description under {DESCRIPTION_MAX:,} characters.")
     if spot not in SAFE_SPOTS:
         raise ListingError("meetup_spot", "Pick a campus meetup spot.")
+    # Items that aren't allowed (weapons, drugs, …) are refused here, before anything is saved,
+    # for new listings and edits alike (market/moderation.py).
+    problem = moderation.check({"title": title, "description": description, "price_suffix": suffix})
+    if problem:
+        raise ListingError(problem.field, problem.message)
     return {"title": title, "description": description, "price": price, "price_suffix": suffix,
             "category": category, "meetup_spot": spot}
 
