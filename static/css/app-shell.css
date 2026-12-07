@@ -270,3 +270,17 @@ label.row input[type=checkbox]{width:18px;height:18px;min-height:0;margin:0;acce
   }
   .d-shell .ev-empty .btn{align-self:center}
 }
+
+/* List rows (#39): a name and its verified check never split, and the line under it stays one line. */
+.item .who{display:flex;align-items:center;gap:4px;min-width:0}
+.item .who>a,.item .who>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .who .vt{flex:none}
+.item .one-line{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.item .m-time{flex:none;align-self:flex-start;margin-top:2px}
+.req-acts{gap:8px;flex:none}
+/* Narrow screens: Accept / Decline drop below the text instead of squeezing it. */
+@media(max-width:480px){
+  .req-row{flex-wrap:wrap}
+  .req-row>.grow{flex-basis:calc(100% - 52px)}
+  .req-row>.req-acts{flex-basis:100%;padding-left:52px}
+}

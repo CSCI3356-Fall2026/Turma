@@ -62,6 +62,16 @@ class InboxTests(Base):
         self.assertContains(r, 'id="d-msg-pane" data-k="dm"')
         self.assertContains(r, 'id="d-msg-pane-idle" hidden')
 
+    def test_mobile_rows_keep_the_check_with_the_name_and_show_times(self):
+        """Issue #39: mobile inbox rows show the time; request rows don't split the name and check."""
+        r = self.client.get("/messages")
+        self.assertContains(r, 'class="xs muted m-time"')
+        r = self.client.get("/connections")
+        self.assertContains(r, 'class="item card pad req-row"')
+        self.assertContains(r, '<b class="who"><a href="/u/u_dana">')
+        self.assertContains(r, 'class="row req-acts"')
+        self.assertNotContains(r, "Received request row")  # the template comment never shows
+
     def test_no_banner_without_requests(self):
         Connection.objects.filter(to_user=self.jordan, status="pending").delete()
         r = self.client.get("/messages")
