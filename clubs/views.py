@@ -20,6 +20,7 @@ from django.views.decorators.http import require_POST
 
 from accounts.models import User
 from accounts.services import ServiceError, blocked_ids
+from core.clock import now
 from . import actions
 from . import services as svc
 from .models import Club, ClubMessage, Membership
@@ -103,6 +104,7 @@ def chat(request: HttpRequest, club_id: str) -> HttpResponse:
             return HttpResponseRedirect(f"/clubs/{club.pk}/chat")
     elif request.method != "GET":
         return HttpResponse(status=405)
+    club.memberships.filter(user=request.user).update(chat_read_at=now())
     chat_messages = club.chat_messages.exclude(sender_id__in=blocked_ids(request.user)).select_related("sender")
     return render(request, "clubs/chat.html", {"club": club, "chat_messages": chat_messages, "error": error}, status=400 if error else 200)
 

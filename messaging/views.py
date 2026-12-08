@@ -145,8 +145,8 @@ def inbox(request: HttpRequest) -> HttpResponse:
         ctx["pending"] = acc.received_requests(me).count()
         return render(request, "messaging/inbox.html", ctx)
     ctx.update(_list_ctx(me))
-    if ctx["rows"]:
-        first = ctx["rows"][0]
+    first = next((r for r in ctx["rows"] if r.thread), None)  # club chats open on their own page
+    if first:
         ctx.update(_thread_ctx(me, first.thread))
         ctx["selected_id"] = first.thread.pk
         ctx["auto_read"] = first.unread > 0  # desktop shows it, so the page marks it read there

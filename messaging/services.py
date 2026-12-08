@@ -78,8 +78,8 @@ def unread_count(me: User, t: Thread) -> int:
 
 
 def unread_thread_count(me: User) -> int:
-    """Dock badge / header dot: number of threads with unread messages."""
-    return sum(1 for t in threads_for(me) if unread_count(me, t) > 0)
+    """Dock badge / header dot: number of conversations (club chats included) with unread messages."""
+    return sum(1 for r in rows_for(me) if r.unread)
 
 
 def mark_read(me: User, t: Thread) -> None:
@@ -130,7 +130,7 @@ def set_muted(me: User, t: Thread, muted: bool) -> None:
 
 @dataclass
 class ThreadRow:
-    thread: Thread
+    thread: Thread | None  # None for a club chat, which lives in the clubs app
     title: str
     initials: str
     color: str
@@ -168,9 +168,32 @@ def thread_row(me: User, t: Thread) -> ThreadRow:
     )
 
 
+def club_rows(me: User) -> list[ThreadRow]:
+    """The chats of clubs I'm in, as inbox rows. Clicking one opens the club chat page (issue #58)."""
+    from core.fmt import first_name
+    from clubs.models import Membership
+
+    hidden = blocked_ids(me)
+    rows = []
+    for ms in Membership.objects.filter(user=me).select_related("club"):
+        club = ms.club
+        msgs = club.chat_messages.exclude(sender_id__in=hidden)
+        m = msgs.select_related("sender").last()
+        if m is None:
+            continue
+        unread = msgs.exclude(sender=me)
+        if ms.chat_read_at:
+            unread = unread.filter(created_at__gt=ms.chat_read_at)
+        preview = m.text if m.sender_id == me.pk else f"{first_name(m.sender.name)}: {m.text}"
+        rows.append(ThreadRow(None, club.name, club.initials, club.color, club.photo_url, False, preview, m.text,
+                              unread.count(), "group", f"/clubs/{club.pk}/chat", m.created_at))
+    return rows
+
+
 def rows_for(me: User, kind: str = "all") -> list[ThreadRow]:
-    """Filter direct and group conversations."""
-    rows = [thread_row(me, t) for t in threads_for(me)]
+    """Filter direct, group and club conversations, newest first."""
+    rows = [thread_row(me, t) for t in threads_for(me)] + club_rows(me)
+    rows.sort(key=lambda r: r.last_at or r.thread.created_at, reverse=True)
     if kind in ("dm", "group"):
         rows = [r for r in rows if r.filter_kind == kind]
     return rows
