@@ -437,9 +437,17 @@ def rsvp(me: User, ev: Event) -> str:
             return "waitlist"
         if ev.capacity is not None and ev.rsvps.count() >= ev.capacity:
             WaitlistEntry.objects.create(event=ev, user=me)
+            _notify_host(ev, me, f"{me.name} joined the waitlist for {ev.title}")
             return "waitlist"
         RSVP.objects.create(event=ev, user=me)
+        _notify_host(ev, me, f"{me.name} is going to {ev.title}")
         return "going"
+
+
+def _notify_host(ev: Event, student: User, text: str) -> None:
+    """Tell the event's creator about a new RSVP or waitlist entry (spec §8). Names the student as
+    "First L." only; notify() skips blocked pairs and the creator's own actions."""
+    notify(ev.created_by, "event_rsvp", text, href=f"/events/{ev.pk}", actor=student)
 
 
 def cancel_rsvp(me: User, ev: Event) -> User | None:

@@ -77,11 +77,12 @@ connections.
 
 ## Notifications
 
-Students are notified of connection requests (and accepted requests) and new messages. In
-**Settings → Notifications** each type is delivered **In-app**, by **Email**, or **Both**.
-Connection requests default to Both and are emailed immediately; messages default to In-app.
-The bell shows an unread count on every page; opening a notification marks it read and goes to
-the requests page or the conversation. Notifications name people as "First L." only and never
+Students are notified of connection requests (and accepted requests), new messages, and RSVPs
+and waitlist joins on events they created. In **Settings → Notifications** each type is
+delivered **In-app**, by **Email**, or **Both**. Connection requests default to Both and are
+emailed immediately; messages and events default to In-app. The bell shows an unread count on
+every page; opening a notification marks it read and goes to the requests page, the
+conversation or the event. Notifications name people as "First L." only and never
 include message text or anything limited to connections.
 
 Every email is saved before it is sent. Failed sends are logged, kept as "failed" rows in the
