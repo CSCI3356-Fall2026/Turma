@@ -5,6 +5,7 @@
   <a class="side-link" href="/profile">{% icon "user" %}<span>View profile</span></a>
   <a class="side-link" href="/dashboard">{% icon "chart" %}<span>Your dashboard</span></a>
   <a class="side-link" href="/settings">{% icon "gear" %}<span>Settings</span></a>
+  <button type="button" class="side-link" data-mode-toggle aria-pressed="false" style="width:100%;background:none;border:0;font:inherit;font-weight:600">{% icon "moon" %}<span>Dark mode</span></button>
   <form method="post" action="/signout">{% csrf_token %}
     <button class="side-link" style="width:100%;background:none;border:0;font:inherit;font-weight:600;color:var(--danger)">{% icon "arrow" %}<span>Sign out</span></button>
   </form>

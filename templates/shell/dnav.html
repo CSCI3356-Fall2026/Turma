@@ -2,7 +2,7 @@
 <div class="dnav">
   <span class="sp"></span>
   <button type="button" class="iconbtn" data-open="d-notifs" aria-label="Notifications{% if shell.unread_notifications %}, {{ shell.unread_notifications }} unread{% endif %}" aria-haspopup="dialog" aria-expanded="false">{% icon "bell" %}{% include "shell/bell_count.html" %}</button>
-  <a class="iconbtn" href="/settings" aria-label="Settings">{% icon "gear" %}</a>
+  <button type="button" class="iconbtn" data-mode-toggle aria-label="Dark mode" aria-pressed="false"><span class="mode-light">{% icon "sun" %}</span><span class="mode-dark">{% icon "moon" %}</span></button>
   <button type="button" class="iconbtn plain" data-open="d-account" aria-label="Account menu" aria-haspopup="menu" aria-expanded="false" style="padding:0"><span data-me-av style="display:contents">{% avatar me %}</span></button>
 </div>
 <div class="ndrop" id="d-account" hidden style="width:240px">{% include "shell/account_menu.html" %}</div>

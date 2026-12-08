@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#8A1F2F">
+  <script>document.documentElement.dataset.mode = localStorage.getItem("mode") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");</script>
   <title>{% block title %}Turma{% endblock %} · Turma</title>
   <link rel="stylesheet" href="{% asset 'css/turma.css' %}">
   <link rel="preconnect" href="https://fonts.googleapis.com">

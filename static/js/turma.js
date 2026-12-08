@@ -637,5 +637,18 @@
     }, 30000);
   });
 
+  /* DARK MODE  <button data-mode-toggle> flips <html data-mode="light|dark">; the choice is saved in this browser.
+     base.html sets it before the page draws (saved choice, else the device setting). */
+  const showMode = () => document.querySelectorAll("[data-mode-toggle]").forEach((b) =>
+    b.setAttribute("aria-pressed", String(document.documentElement.dataset.mode === "dark")));
+  showMode();
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("[data-mode-toggle]")) return;
+    const mode = document.documentElement.dataset.mode === "dark" ? "light" : "dark";
+    document.documentElement.dataset.mode = mode;
+    localStorage.setItem("mode", mode);
+    showMode();
+  });
+
   window.Turma = { toast, setUnread, open: (id) => open(document.getElementById(id), null), close: () => close(true) };
 })();
