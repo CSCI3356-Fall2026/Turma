@@ -33,9 +33,22 @@ class PresetTests(SimpleTestCase):
         twelve = sel("range=12m").period
         self.assertEqual((twelve.first, twelve.last), (date(2024, 10, 18), TODAY))
         sem = sel("range=semester").period
-        self.assertEqual((sem.first, sem.label), (date(2025, 8, 15), "Fall 2025 so far"))
+        self.assertEqual((sem.first, sem.last, sem.label), (date(2025, 8, 1), TODAY, "Fall 2025 so far"))
         self.assertEqual(sel("range=semester", today=date(2026, 3, 2)).period.first, date(2026, 1, 1))
-        self.assertEqual(sel("range=semester", today=date(2026, 7, 1)).period.label, "Summer 2026 so far")
+        # Over the summer: the Spring that just ended, all of it.
+        summer = sel("range=semester", today=date(2026, 7, 1)).period
+        self.assertEqual((summer.first, summer.last, summer.label), (date(2026, 1, 1), date(2026, 6, 1), "Spring 2026"))
+        # Fall runs to Dec 31, so there's no gap before Spring.
+        winter = sel("range=semester", today=date(2025, 12, 28)).period
+        self.assertEqual((winter.first, winter.last, winter.label), (date(2025, 8, 1), date(2025, 12, 28), "Fall 2025 so far"))
+        self.assertEqual(sel("range=semester", today=date(2025, 12, 31)).period.label, "Fall 2025")
+
+    def test_school_year(self):
+        y = sel("range=schoolyear").period
+        self.assertEqual((y.first, y.last, y.label), (date(2025, 8, 1), TODAY, "2025–26 school year so far"))
+        self.assertEqual(sel("range=schoolyear", today=date(2026, 3, 2)).period.first, date(2025, 8, 1))
+        summer = sel("range=schoolyear", today=date(2026, 7, 1)).period
+        self.assertEqual((summer.first, summer.last), (date(2025, 8, 1), date(2026, 6, 1)))
 
     def test_all_time_starts_at_earliest_and_never_compares(self):
         s = sel("range=all&compare=prev", earliest=date(2025, 9, 1))
@@ -92,11 +105,54 @@ class ComparisonTests(SimpleTestCase):
         self.assertEqual(s.compare_phrase, "vs. the same dates last year")
         self.assertEqual(p.year_earlier(date(2024, 2, 29)), date(2023, 2, 28))
 
-    def test_semester_compares_with_last_year_by_default(self):
-        s = sel("range=semester")
-        self.assertEqual(s.compare_mode, "year")
-        self.assertEqual(s.compare.first, date(2024, 8, 15))
+    def test_semester_compares_with_the_semester_before(self):
+        s = sel("range=semester")  # Aug 1 .. Oct 17, 2025: 78 days into Fall
+        self.assertEqual(s.compare_mode, "prev")
+        self.assertEqual((s.compare.first, s.compare.last), (date(2025, 1, 1), date(2025, 3, 19)))
+        self.assertEqual(s.compare_phrase, "vs. the first 78 days of Spring 2025")
+        spring = sel("range=semester", today=date(2026, 3, 2))
+        self.assertEqual((spring.compare.first, spring.compare.last), (date(2025, 8, 1), date(2025, 9, 30)))
+        late = sel("range=semester", today=date(2025, 12, 28))  # 150 days into Fall
+        self.assertEqual((late.compare.first, late.compare.last), (date(2025, 1, 1), date(2025, 5, 30)))
+        # Once a semester is over, the whole one before it.
+        done = sel("range=semester", today=date(2025, 12, 31))
+        self.assertEqual((done.compare.first, done.compare.last, done.compare.label),
+                         (date(2025, 1, 1), date(2025, 6, 1), "Spring 2025"))
+        spring_done = sel("range=semester", today=date(2026, 6, 1))
+        self.assertEqual((spring_done.compare.first, spring_done.compare.last, spring_done.compare.label),
+                         (date(2025, 8, 1), date(2025, 12, 31), "Fall 2025"))
         self.assertEqual(sel("range=semester&compare=none").compare, None)
+        self.assertEqual(sel("range=semester&compare=year").compare.first, date(2024, 8, 1))
+
+    def test_school_year_compares_with_the_year_before(self):
+        s = sel("range=schoolyear")
+        self.assertEqual((s.compare.first, s.compare.last), (date(2024, 8, 1), date(2024, 10, 17)))
+        done = sel("range=schoolyear", today=date(2026, 7, 1))
+        self.assertEqual((done.compare.first, done.compare.last, done.compare.label),
+                         (date(2024, 8, 1), date(2025, 6, 1), "2024–25 school year"))
+
+    def test_custom_comparison_dates(self):
+        s = sel("range=custom&from=2025-09-01&to=2025-09-30&compare=custom&cfrom=2025-03-01&cto=2025-03-15")
+        self.assertEqual((s.compare_mode, s.compare.first, s.compare.last), ("custom", date(2025, 3, 1), date(2025, 3, 15)))
+        self.assertEqual(s.compare_phrase, "vs. Mar 1 – Mar 15, 2025")
+        self.assertEqual(s.params["cfrom"], "2025-03-01")
+        self.assertEqual(s.compare_error, "")
+        # Missing or bad dates: the default comparison, with a message and the input kept.
+        bad = sel("range=custom&from=2025-09-01&to=2025-09-30&compare=custom&cfrom=2025-03-15&cto=2025-03-01")
+        self.assertIn("start before it ends", bad.compare_error)
+        self.assertEqual((bad.compare_mode, bad.compare.first), ("prev", date(2025, 8, 2)))
+        self.assertEqual(bad.compare_from, "2025-03-15")
+        self.assertIn("Pick both", sel("range=custom&from=2025-09-01&to=2025-09-30&compare=custom").compare_error)
+        # Only with a custom period.
+        self.assertEqual(sel("range=90d&compare=custom&cfrom=2025-03-01&cto=2025-03-15").compare_mode, "prev")
+
+    def test_comparison_buckets_stop_at_a_shorter_comparison(self):
+        s = sel("range=custom&from=2025-09-01&to=2025-09-10&compare=custom&cfrom=2025-03-01&cto=2025-03-05")
+        cur = p.buckets(s.period)
+        prev = p.aligned_buckets(cur, s.compare, s.compare_mode)
+        self.assertEqual((prev[0].first, prev[4].last), (date(2025, 3, 1), date(2025, 3, 5)))
+        moments = [datetime(2025, 3, d, 12, tzinfo=ET) for d in (1, 5, 6, 8)]
+        self.assertEqual(p.count_by_bucket(prev, moments), [1, 0, 0, 0, 1, 0, 0, 0, 0, 0])
 
     def test_change(self):
         self.assertEqual(p.change(12, 8).pct, 50)

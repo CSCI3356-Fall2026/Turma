@@ -4,12 +4,18 @@ buckets a trend chart is drawn in. Pure date logic, all in America/New_York.
 A Period covers whole days, `first` to `last` inclusive; `start` / `end` are the matching
 datetimes (end exclusive, midnight after `last`). Query parameters, as the range form sends them:
 
-    range=30d|90d|semester|12m|all|custom   (default 30d)
+    range=30d|90d|semester|schoolyear|12m|all|custom   (default 30d)
     from=YYYY-MM-DD&to=YYYY-MM-DD           (custom only)
-    compare=prev|year|none                  (default: prev; year for "semester"; none for "all")
+    compare=prev|year|custom|none           (default: prev; none for "all")
+    cfrom=YYYY-MM-DD&cto=YYYY-MM-DD         (compare=custom only, with range=custom)
 
-`prev` compares with the same number of days right before; `year` with the same dates a year
-earlier. Bad input never errors: it falls back to the default with a message to show.
+Semesters are Fall (Aug 1 – Dec 31) and Spring (Jan 1 – Jun 1); a school year runs Aug 1 – Jun 1.
+Over the summer, "this semester" / "this school year" is the one that just ended.
+
+`prev` compares with the same number of days right before; for a semester or school year, with
+the one before it (the same stretch of it while the current one is under way, all of it once the
+current one is over). `year` compares with the same dates a year earlier; `custom` with dates
+of the user's choosing. Bad input never errors: it falls back to the default with a message to show.
 """
 
 from bisect import bisect_right
@@ -20,10 +26,13 @@ from core.fmt import MONTHS, et, start_of_day
 from core.fmt import today as fmt_today
 
 PRESETS = [("30d", "Past 30 days"), ("90d", "Past 90 days"), ("semester", "This semester"),
-           ("12m", "Past 12 months"), ("all", "All time"), ("custom", "Custom")]
+           ("schoolyear", "This school year"), ("12m", "Past 12 months"), ("all", "All time"),
+           ("custom", "Custom")]
 PRESET_KEYS = {k for k, _ in PRESETS}
+TERM_PRESETS = {"semester", "schoolyear"}
 DEFAULT_PRESET = "30d"
-COMPARE_MODES = [("prev", "Previous period"), ("year", "Same dates last year"), ("none", "No comparison")]
+COMPARE_MODES = [("prev", "Previous period"), ("year", "Same dates last year"),
+                 ("custom", "Custom dates"), ("none", "No comparison")]
 COMPARE_KEYS = {k for k, _ in COMPARE_MODES}
 MAX_SPAN_DAYS = 3 * 366  # a custom range can cover at most about 3 years
 ALL_TIME_FALLBACK_DAYS = 3 * 365  # "all" when the caller doesn't say where its data starts
@@ -54,14 +63,39 @@ def range_text(first: date, last: date) -> str:
     return f"{md(first)}, {first.year} – {md(last)}, {last.year}"
 
 
-def semester_of(d: date) -> tuple[str, date]:
-    """BC's term containing d and its first day: Spring (Jan–May), Summer (Jun to mid-Aug) or
-    Fall (mid-Aug to Dec)."""
-    if d.month <= 5:
-        return f"Spring {d.year}", date(d.year, 1, 1)
-    if d < date(d.year, 8, 15):
-        return f"Summer {d.year}", date(d.year, 6, 1)
-    return f"Fall {d.year}", date(d.year, 8, 15)
+@dataclass(frozen=True)
+class Term:
+    """A semester or school year: its name and its first and last days (inclusive)."""
+    name: str
+    first: date
+    last: date
+
+    @property
+    def days(self) -> int:
+        return (self.last - self.first).days + 1
+
+
+def semester_of(d: date) -> Term:
+    """The semester containing d, or over the summer the Spring that just ended: Fall (Aug 1 – Dec 31)
+    or Spring (Jan 1 – Jun 1)."""
+    if d.month >= 8:
+        return Term(f"Fall {d.year}", date(d.year, 8, 1), date(d.year, 12, 31))
+    return Term(f"Spring {d.year}", date(d.year, 1, 1), date(d.year, 6, 1))
+
+
+def school_year_of(d: date) -> Term:
+    """The school year (Aug 1 – Jun 1) containing d, or over the summer the one that just ended."""
+    y = d.year if d.month >= 8 else d.year - 1
+    return Term(f"{y}–{(y + 1) % 100:02d} school year", date(y, 8, 1), date(y + 1, 6, 1))
+
+
+def term_of(preset: str, d: date) -> Term:
+    return school_year_of(d) if preset == "schoolyear" else semester_of(d)
+
+
+def term_before(preset: str, term: Term) -> Term:
+    """The semester or school year right before `term`."""
+    return term_of(preset, term.first - timedelta(days=1))
 
 
 # ---------------------------------------------------------------- periods
@@ -115,6 +149,9 @@ class Selection:
     custom_from: str = ""  # echoed back into the date inputs
     custom_to: str = ""
     error: str = ""
+    compare_from: str = ""  # echoed back into the comparison's date inputs
+    compare_to: str = ""
+    compare_error: str = ""
 
     @property
     def params(self) -> dict[str, str]:
@@ -122,6 +159,8 @@ class Selection:
         out = {"range": self.preset, "compare": self.compare_mode}
         if self.preset == "custom":
             out |= {"from": self.period.first.isoformat(), "to": self.period.last.isoformat()}
+        if self.compare_mode == "custom" and self.compare:
+            out |= {"cfrom": self.compare.first.isoformat(), "cto": self.compare.last.isoformat()}
         return out
 
     @property
@@ -135,9 +174,11 @@ def _preset_period(preset: str, today: date, earliest: date) -> Period:
         return Period(today - timedelta(days=89), today, "Past 90 days")
     if preset == "12m":
         return Period(year_earlier(today) + timedelta(days=1), today, "Past 12 months")
-    if preset == "semester":
-        name, first = semester_of(today)
-        return Period(first, today, f"{name} so far")
+    if preset in TERM_PRESETS:
+        term = term_of(preset, today)
+        if today < term.last:
+            return Period(term.first, today, f"{term.name} so far")
+        return Period(term.first, term.last, term.name)
     if preset == "all":
         return Period(min(earliest, today), today, "All time")
     return Period(today - timedelta(days=29), today, "Past 30 days")
@@ -148,6 +189,33 @@ def _parse_date(value: str) -> date | None:
         return date.fromisoformat((value or "").strip())
     except ValueError:
         return None
+
+
+def term_compare(preset: str, period: Period, today: date) -> Period:
+    """The semester or school year before the selected one: the same number of days from its
+    start while the current one is under way, or all of it once the current one is over."""
+    term = term_of(preset, today)
+    before = term_before(preset, term)
+    if period.last >= term.last:
+        return Period(before.first, before.last, before.name)
+    last = min(before.first + timedelta(days=period.days - 1), before.last)
+    days = (last - before.first).days + 1
+    return Period(before.first, last, f"the first {days} days of {before.name}")
+
+
+def _custom_compare(raw_from: str, raw_to: str, today: date) -> tuple[Period | None, str]:
+    """The comparison dates the user typed, or None and what's wrong with them."""
+    first, last = _parse_date(raw_from), _parse_date(raw_to)
+    if first is None or last is None:
+        return None, "Pick both comparison dates."
+    if first > last:
+        return None, "The comparison has to start before it ends."
+    if first > today:
+        return None, "Pick comparison dates that have already started."
+    last = min(last, today)
+    if (last - first).days + 1 > MAX_SPAN_DAYS:
+        return None, "A comparison can cover up to 3 years."
+    return Period(first, last, range_text(first, last)), ""
 
 
 def parse_range(params, *, today: date | None = None, earliest: date | None = None) -> Selection:
@@ -179,13 +247,26 @@ def parse_range(params, *, today: date | None = None, earliest: date | None = No
     else:
         period = _preset_period(preset, today, earliest)
 
-    default_mode = {"semester": "year", "all": "none"}.get(preset, "prev")
+    default_mode = "none" if preset == "all" else "prev"
     mode = params.get("compare") or default_mode
-    if mode not in COMPARE_KEYS or preset == "all":
+    if mode not in COMPARE_KEYS or preset == "all" or (mode == "custom" and preset != "custom"):
         mode = default_mode
-    return Selection(preset, period, mode, previous(period, mode),
+    raw_cfrom, raw_cto = params.get("cfrom", ""), params.get("cto", "")
+    compare_error = ""
+    if mode == "custom":
+        compare, compare_error = _custom_compare(raw_cfrom, raw_cto, today)
+        if compare is None:
+            mode = "prev"
+    if mode == "prev" and preset in TERM_PRESETS:
+        compare = term_compare(preset, period, today)
+    elif mode != "custom":
+        compare = previous(period, mode)
+    return Selection(preset, period, mode, compare,
                      custom_from=raw_from if preset == "custom" or error else "",
-                     custom_to=raw_to if preset == "custom" or error else "", error=error)
+                     custom_to=raw_to if preset == "custom" or error else "", error=error,
+                     compare_from=raw_cfrom if preset == "custom" or error else "",
+                     compare_to=raw_cto if preset == "custom" or error else "",
+                     compare_error=compare_error)
 
 
 # ---------------------------------------------------------------- buckets for trend charts
@@ -239,7 +320,9 @@ def buckets(period: Period, unit: str | None = None) -> list[Bucket]:
 
 def aligned_buckets(current: list[Bucket], compare: Period, mode: str) -> list[Bucket]:
     """The comparison period cut to line up with `current`, bucket for bucket, so the two series
-    can be drawn on one chart: shifted back by the period length ("prev") or a year ("year")."""
+    can be drawn on one chart: shifted back a year ("year") or so the two start together (any
+    other mode). A comparison shorter than the period leaves the last buckets empty; a longer one
+    has its tail left off the chart (its totals still count it)."""
     if not current:
         return []
     if mode == "year":
@@ -250,7 +333,8 @@ def aligned_buckets(current: list[Bucket], compare: Period, mode: str) -> list[B
 
         def shift(d: date) -> date:
             return d - delta
-    return [Bucket(shift(b.first), shift(b.last), b.label) for b in current]
+    # A bucket past the comparison's end gets last < first, so nothing falls in it.
+    return [Bucket(shift(b.first), min(shift(b.last), compare.last), b.label) for b in current]
 
 
 def bucket_index(bucket_list: list[Bucket], dt: datetime | date) -> int | None:

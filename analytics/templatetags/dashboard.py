@@ -36,6 +36,7 @@ def range_form(sel, keep=None, today=None, filters=None):
         "clear": urlencode({**sel.params, **keep}),
         "sel": sel,
         "shown_preset": "custom" if sel.error else sel.preset,
+        "shown_compare": "custom" if sel.compare_error else sel.compare_mode,
         "presets": PRESETS,
         "compare_modes": COMPARE_MODES,
         "keep": keep,

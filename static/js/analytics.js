@@ -1,7 +1,8 @@
 /* Dashboard behaviors (templates/analytics). Plain JavaScript; every page works without it.
  *
  *  RANGE FORM  <form data-range-form>: choosing a period, comparison or filter reloads at once, except
- *              "Custom", which reveals the date fields and waits for Apply.
+ *              "Custom", which reveals the date fields and waits for Apply. With a custom period the
+ *              comparison can be custom dates too (its own fields, also waiting for Apply).
  *  TREND       <figure data-trend>: a crosshair snaps to the nearest bucket and a readout lists
  *              the value (and the comparison's). Values come from the hit columns' data-* and are
  *              inserted with textContent.
@@ -14,9 +15,18 @@
     var range = form.querySelector("select[name=range]");
     var custom = form.querySelector(".an-custom");
     var apply = form.querySelector(".an-apply");
+    var compare = form.querySelector("select[name=compare]");
+    var customCompare = form.querySelector(".an-custom-compare");
+    var compareOpt = compare && compare.querySelector("option[value=custom]");
+    // "Custom dates" to compare with is offered only alongside a custom period.
     function sync() {
       var isCustom = range.value === "custom";
       custom.hidden = !isCustom;
+      if (compareOpt) {
+        compareOpt.hidden = compareOpt.disabled = !isCustom;
+        if (!isCustom && compare.value === "custom") compare.value = "prev";
+      }
+      if (customCompare) customCompare.hidden = !(isCustom && compare && compare.value === "custom");
       if (isCustom) apply.removeAttribute("data-auto"); else apply.setAttribute("data-auto", "");
       return isCustom;
     }
@@ -36,9 +46,10 @@
         if (range.value !== "custom") form.requestSubmit ? form.requestSubmit() : form.submit();
       });
     });
-    var compare = form.querySelector("select[name=compare]");
     if (compare) compare.addEventListener("change", function () {
-      if (range.value !== "custom") form.requestSubmit ? form.requestSubmit() : form.submit();
+      sync();
+      if (compare.value === "custom") { var cf = customCompare && customCompare.querySelector("input"); if (cf) cf.focus(); }
+      else if (range.value !== "custom") form.requestSubmit ? form.requestSubmit() : form.submit();
     });
   }
 
