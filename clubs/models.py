@@ -57,6 +57,7 @@ class Membership(models.Model):
     role = models.CharField(max_length=10, choices=ROLE_CHOICES, default=MEMBER)
     title = models.CharField(max_length=40, blank=True, default="")  # "Treasurer"
     joined_at = models.DateTimeField(default=now)
+    chat_read_at = models.DateTimeField(null=True, blank=True)  # last time they opened the club chat (unread in Messages)
 
     class Meta:
         ordering = ["joined_at", "pk"]

@@ -93,3 +93,17 @@ input:focus, select:focus, textarea:focus { border-color: var(--text); }
 .iconbtn.plain:hover { background: var(--chip); }
 .side-link:hover:not(.on) { background: var(--hover); }
 @media (prefers-reduced-motion: reduce) { .btn, .chip, .iconbtn, .side-link, .seg button, .dock-pill { transition: none; } }
+
+/* ---------- dark mode (html[data-mode=dark], set by base.html and the sun button) ---------- */
+.mode-dark { display: none; }
+.iconbtn[data-mode-toggle][aria-pressed=true] { background: none; color: inherit; }
+[data-mode=dark] .mode-light { display: none; }
+[data-mode=dark] .mode-dark { display: contents; }
+[data-mode=dark], [data-mode=dark] [data-theme] {
+  color-scheme: dark;
+  --bg: #141012; --card: #1F191B; --text: #F2ECEE; --muted: #B0A6AA; --line: #3A3033;
+  --chip: #2A2225; --hover: #2A2225; --gold-soft: #3A2E12; --gold-ink: #F0CC6E;
+  --accent: #C94A5C;
+}
+[data-mode=dark] body { background: var(--bg); color: var(--text); }
+[data-mode=dark] .logo { color: var(--text); }

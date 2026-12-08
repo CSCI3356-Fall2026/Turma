@@ -2,7 +2,7 @@
 Django settings for Turma — the verified social platform for Boston College students.
 
 Local development defaults live here. Anything secret or environment-specific is read
-from environment variables (see .env).
+from environment variables (see .env.example for local development).
 """
 
 import os
@@ -13,8 +13,9 @@ from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-# The shared Google sign-in client and optional settings live in .env (committed so a fresh clone works).
-load_dotenv(BASE_DIR / ".env")
+# Vercel supplies its own settings. Use an untracked .env for local development.
+if os.environ.get("VERCEL") != "1":
+    load_dotenv(BASE_DIR / ".env")
 
 SECRET_KEY = os.environ.get(
     "DJANGO_SECRET_KEY",
@@ -125,7 +126,7 @@ SESSION_COOKIE_AGE = 60 * 60 * 24 * 30
 
 # --- Turma ---------------------------------------------------------------
 
-# Google sign-in (OAuth 2.0 / OpenID Connect). Both come from .env; see docs/google-auth.md.
+# Google sign-in (OAuth 2.0 / OpenID Connect). See docs/google-auth.md.
 GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
 GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
 

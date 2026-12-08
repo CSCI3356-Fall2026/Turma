@@ -67,6 +67,10 @@ Used by /messages (most recent thread selected) and /messages/<id>.
 <div class="stack msg-idle" id="d-msg-pane-idle" hidden style="padding:20px;align-items:center;justify-content:center;text-align:center">
   <p class="sm muted" style="margin:0">Select a conversation</p>
 </div>
+{% elif rows %}{# only club chats, which open on their own page #}
+<div class="stack msg-idle" style="padding:20px;align-items:center;justify-content:center;text-align:center">
+  <p class="sm muted" style="margin:0">Select a conversation</p>
+</div>
 {% else %}
 <div class="stack" style="padding:20px;gap:12px;align-items:center;justify-content:center;text-align:center">
   <p class="sm muted" style="margin:0">No conversations yet. Connect with people to start messaging.</p>

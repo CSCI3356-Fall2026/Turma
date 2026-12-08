@@ -98,6 +98,22 @@ class ClubPageTests(ClubBase):
         self.client.force_login(self.sam)
         self.assertEqual(self.client.post(self.url("/chat"), {"text": "   "}).status_code, 400)
 
+    def test_club_chat_shows_in_messages_with_unread(self):
+        """Issue #58: club chats are listed in Messages, unread until the member opens the chat."""
+        from messaging import services as msg
+
+        self.client.force_login(self.sam)
+        self.client.post(self.url("/chat"), {"text": "Screening Friday"})
+        [row] = [r for r in msg.rows_for(self.maya) if r.href == self.url("/chat")]
+        self.assertEqual((row.title, row.unread, row.filter_kind), ("Heights Film Society", 1, "group"))
+        self.assertEqual(msg.unread_thread_count(self.maya), 1)
+        self.client.force_login(self.maya)
+        self.assertContains(self.client.get("/messages"), "Screening Friday")
+        self.client.get(self.url("/chat"))
+        self.assertEqual(msg.unread_thread_count(self.maya), 0)
+        self.assertEqual(msg.rows_for(self.sam)[0].unread, 0)  # your own message isn't unread
+        self.assertFalse([r for r in msg.rows_for(self.riley) if r.href == self.url("/chat")])  # not a member
+
     def test_club_page_lists_only_visible_upcoming_club_events(self):
         from events.tests import make, later
         from datetime import timedelta

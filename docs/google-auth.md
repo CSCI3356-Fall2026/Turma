@@ -38,7 +38,7 @@ verified `@bc.edu` accounts get in. This page explains the flow, the code and th
 | `accounts/services.py` | `sign_in_with_google_profile()` makes the final decision: all of `@bc.edu`, `email_verified` and `hd == "bc.edu"` must be true. Otherwise it returns "blocked" and stores nothing. Otherwise it finds the student, or creates a new one who then goes through onboarding. |
 | `accounts/urls.py` | The two routes: `/auth/google/login` and `/auth/google/callback`. |
 | `core/middleware.py` | Lets signed-out visitors reach `/auth/…`; everything else requires sign-in. |
-| `turma/settings.py` | Reads `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from `.env`. |
+| `turma/settings.py` | Reads `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` from the environment. Local development can use an untracked `.env`. |
 | `accounts/testing.py`, `accounts/test_google.py` | Tests that simulate Google, so they run without the internet. |
 
 ## Security checks (and what each one stops)
@@ -54,10 +54,9 @@ verified `@bc.edu` accounts get in. This page explains the flow, the code and th
 | Blocked accounts aren't saved | Keeping data about people who can't use Turma |
 | `login()` starts a new session | Session fixation |
 
-**About the committed secret.** `.env` (Client ID and secret) is committed on purpose. Turma runs locally
-for a class, and the grader has to be able to clone it and sign in. The secret only lets someone run
-*a copy of Turma*; it gives no access to anyone's Google account, and every check above still applies.
-If the repo ever becomes public, create a new client and stop committing `.env`.
+**Rotate the previously committed secret.** Add a replacement secret in Google Cloud Console,
+update `GOOGLE_CLIENT_SECRET` in Vercel Production and redeploy. After verifying BC sign-in on
+the new deployment, revoke the old secret. Earlier Git revisions still contain it.
 
 ## Setup
 
@@ -68,6 +67,7 @@ If the repo ever becomes public, create a new client and stop committing `.env`.
    project), so the `@bc.edu` check happens in `accounts/services.py`.
 2. **Clients → Create client → Web application**, with these Authorized redirect URIs:
    `http://localhost:8000/auth/google/callback` and `http://127.0.0.1:8000/auth/google/callback`.
-3. Paste the Client ID and Client secret into `.env` and commit it.
+3. For local OAuth, copy `.env.example` to `.env` and set the development client ID and secret.
+   For a local demo without OAuth, run `python manage.py seed` and visit `/dev/login` on localhost.
 4. Optional, for demos: `python manage.py seed --as you@bc.edu --name "Your N."` gives the demo
    student's clubs, RSVPs, connections and messages to your account.
