@@ -821,3 +821,95 @@ class EventPageLayoutTests(EventTestBase):
         html = self.page_for(self.me, club_ev)
         self.assertIn(f'class="item ev-host-row" href="/clubs/{club.pk}"', html)
         self.assertIn(f"Club · posted by {self.host.name}", html)
+
+
+class ConnectionsGoingCardTests(EventTestBase):
+    """#54: event cards show the viewer's connections who are going, without a query per card."""
+
+    def setUp(self):
+        super().setUp()
+        self.pals = [student(f"pal{i}", f"Pal{i} P.") for i in range(5)]
+        for u in self.pals:
+            Connection.objects.create(from_user=self.me, to_user=u, status="accepted")
+
+    def view(self, ev):
+        from events.cards import card_view
+
+        return card_view(self.me, ev)
+
+    def going(self, ev, *users, minutes_apart=1):
+        start = svc.now()
+        for i, u in enumerate(users):
+            RSVP.objects.create(event=ev, user=u, created_at=start + timedelta(minutes=i * minutes_apart))
+
+    def test_no_connections_going_shows_nothing(self):
+        ev = make(self.host)
+        self.going(ev, self.stranger)
+        c = self.view(ev)
+        self.assertEqual((c.friends, c.friends_more, c.friends_line), ([], 0, ""))
+        self.client.force_login(self.me)
+        self.assertNotIn('class="ev-friends"', self.client.get("/").content.decode())
+
+    def test_one_connection(self):
+        ev = make(self.host)
+        self.going(ev, self.pals[0])
+        c = self.view(ev)
+        self.assertEqual(c.friends, [self.pals[0]])
+        self.assertEqual(c.friends_line, "Pal0 P. is going")
+
+    def test_three_newest_first_and_more(self):
+        ev = make(self.host)
+        self.going(ev, *self.pals)  # pal4 RSVP'd last
+        c = self.view(ev)
+        self.assertEqual(c.friends, [self.pals[4], self.pals[3], self.pals[2]])
+        self.assertEqual(c.friends_more, 2)
+        self.assertEqual(c.friends_line, "Pal4 P. and 4 other connections going")
+        two = make(self.host)
+        self.going(two, self.pals[0], self.pals[1])
+        self.assertEqual(self.view(two).friends_line, "Pal1 P. and 1 other connection going")
+
+    def test_blocked_waitlisted_and_self_never_appear(self):
+        from accounts.services import block
+
+        ev = make(self.host, capacity=3)
+        self.going(ev, self.me, self.pals[0], self.pals[1])
+        WaitlistEntry.objects.create(event=ev, user=self.pals[2])
+        block(self.me, self.pals[1])
+        c = self.view(ev)
+        self.assertEqual(c.friends, [self.pals[0]])
+        self.assertEqual(c.friends_line, "Pal0 P. is going")
+
+    def test_cards_render_the_stack(self):
+        ev = make(self.host, title="Open mic")
+        self.going(ev, *self.pals)
+        self.client.force_login(self.me)
+        html = self.client.get("/").content.decode()
+        self.assertIn('<span class="av s ev-stack-more">+2</span>', html)
+        self.assertIn("Pal4 P. and 4 other connections going", html)
+
+    def test_queries_do_not_grow_with_the_number_of_cards(self):
+        from django.db import connection
+        from django.test.utils import CaptureQueriesContext
+
+        from clubs import services as clubs
+        from events.cards import card_views
+
+        club = clubs.create_club(self.host, name="Chess Club", category="Games & fandom", description="Chess.")
+
+        def count(n):
+            Event.objects.all().delete()
+            for i in range(n):
+                ev = make(self.host if i % 2 else self.stranger, title=f"E{i}", capacity=2,
+                          host_club_id=club.pk if i % 3 == 0 else None)
+                self.going(ev, self.pals[i % 5], self.pals[(i + 1) % 5])
+                WaitlistEntry.objects.create(event=ev, user=self.me)
+            events = list(svc.visible_events(self.me))
+            self.assertEqual(len(events), n)
+            with CaptureQueriesContext(connection) as q:
+                views = card_views(self.me, events)
+                [(v.card.state, v.card.host_name, v.card.waitlist_position, v.friends_line) for v in views]
+            return len(q)
+
+        small, large = count(2), count(8)
+        self.assertEqual(small, large)
+        self.assertLessEqual(small, 12)

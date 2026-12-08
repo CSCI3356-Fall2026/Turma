@@ -14,5 +14,8 @@ class ClubDirectory:
     def club_name(self, club_id):
         return Club.objects.filter(pk=club_id).values_list("name", flat=True).first() or ""
 
+    def club_names(self, club_ids):
+        return dict(Club.objects.filter(pk__in=club_ids).values_list("pk", "name"))
+
     def member_club_ids(self, user):
         return set(Membership.objects.filter(user=user).values_list("club_id", flat=True))

@@ -15,6 +15,7 @@ from .models import Event
 # first tag so every "Running" event shares a color. "" is maroon, the default avatar color.
 BANNER_COLORS = [value for value, _ in COLOR_CHOICES]
 BLURB_MAX = 78  # characters; keeps every card's description to two lines
+FRIENDS_SHOWN = 3  # profile pictures in a card's "connections going" stack (#54)
 _FIRST_SENTENCE = re.compile(r"^.*?[.!?](?=\s|$)", re.S)
 
 
@@ -78,14 +79,36 @@ class CardView:
     count: str        # "18/30 going" or "42 going"
     host_url: str
     host_initials: str
+    friends: list      # up to FRIENDS_SHOWN connections going, latest RSVP first (#54)
+    friends_more: int  # connections going beyond those, shown as "+N"
+    friends_line: str  # "Jane D. is going", "Jane D. and 2 other connections going", or ""
 
     @property
     def event(self) -> Event:
         return self.card.event
 
 
+def friends_line(friends) -> str:
+    """The line beside a card's avatar stack, naming the most recent connection to RSVP."""
+    if not friends:
+        return ""
+    first, rest = friends[0].name, len(friends) - 1
+    if not rest:
+        return f"{first} is going"
+    return f"{first} and {rest} other connection{'s' if rest != 1 else ''} going"
+
+
 def card_view(me, ev: Event) -> CardView:
-    c = svc.card(me, ev)
+    return card_views(me, [ev])[0]
+
+
+def card_views(me, events) -> list[CardView]:
+    """Every card on a page, built from svc.cards() so the queries don't grow with the cards."""
+    return [_view(me, c) for c in svc.cards(me, events)]
+
+
+def _view(me, c: svc.EventCard) -> CardView:
+    ev = c.event
     start = et(ev.start)
     text, cut = blurb(ev.description)
     count = f"{c.going}/{ev.capacity} going" if ev.capacity is not None else f"{c.going} going"
@@ -104,8 +127,7 @@ def card_view(me, ev: Event) -> CardView:
         count=count,
         host_url=host_url(me, ev),
         host_initials=host_initials(c.host_name),
+        friends=c.friends_going[:FRIENDS_SHOWN],
+        friends_more=max(0, len(c.friends_going) - FRIENDS_SHOWN),
+        friends_line=friends_line(c.friends_going),
     )
-
-
-def card_views(me, events) -> list[CardView]:
-    return [card_view(me, ev) for ev in events]

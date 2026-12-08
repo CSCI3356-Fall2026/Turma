@@ -14,6 +14,13 @@
     <div class="ev-tags" aria-label="Tags">{% for t in ev.interest_tags %}<span class="ev-tag">{{ t }}</span>{% endfor %}</div>
     <a class="ev-name" id="{{ p }}-ev-{{ ev.pk }}-t" href="/events/{{ ev.pk }}" title="{{ ev.title }}">{{ ev.title }}</a>
     <p class="ev-desc">{{ c.blurb }}{% if c.blurb %} {% endif %}<a class="ev-more" href="/events/{{ ev.pk }}">View more<span class="sr-only"> about {{ ev.title }}</span></a></p>
+    {% if c.friends %}
+    {# Connections going (#54): up to three profile pictures, newest RSVP first, and a line naming the newest. #}
+    <div class="ev-friends">
+      <span class="ev-stack" aria-hidden="true">{% for u in c.friends %}{% avatar u "s" %}{% endfor %}{% if c.friends_more %}<span class="av s ev-stack-more">+{{ c.friends_more }}</span>{% endif %}</span>
+      <span class="ev-friends-line">{{ c.friends_line }}</span>
+    </div>
+    {% endif %}
     <div class="ev-foot">
       <div class="ev-when">
         <span>{% icon "cal" %}{{ c.full_date }}</span>

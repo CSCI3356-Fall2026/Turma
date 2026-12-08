@@ -5,12 +5,13 @@ Views and actions only gather input and render; every rule lives here. See
 docs/events-backend-handoff.txt for the API tour.
 """
 
+from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import Count, F, Q, QuerySet
+from django.db.models import Count, F, Q, QuerySet, prefetch_related_objects
 
 from accounts.models import User
 from accounts.services import ServiceError, blocked_ids, connected_ids, notify
@@ -224,13 +225,18 @@ def attendance(me: User, ev: Event) -> Attendance:
 
 def rsvp_state(me: User, ev: Event) -> str:
     """'past' | 'host' | 'going' | 'waitlist' | 'full' | 'open' (checked in that order)."""
+    return _state(me, ev, lambda: is_going(me, ev), lambda: ev.waitlist.filter(user=me).exists())
+
+
+def _state(me: User, ev: Event, going, waiting) -> str:
+    """rsvp_state() with the two lookups passed in (callables, asked only when needed)."""
     if ev.is_past:
         return "past"
     if ev.created_by_id == me.pk:
         return "host"
-    if is_going(me, ev):
+    if going():
         return "going"
-    if ev.waitlist.filter(user=me).exists():
+    if waiting():
         return "waitlist"
     return "full" if ev.is_full else "open"
 
@@ -256,7 +262,7 @@ class EventCard:
     going: int
     spots_left: int | None
     waitlist_position: int | None
-    friends_going: list[User] = field(default_factory=list)
+    friends_going: list[User] = field(default_factory=list)  # connections going, latest RSVP first
 
     @property
     def price_line(self) -> str:
@@ -264,13 +270,65 @@ class EventCard:
 
 
 def card(me: User, ev: Event) -> EventCard:
-    state = rsvp_state(me, ev)
-    return EventCard(
-        event=ev, state=state, can_manage=can_manage(me, ev), host_name=host_name(ev),
-        going=ev.going, spots_left=ev.spots_left,
-        waitlist_position=waitlist_position(me, ev) if state == "waitlist" else None,
-        friends_going=friends_going(me, ev),
-    )
+    return cards(me, [ev])[0]
+
+
+def cards(me: User, events) -> list[EventCard]:
+    """card() for a whole page of events in a fixed number of queries, however many events there
+    are (#54): RSVPs, waitlist places, connections going, managed clubs and club names are each
+    read once for the page."""
+    events = list(events)
+    if not events:
+        return []
+    ids = [ev.pk for ev in events]
+    prefetch_related_objects(events, "created_by")
+    uncounted = [ev for ev in events if getattr(ev, "going_count", None) is None]
+    if uncounted:
+        counts = dict(RSVP.objects.filter(event__in=uncounted).order_by().values_list("event_id").annotate(n=Count("id")))
+        for ev in uncounted:
+            ev.going_count = counts.get(ev.pk, 0)
+
+    going = set(RSVP.objects.filter(user=me, event_id__in=ids).values_list("event_id", flat=True))
+    waiting = set(WaitlistEntry.objects.filter(user=me, event_id__in=ids).values_list("event_id", flat=True))
+    places: dict[str, int] = {}
+    if waiting:
+        lines = defaultdict(list)
+        for event_id, user_id in WaitlistEntry.objects.filter(event_id__in=waiting).values_list("event_id", "user_id"):
+            lines[event_id].append(user_id)  # in waitlist order (WaitlistEntry.Meta.ordering)
+        places = {event_id: lines[event_id].index(me.pk) + 1 for event_id in waiting}
+
+    friends: dict[str, list[User]] = defaultdict(list)
+    friend_ids = connected_ids(me) - blocked_ids(me)
+    if friend_ids:
+        rsvps = RSVP.objects.filter(event_id__in=ids, user_id__in=friend_ids).select_related("user")
+        for r in rsvps.order_by("-created_at", "-id"):
+            friends[r.event_id].append(r.user)
+
+    club_ids = {ev.host_club_id for ev in events if ev.host_club_id}
+    managed = _managed_club_ids(me) if club_ids else set()
+    names = _club_names(club_ids)
+
+    out = []
+    for ev in events:
+        state = _state(me, ev, lambda: ev.pk in going, lambda: ev.pk in waiting)
+        out.append(EventCard(
+            event=ev, state=state,
+            can_manage=ev.created_by_id == me.pk or ev.host_club_id in managed,
+            host_name=names.get(ev.host_club_id or "") or ev.created_by.name,
+            going=ev.going, spots_left=ev.spots_left,
+            waitlist_position=places.get(ev.pk) if state == "waitlist" else None,
+            friends_going=friends.get(ev.pk, []),
+        ))
+    return out
+
+
+def _club_names(club_ids: set[str]) -> dict[str, str]:
+    """Host club names in one query when the clubs feature offers club_names(), else one each."""
+    if not club_ids:
+        return {}
+    d = directory()
+    many = getattr(d, "club_names", None)
+    return many(club_ids) if many else {cid: d.club_name(cid) for cid in club_ids}
 
 
 # ---------------------------------------------------------------- create / edit / delete

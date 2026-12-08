@@ -1,10 +1,11 @@
 /* Event cards (/events, profile "Upcoming"), the event page and the event form.
    Cards keep rounded corners on purpose: editorial.css squares only the classes it lists. */
 
-.ev-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:24px;align-items:start}
+/* Cards in a row share its height: 424px, or a little more when one shows connections going (#54). */
+.ev-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:24px;align-items:stretch}
 
 .ev-card{
-  position:relative;height:424px;display:flex;flex-direction:column;overflow:hidden;
+  position:relative;min-height:424px;display:flex;flex-direction:column;overflow:hidden;
   background:var(--card);border:1px solid var(--line);border-radius:18px;
   box-shadow:0 1px 2px rgba(60,20,25,.05),0 8px 24px rgba(60,20,25,.06);
 }
@@ -76,6 +77,14 @@
 .ev-desc{margin:6px 0 0;height:41px;overflow:hidden;font-size:14px;line-height:1.45;color:#4A4144}
 .ev-more{color:var(--maroon);font-weight:600}
 .ev-more:hover{text-decoration:underline;color:var(--maroon-d)}
+
+/* Connections going (#54): overlapping profile pictures and one line, just above the footer. */
+.ev-friends{margin-top:auto;display:flex;align-items:center;gap:8px;min-width:0;padding:10px 0}
+.ev-friends+.ev-foot{margin-top:0}
+.ev-stack{display:flex;flex:none}
+.ev-stack .av+.av{margin-left:-7px}
+.ev-stack-more{background:#F0EDE9;color:var(--maroon);font-weight:700}
+.ev-friends-line{font-size:12.5px;font-weight:600;color:#4A4144;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* Footer: full date + time (left), host (right). */
 .ev-foot{margin-top:auto;padding-top:12px;border-top:1px solid #EFE9E2;display:flex;justify-content:space-between;align-items:center;gap:12px}

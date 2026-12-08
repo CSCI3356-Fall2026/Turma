@@ -39,6 +39,8 @@ class ClubDirectory(Protocol):
     def club_name(self, club_id: str) -> str:
         """Display name for a host club id ("" if unknown)."""
 
+    # Optional: club_names(club_ids) -> {id: name} in one query. Event cards use it when present.
+
     def member_club_ids(self, user) -> set[str]:
         """Ids of every club/group `user` belongs to."""
 
@@ -54,6 +56,9 @@ class NullClubDirectory:
 
     def club_name(self, club_id: str) -> str:
         return ""
+
+    def club_names(self, club_ids) -> dict[str, str]:
+        return {}
 
     def member_club_ids(self, user) -> set[str]:
         return set()
