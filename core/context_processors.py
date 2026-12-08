@@ -41,7 +41,7 @@ class Shell:
         self.user = request.user
         self.tab, self.side = _active(request.path)
         self.theme = ""
-        self.show_dock = not request.path.startswith(("/messages", "/connections"))
+        self.show_dock = not (request.path.startswith(("/messages", "/connections")) or request.path.endswith("/chat"))
 
     @cached_property
     def unread_notifications(self) -> int:

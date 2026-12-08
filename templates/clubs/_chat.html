@@ -1,29 +1,10 @@
-<section class="card club-chat" aria-labelledby="{{ p }}-chat-title">
-  <header class="club-chat-header">
-    <a class="iconbtn plain" href="/clubs/{{ club.pk }}" aria-label="Back to {{ club.name }}">{% icon "back" %}</a>
-    {% avatar club size="sm" extra="sq" %}
-    <div class="sp">
-      <h1 class="h2" id="{{ p }}-chat-title">{{ club.name }}</h1>
-      <div class="xs muted">Club chat · Members</div>
+<div class="club-chat-messages" data-scroll-bottom aria-label="Club messages">
+  {% for message in chat_messages %}
+    <div class="club-chat-entry{% if message.sender_id == me.pk %} own{% endif %}">
+      <div class="xs muted club-chat-meta"><b>{{ message.sender.name }}</b> · {{ message.created_at|rel_ago }}</div>
+      <div class="bubble {% if message.sender_id == me.pk %}me{% else %}them{% endif %}">{{ message.text|linebreaksbr }}</div>
     </div>
-  </header>
-  <div class="club-chat-messages" data-scroll-bottom aria-label="Club messages">
-    {% for message in chat_messages %}
-      <div class="club-chat-entry{% if message.sender_id == me.pk %} own{% endif %}">
-        <div class="xs muted club-chat-meta"><b>{{ message.sender.name }}</b> · {{ message.created_at|rel_ago }}</div>
-        <div class="bubble {% if message.sender_id == me.pk %}me{% else %}them{% endif %}">{{ message.text|linebreaksbr }}</div>
-      </div>
-    {% empty %}
-      <div class="club-chat-empty"><div class="h3">Start the conversation</div><p class="sm muted">Messages from club members will appear here.</p></div>
-    {% endfor %}
-  </div>
-  <form method="post" class="club-chat-compose">
-    {% csrf_token %}
-    {% if error %}<div class="state err" role="alert">{{ error }}</div>{% endif %}
-    <label class="xs muted" for="{{ p }}-chat-text">Message your club</label>
-    <div class="club-chat-input">
-      <textarea id="{{ p }}-chat-text" name="text" maxlength="2000" placeholder="Write a message" rows="2" required></textarea>
-      <button class="btn" type="submit">{% icon "send" %} Send</button>
-    </div>
-  </form>
-</section>
+  {% empty %}
+    <p class="sm muted club-chat-empty">No messages yet. Say hi to your club.</p>
+  {% endfor %}
+</div>
