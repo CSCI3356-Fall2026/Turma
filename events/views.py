@@ -10,6 +10,7 @@ overlay: static/js/events.js fetches them with ?overlay=1 and shows the bare for
 from collections import Counter
 from dataclasses import dataclass
 from datetime import timedelta
+from urllib.parse import quote_plus
 
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import render
@@ -73,7 +74,17 @@ def event_detail(request: HttpRequest, event_id: str) -> HttpResponse:
     ev = svc.get_visible(me, event_id)
     if ev is None:
         raise Http404
-    return render(request, "events/detail.html", {"c": card_view(me, ev), "guests": svc.guest_list(me, ev)})
+    guests = svc.guest_list(me, ev)
+    return render(request, "events/detail.html", {
+        "c": card_view(me, ev), "guests": guests,
+        "attendance": None if guests else svc.attendance(me, ev),
+        "map_url": map_url(ev.location),
+    })
+
+
+def map_url(location: str) -> str:
+    """A Google Maps search for the event's location, near campus."""
+    return "https://www.google.com/maps/search/?api=1&query=" + quote_plus(f"{location} near Boston College")
 
 
 # ---------------------------------------------------------------- create / edit forms

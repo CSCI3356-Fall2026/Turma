@@ -201,6 +201,27 @@ def guest_list(me: User, ev: Event) -> GuestList | None:
     return out
 
 
+@dataclass
+class Attendance:
+    """Who's going, as the event page shows it to anyone who doesn't manage the event (#25): the
+    viewer's connections by name, everyone else only as a number."""
+
+    connections: list[User]
+    others: int  # going students who aren't the viewer, a connection or blocked either way
+
+
+def attendance(me: User, ev: Event) -> Attendance:
+    """Only RSVPs count (never the waitlist). The viewer is left out of both, since the RSVP button
+    already shows their status, and blocked students are left out of both, so they can't be
+    named or inferred."""
+    hidden = blocked_ids(me)
+    friends = connected_ids(me) - hidden
+    going = set(ev.rsvps.values_list("user_id", flat=True))
+    names = list(User.objects.filter(pk__in=going & friends).order_by("name"))
+    others = len(going - friends - hidden - {me.pk})
+    return Attendance(names, others)
+
+
 def rsvp_state(me: User, ev: Event) -> str:
     """'past' | 'host' | 'going' | 'waitlist' | 'full' | 'open' (checked in that order)."""
     if ev.is_past:

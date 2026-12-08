@@ -1,32 +1,56 @@
+{% comment %}
+An event's page (#25). The details are on the left; the RSVP button, the host and who's going are in
+a side column on desktop and below the details on phones. `p` is "m" or "d". The wrapper is the
+[data-ev-card] that static/js/events.js redraws after an RSVP, so it holds the title, the button
+and the count. Managers see the full guest list (`guests`, #55); everyone else sees `attendance`.
+{% endcomment %}
 {% with ev=c.event card=c.card %}
-<article class="ev-card ev-page" data-ev-card data-p="{{ p }}" data-cap="{{ ev.capacity|default_if_none:'' }}" aria-labelledby="{{ p }}-evp-{{ ev.pk }}-t">
-  {% if c.has_flyer %}<div class="ev-banner has-flyer"><img src="{{ c.banner }}" alt="{{ c.banner_alt }}"></div>
-  {% else %}<div class="ev-banner ev-banner-type {{ c.banner_color }}" aria-hidden="true"></div>{% endif %}
-  <div class="ev-body">
-    <div class="ev-top">
-      <div class="ev-date" aria-label="{{ c.full_date }}"><span class="ev-dow" aria-hidden="true">{{ c.dow }}</span><span class="ev-day" aria-hidden="true">{{ c.day }}</span></div>
-      <div class="ev-rsvp">
-        {% include "events/_rsvp.html" %}
-        <span class="ev-count" data-ev-count>{{ c.count }}</span>
+<div class="ev-detail" data-ev-card data-p="{{ p }}" data-cap="{{ ev.capacity|default_if_none:'' }}">
+  <article class="ev-card ev-page" aria-labelledby="{{ p }}-evp-{{ ev.pk }}-t">
+    {% if c.has_flyer %}<div class="ev-banner has-flyer"><img src="{{ c.banner }}" alt="{{ c.banner_alt }}"></div>
+    {% else %}<div class="ev-banner ev-banner-type {{ c.banner_color }}" aria-hidden="true"></div>{% endif %}
+    <div class="ev-body">
+      <div class="ev-top">
+        <div class="ev-date" aria-label="{{ c.full_date }}"><span class="ev-dow" aria-hidden="true">{{ c.dow }}</span><span class="ev-day" aria-hidden="true">{{ c.day }}</span></div>
+        {% if p == "m" %}
+        <div class="ev-rsvp">
+          {% include "events/_rsvp.html" %}
+          <span class="ev-count" data-ev-count>{{ c.count }}</span>
+        </div>
+        {% endif %}
       </div>
+      <div class="ev-tags" aria-label="Tags">{% for t in ev.interest_tags %}<span class="ev-tag">{{ t }}</span>{% endfor %}</div>
+      <h1 class="ev-title" id="{{ p }}-evp-{{ ev.pk }}-t">{{ ev.title }}</h1>
+      <div class="ev-when ev-when-lg">
+        <span>{% icon "cal" %}{{ c.full_date }}</span>
+        <span>{% icon "clock" %}{{ c.time }}</span>
+        <span>{% icon "pin" %}<a class="ev-map" href="{{ map_url }}" target="_blank" rel="noopener">{{ ev.location }}<span class="sr-only"> (opens Google Maps)</span></a></span>
+        <span>{% icon "ticket" %}{{ card.price_line }}</span>
+      </div>
+      {% if ev.description %}<p class="ev-full-desc">{{ ev.description|linebreaksbr }}</p>{% endif %}
+      {% if card.can_manage and card.state != "host" %}<div class="row"><a class="btn sm sec" href="/events/{{ ev.pk }}/edit" data-ev-overlay>Edit event</a></div>{% endif %}
     </div>
-    <div class="ev-tags" aria-label="Tags">{% for t in ev.interest_tags %}<span class="ev-tag">{{ t }}</span>{% endfor %}</div>
-    <h1 class="ev-title" id="{{ p }}-evp-{{ ev.pk }}-t">{{ ev.title }}</h1>
-    <div class="ev-when ev-when-lg">
-      <span>{% icon "cal" %}{{ c.full_date }}</span>
-      <span>{% icon "clock" %}{{ c.time }}</span>
-      <span>{% icon "pin" %}{{ ev.location }}</span>
-      <span>{% icon "ticket" %}{{ card.price_line }}</span>
-    </div>
-    {% if ev.description %}<p class="ev-full-desc">{{ ev.description|linebreaksbr }}</p>{% endif %}
-    {% if card.can_manage and card.state != "host" %}<div class="row" style="margin-bottom:12px"><a class="btn sm sec" href="/events/{{ ev.pk }}/edit" data-ev-overlay>Edit event</a></div>{% endif %}
-    <div class="ev-foot">
-      <span class="xs muted">{% if card.friends_going %}{{ card.friends_going|length }} of your connections going{% endif %}</span>
-      <a class="ev-host" href="{{ c.host_url }}"><span class="ev-host-av" aria-hidden="true">{{ c.host_initials }}</span><span class="ev-host-name">{{ card.host_name }}</span></a>
-    </div>
+  </article>
+
+  <div class="ev-side">
+    {% if p == "d" %}
+    <section class="card pad ev-side-rsvp" aria-label="Your RSVP">
+      {% include "events/_rsvp.html" %}
+      <span class="ev-count" data-ev-count>{{ c.count }}</span>
+    </section>
+    {% endif %}
+
+    <section class="card pad stack ev-side-host" aria-labelledby="{{ p }}-host-t">
+      <h2 class="h3" id="{{ p }}-host-t">Host</h2>
+      <a class="item ev-host-row" href="{{ c.host_url }}">
+        {% if ev.host_club_id %}{% avatar initials=c.host_initials %}{% else %}{% avatar ev.created_by %}{% endif %}
+        <span class="grow"><b class="sm">{{ card.host_name }}</b><span class="xs muted">{% if ev.host_club_id %}Club · posted by {{ ev.created_by.name }}{% else %}Student{% endif %}</span></span>
+      </a>
+    </section>
+
     {% if guests %}
     {# Guest list: only the event's managers get `guests` (events.services.guest_list), #55. #}
-    <section class="ev-guests" aria-labelledby="{{ p }}-guests-t">
+    <section class="card pad stack ev-guests" aria-labelledby="{{ p }}-guests-t">
       <h2 class="h3" id="{{ p }}-guests-t">Going · {{ guests.going_count }}</h2>
       {% if not guests.going_count %}<p class="sm muted">No RSVPs yet.</p>{% endif %}
       {% for g in guests.going %}
@@ -50,7 +74,21 @@
         {% if guests.hidden_waitlist %}<p class="xs muted">+{{ guests.hidden_waitlist }} not shown (blocked)</p>{% endif %}
       {% endif %}
     </section>
+    {% elif attendance %}
+    <section class="card pad stack ev-who" aria-labelledby="{{ p }}-who-t">
+      <h2 class="h3" id="{{ p }}-who-t">Who’s going</h2>
+      {% for u in attendance.connections %}
+        <a class="item ev-guest" href="/u/{{ u.pk }}">{% avatar u "s" %}<span class="grow sm">{{ u.name_year }}</span></a>
+      {% endfor %}
+      {% if attendance.connections %}
+        {% if attendance.others %}<p class="xs muted">+{{ attendance.others }} other{{ attendance.others|pluralize }} going</p>{% endif %}
+      {% elif attendance.others %}
+        <p class="sm muted">{{ attendance.others }} going. None of your connections yet.</p>
+      {% else %}
+        <p class="sm muted">{% if card.state == "going" %}You’re the first one going.{% else %}No one’s going yet.{% endif %}</p>
+      {% endif %}
+    </section>
     {% endif %}
   </div>
-</article>
+</div>
 {% endwith %}
