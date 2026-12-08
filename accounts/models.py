@@ -147,6 +147,7 @@ class Notification(models.Model):
         ("club_request", "Clubs"),
         ("club_approved", "Clubs"),
         ("event_promoted", "Events"),
+        ("event_rsvp", "Events"),
     ]
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="notifications")
     kind = models.CharField(max_length=24, choices=KIND_CHOICES)

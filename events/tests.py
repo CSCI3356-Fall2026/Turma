@@ -8,7 +8,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 
 from accounts import services as accounts
-from accounts.models import Connection, User
+from accounts.models import Connection, EmailLog, User
 from core import clock
 from core.clock import ET
 from events import services as svc
@@ -226,6 +226,28 @@ class RsvpTests(EventTestBase):
         self.assertEqual(svc.waitlist_position(self.stranger, ev), 1)
         self.assertIsNone(svc.cancel_rsvp(self.stranger, ev))  # leaving the waitlist promotes nobody
         self.assertFalse(WaitlistEntry.objects.filter(event=ev).exists())
+
+    def test_host_notified_of_rsvps(self):
+        ev = make(self.host, capacity=1)
+        svc.rsvp(self.me, ev)
+        going = self.host.notifications.get(kind="event_rsvp", actor=self.me)
+        self.assertEqual(going.text, f"{self.me.name} is going to {ev.title}")
+        self.assertEqual(going.href, f"/events/{ev.pk}")
+        self.assertEqual(going.meta, "Events")
+        svc.rsvp(self.friend, ev)  # full: waitlist
+        waiting = self.host.notifications.get(kind="event_rsvp", actor=self.friend)
+        self.assertEqual(waiting.text, f"{self.friend.name} joined the waitlist for {ev.title}")
+        svc.rsvp(self.me, ev)  # repeating an RSVP doesn't notify again
+        self.assertEqual(self.host.notifications.filter(kind="event_rsvp").count(), 2)
+        self.assertFalse(self.me.notifications.filter(kind="event_rsvp").exists())
+
+    def test_host_rsvp_notification_respects_channel(self):
+        self.host.notify_events = "email"
+        self.host.save(update_fields=["notify_events"])
+        with self.captureOnCommitCallbacks(execute=True):
+            svc.rsvp(self.me, make(self.host))
+        self.assertFalse(self.host.notifications.filter(kind="event_rsvp").exists())
+        self.assertTrue(EmailLog.objects.filter(to=self.host.email, subject__contains="is going to").exists())
 
     def test_capacity_edits(self):
         ev = make(self.host, capacity=1)
