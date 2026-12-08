@@ -168,6 +168,17 @@ class ComponentTests(SimpleTestCase):
         self.assertIn('class="an-custom" hidden', html)
         self.assertIn('max="2025-10-17"', html)
         self.assertIn("Jul 20 – Oct 17, 2025 · compared with Jul 20 – Oct 17, 2024", html)
+        self.assertIn('<option value="custom" hidden disabled>Custom dates</option>', html)
+        self.assertIn('class="an-custom-compare" hidden', html)
+
+    def test_range_form_custom_comparison(self):
+        sel = periods.parse_range(QueryDict("range=custom&from=2025-09-01&to=2025-09-30&compare=custom"
+                                            "&cfrom=2025-03-01&cto=2025-03-30"), today=date(2025, 10, 17))
+        html = render('{% range_form sel %}', sel=sel)
+        self.assertIn('<option value="custom" selected>Custom dates</option>', html)
+        self.assertIn('name="cfrom" value="2025-03-01"', html)
+        self.assertNotIn('class="an-custom-compare" hidden', html)
+        self.assertIn("compared with Mar 1 – Mar 30, 2025", html)
 
     def test_range_form_keeps_a_bad_custom_range_open_for_fixing(self):
         sel = periods.parse_range(QueryDict("range=custom&from=2025-10-05&to=2025-10-01"), today=date(2025, 10, 17))

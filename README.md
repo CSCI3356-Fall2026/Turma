@@ -67,7 +67,7 @@ connections.
 ## Dashboards
 
 - **Your dashboard** (sidebar, or the account menu on mobile) shows the events you went to and
-  the ones you hosted, for a period you pick (past 30/90 days, this semester, 12 months, all
+  the ones you hosted, for a period you pick (past 30/90 days, this semester, this school year, 12 months, all
   time or custom), compared with the period before or the same dates last year. Filter by club,
   interest or one of your events.
 - **Club insights** (the Insights button on a club page, officers only) shows membership over
