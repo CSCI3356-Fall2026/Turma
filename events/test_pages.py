@@ -760,3 +760,64 @@ class GuestListTests(EventTestBase):
         guests = svc.guest_list(self.host, ev)
         self.assertEqual([g.user for g in guests.going], [self.friend])
         self.assertEqual(guests.waitlist, [])
+
+
+class EventPageLayoutTests(EventTestBase):
+    """#25: the event page's side column (RSVP, host, who's going) and the map link."""
+
+    def page_for(self, user, ev):
+        self.client.force_login(user)
+        return self.client.get(f"/events/{ev.pk}").content.decode()
+
+    def test_attendance_names_connections_and_counts_everyone_else(self):
+        from accounts.services import block
+
+        ev = make(self.stranger, capacity=4)
+        blocked = student("blocked")
+        waiting = student("waiting")
+        Connection.objects.create(from_user=self.me, to_user=self.friend, status="accepted")
+        Connection.objects.create(from_user=self.me, to_user=waiting, status="accepted")
+        for u in (self.me, self.friend, self.host, blocked):
+            RSVP.objects.create(event=ev, user=u)
+        WaitlistEntry.objects.create(event=ev, user=waiting)
+        block(self.me, blocked)
+        a = svc.attendance(self.me, ev)
+        self.assertEqual(a.connections, [self.friend])  # never the viewer, never the waitlist
+        self.assertEqual(a.others, 1)                    # host counts; the blocked student doesn't
+
+    def test_who_is_going_on_the_page(self):
+        ev = make(self.stranger)
+        html = self.page_for(self.me, ev)
+        self.assertIn("No one’s going yet.", html)
+        RSVP.objects.create(event=ev, user=self.host)
+        self.assertIn("1 going. None of your connections yet.", self.page_for(self.me, ev))
+        Connection.objects.create(from_user=self.me, to_user=self.friend, status="accepted")
+        RSVP.objects.create(event=ev, user=self.friend)
+        html = self.page_for(self.me, ev)
+        self.assertIn(f'href="/u/{self.friend.pk}"', html)
+        self.assertIn("+1 other going", html)
+        self.assertNotIn('id="d-guests-t"', html)
+
+    def test_managers_get_the_guest_list_instead(self):
+        ev = make(self.host)
+        html = self.page_for(self.host, ev)
+        self.assertIn('id="d-guests-t"', html)
+        self.assertNotIn("Who’s going", html)
+
+    def test_one_rsvp_button_per_layout_and_a_map_link(self):
+        ev = make(self.host, location="O'Neill Library, 3rd floor")
+        html = self.page_for(self.me, ev)
+        self.assertEqual(html.count(f'action="/events/{ev.pk}/rsvp"'), 2)  # phone card + desktop side column
+        self.assertEqual(html.count("data-ev-count"), 2)
+        self.assertIn("https://www.google.com/maps/search/?api=1&amp;query=O%27Neill+Library%2C+3rd+floor+near+Boston+College", html)
+
+    def test_host_card_links_to_the_student_or_the_club(self):
+        from clubs import services as clubs
+
+        ev = make(self.host)
+        self.assertIn(f'class="item ev-host-row" href="/u/{self.host.pk}"', self.page_for(self.me, ev))
+        club = clubs.create_club(self.host, name="Chess Club", category="Games & fandom", description="Chess.")
+        club_ev = make(self.host, host_club_id=club.pk)
+        html = self.page_for(self.me, club_ev)
+        self.assertIn(f'class="item ev-host-row" href="/clubs/{club.pk}"', html)
+        self.assertIn(f"Club · posted by {self.host.name}", html)

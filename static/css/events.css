@@ -98,10 +98,28 @@
 .ev-when-lg{margin-top:12px;font-size:14px;white-space:normal}
 .ev-full-desc{margin:16px 0;font-size:15px;line-height:1.55;color:#2E2629}
 .ev-page .ev-foot{margin-top:8px}
+/* Event page (#25): details, then a side column with the RSVP button, the host and who's going.
+   One column on phones; two from 1000px, with the side column kept in view while scrolling. */
+.ev-detail{display:flex;flex-direction:column;gap:16px;width:100%}
+.ev-side{display:flex;flex-direction:column;gap:16px;min-width:0}
+.ev-side .card{gap:10px}
+.ev-side p,.ev-side h2{margin:0}
+.ev-side-rsvp{display:flex;flex-direction:column;align-items:stretch;gap:8px}
+.ev-side-rsvp form{margin:0}
+.ev-side-rsvp .ev-btn{width:100%;justify-content:center;height:44px;font-size:15px}
+.ev-host-row{color:inherit;text-decoration:none}
+.ev-host-row .grow{display:flex;flex-direction:column}
+.ev-host-row:hover b{text-decoration:underline}
+.ev-when .ev-map{display:inline;min-height:0;padding:0;border-radius:0;font:inherit;color:inherit;white-space:normal;
+  text-decoration:underline;text-decoration-color:#C9BFB8;text-underline-offset:3px}
+.ev-when .ev-map:hover{color:var(--maroon);text-decoration-color:currentColor}
+.ev-who .ev-guest .grow{display:block}
+@media(min-width:1000px){
+  .d-shell .ev-detail{display:grid;grid-template-columns:minmax(0,1fr) 300px;align-items:start;gap:24px}
+  .d-shell .ev-side{position:sticky;top:76px}
+}
 /* Guest list and waitlist, shown to the event's managers only (#55) */
-.ev-guests{display:flex;flex-direction:column;gap:10px;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
-.ev-guests p{margin:0}
-.ev-guests h2{margin:0}.ev-guests h2:not(:first-child){margin-top:8px}
+.ev-guests .h3:not(:first-child){margin-top:8px}
 .ev-guest .grow{display:flex;flex-direction:column}
 .ev-guest a{color:inherit;text-decoration:none}
 .ev-guest .grow a:hover{text-decoration:underline}
