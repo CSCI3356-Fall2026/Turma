@@ -148,8 +148,10 @@ activemq-data/
 *.sage.py
 
 # Environments
-# .env is committed on purpose: it holds the shared Google sign-in client so a fresh clone
-# (e.g. the grader's) can sign in with any @bc.edu account. See docs/google-auth.md.
+.env
+.env.*
+!.env.example
+.vercel/
 .envrc
 .venv
 env/

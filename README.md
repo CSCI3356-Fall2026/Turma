@@ -19,9 +19,10 @@ python3 -m venv .venv
 .venv/bin/python manage.py runserver
 ```
 
-Open http://localhost:8000 and choose **Continue with your BC Google account**.
-Any verified `@bc.edu` Google account can sign in. The shared Google client remains
-in the committed `.env`; see [Google sign-in](docs/google-auth.md).
+For a local demo, run `.venv/bin/python manage.py seed` and open
+http://localhost:8000/dev/login. To test real BC Google sign-in locally, copy
+`.env.example` to `.env` and configure a development OAuth client. See
+[Google sign-in](docs/google-auth.md).
 
 Onboarding collects a photo, academic programs and interests, then offers people
 to connect with. Club selection is no longer a step. Home is the feed of upcoming
@@ -39,8 +40,8 @@ connections.
    `DJANGO_ALLOWED_HOSTS=turma-weld.vercel.app`, and
    `SITE_URL=https://turma-weld.vercel.app` in **Production**.
 3. Add `https://turma-weld.vercel.app/auth/google/callback` to the OAuth client's
-   authorized redirect URIs in Google Cloud Console. If you use a separate
-   production client, set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in Vercel.
+   authorized redirect URIs in Google Cloud Console. Set `GOOGLE_CLIENT_ID` and
+   `GOOGLE_CLIENT_SECRET` in Vercel's **Production** environment.
 4. Deploy to Production. Vercel runs the database migrations before publishing
    the deployment and collects static assets automatically. A fresh database is
    initialized with the schema. Local SQLite data stays on the local machine.
