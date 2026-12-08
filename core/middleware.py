@@ -6,7 +6,8 @@ from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, JsonRes
 from django.contrib import messages
 
 # /dev/login is public so it works signed out; the view itself refuses outside DEBUG on localhost.
-PUBLIC_PREFIXES = ("/welcome", "/auth/", "/credits", "/static/", "/media/", "/admin", "/favicon", "/dev/login")
+PUBLIC_PREFIXES = ("/welcome", "/auth/", "/credits", "/static/", "/media/", "/admin", "/favicon", "/dev/login",
+                   "/internal/cron/")  # the cron view checks its own secret
 
 
 class DemoModesMiddleware:

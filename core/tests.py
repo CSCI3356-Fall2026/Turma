@@ -1,6 +1,6 @@
 """Shared static asset behavior."""
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 
 class AssetTagTests(TestCase):
@@ -55,3 +55,35 @@ class RunserverMigratesTests(TestCase):
         with mock.patch.object(runserver, "call_command") as migrate:
             cmd.apply_migrations()   # the test database is fully migrated
         migrate.assert_not_called()
+
+
+@override_settings(CRON_SECRET="s3cret")
+class CronNotificationsTests(TestCase):
+    """The scheduler's only way to run send_notification_emails in production (Vercel has no timers)."""
+
+    URL = "/internal/cron/notifications"
+
+    def test_refuses_without_the_secret(self):
+        from accounts.models import EmailLog
+
+        row = EmailLog.objects.create(to="a@bc.edu", subject="Hi")
+        for headers in ({}, {"HTTP_AUTHORIZATION": "Bearer wrong"}):
+            with self.subTest(headers=headers):
+                self.assertEqual(self.client.post(self.URL, **headers).status_code, 401)
+        with self.settings(CRON_SECRET=""):  # unset secret must not mean "open"
+            self.assertEqual(self.client.post(self.URL, HTTP_AUTHORIZATION="Bearer ").status_code, 401)
+        row.refresh_from_db()
+        self.assertEqual(row.status, EmailLog.PENDING)
+
+    def test_sends_pending_emails_with_the_secret(self):
+        from django.core import mail
+        from accounts.models import EmailLog
+
+        row = EmailLog.objects.create(to="a@bc.edu", subject="Hi")
+        for method in (self.client.get, self.client.post):  # Vercel Cron GETs, GitHub Actions POSTs
+            with self.subTest(method=method.__name__):
+                response = method(self.URL, HTTP_AUTHORIZATION="Bearer s3cret")
+                self.assertEqual(response.status_code, 200)
+        row.refresh_from_db()
+        self.assertEqual(row.status, EmailLog.SENT)
+        self.assertEqual(len(mail.outbox), 1)

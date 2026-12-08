@@ -94,6 +94,11 @@ retries failed emails (up to 5 attempts) and emails students about messages stil
 .venv/bin/python manage.py send_notification_emails
 ```
 
+In production, `.github/workflows/notification-emails.yml` runs it every 10 minutes by POSTing to
+`/internal/cron/notifications` with `Authorization: Bearer $CRON_SECRET`. Set `CRON_SECRET` (any long
+random string) in Vercel Production and as a repo secret, and set the repo variable `SITE_URL` to the
+production URL. Without `SITE_URL` the workflow skips; without `CRON_SECRET` the endpoint refuses.
+
 `send_message_emails` still works as the old name. Use `DEMO_CLOCK=off` for both the server and
 the scheduled command, because the demo clock restarts in each process.
 Emails print to the `runserver` console by default. To really send them, set `EMAIL_HOST`,
